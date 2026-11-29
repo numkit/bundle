@@ -61,7 +61,7 @@ foreach(_keel_pair
     list(GET _keel_parts 0 _keel_var)
     list(GET _keel_parts 1 _keel_dir)
     if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/../../keelcpp/${_keel_dir}/CMakeLists.txt"
-       AND NOT DEFINED FETCHCONTENT_SOURCE_DIR_${_keel_var})
+       AND "${FETCHCONTENT_SOURCE_DIR_${_keel_var}}" STREQUAL "")
         set(FETCHCONTENT_SOURCE_DIR_${_keel_var}
             "${CMAKE_CURRENT_SOURCE_DIR}/../../keelcpp/${_keel_dir}"
             CACHE PATH "" FORCE)

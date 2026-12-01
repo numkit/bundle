@@ -37,3 +37,6 @@
 [submodule "modules/cas"]
 	path = modules/cas
 	url = git@github.com:numkit/cas.git
+[submodule "modules/ide"]
+	path = modules/ide
+	url = git@github.com:numkit/ide.git

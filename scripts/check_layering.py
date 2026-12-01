@@ -7,9 +7,10 @@ Enforces the strict acyclic dependency DAG across `modules/*`:
     sys      (L0)   -> value, sys
     ops      (L1)   -> value, ops (and its own builtin/linalg/ode/optim/signal/image compute headers)
                        NEVER sys, core, runtime, pkg, or plugin toolboxes
-    numkit   (L2)   -> value, sys, ops, core, runtime, pkg, builtin, linalg, ode, optim, graphics, io, codegen, scriptgraph
+    numkit   (L2)   -> value, sys, ops, core, runtime, pkg, builtin, linalg, ode, optim, graphics, io, codegen, scriptgraph, ide
                        NEVER plugin-only toolboxes (stats, control, wavelet, audio, comm)
     plugins  (L3)   -> compute TUs (outside src/register/ and src/module.cpp) must never include <numkit/core/...>
+    ide      (L4)   -> pure GuiKit + NKIP client: only <numkit/ide/...>, NEVER core/value/sys/ops or toolboxes
 """
 
 from __future__ import annotations
@@ -28,7 +29,7 @@ SRC_SUFFIXES = {".cpp", ".hpp", ".h", ".cc", ".cxx", ".ipp"}
 
 OPS_OWN_PREFIXES = {"value", "ops", "builtin", "linalg", "ode", "optim", "signal", "image"}
 CORE_ALLOWED_PREFIXES = OPS_OWN_PREFIXES | {
-    "sys", "core", "runtime", "pkg", "graphics", "io", "codegen", "scriptgraph"
+    "sys", "core", "runtime", "pkg", "graphics", "io", "codegen", "scriptgraph", "ide"
 }
 PLUGIN_TOOLBOXES = ("signal", "control", "stats", "wavelet", "audio", "comm", "image", "cas")
 
@@ -106,11 +107,28 @@ def main() -> int:
                 if m and m.group(1) == "core":
                     violations.append(f"{rel}:{lineno}: [{tb}] plugin must use <numkit/sys/plugin.hpp>, not <numkit/core/...>")
 
+    # 6. ide (L4): pure GuiKit + NKIP client — only <numkit/ide/...>, zero engine headers
+    ide_dir = MODULES / "ide"
+    if ide_dir.exists():
+        for d in ("include", "src", "apps"):
+            sub = ide_dir / d
+            if not sub.exists():
+                continue
+            for f in sorted(sub.rglob("*")):
+                if not f.is_file() or f.suffix not in SRC_SUFFIXES:
+                    continue
+                scanned += 1
+                rel = f.relative_to(ROOT).as_posix()
+                for lineno, line in enumerate(f.read_text(encoding="utf-8", errors="replace").splitlines(), 1):
+                    m = INCLUDE_RE.search(line)
+                    if m and m.group(1) != "ide":
+                        violations.append(f"{rel}:{lineno}: [ide] forbidden engine include <numkit/{m.group(1)}/...>")
+
     for v in violations:
         print(f"  VIOLATION: {v}")
 
     status = "FAIL" if violations else "OK"
-    print(f"check_layering: {status} — {scanned} source/header files scanned across 13 submodules, "
+    print(f"check_layering: {status} — {scanned} source/header files scanned across 14 submodules, "
           f"{len(violations)} violation(s).")
     return 1 if violations else 0
 

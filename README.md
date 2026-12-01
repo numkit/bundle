@@ -7,12 +7,13 @@ Unified C++20 CMake superbuild for the NumKit scientific computing runtime, AOT 
 ```text
 numkit/bundle/
 ├── CMakeLists.txt          # Unified C++20 superbuild (compiles foundation once, stages all plugins)
-├── modules/                # Git submodules for all 13 NumKit repositories
+├── modules/                # Git submodules for all 14 NumKit repositories
 │   ├── value/              # L0: Value, ValueType, Dims, Span, ScratchArena, argcheck
 │   ├── sys/                # L0: OS/FS abstractions and C ABI plugin interface (PluginContext)
 │   ├── ops/                # L1: Highway SIMD kernels, BLAS, FFT/conv/filter, linalg, ode, optim, builtin math
-│   ├── numkit/             # L2: Core runtime (Lexer, Parser, AST, TreeWalker, Bytecode VM, CLI)
+│   ├── numkit/             # L2: Core runtime (Lexer, Parser, AST, TreeWalker, Bytecode VM, CLI, NKIP IDE server)
 │   ├── codegen/            # L2: M-language-to-C++20 AOT transpiler and bundler (`numkit-codegen`)
+│   ├── ide/                # L4: Desktop IDE (`numkit_ide`, pure GuiKit + NKIP binary IPC client)
 │   ├── cas/                # L3 plugin: Symbolic Math & Computer Algebra (`nkcas`)
 │   ├── signal/             # L3 plugin: Signal Processing
 │   ├── control/            # L3 plugin: Control Systems
@@ -22,9 +23,11 @@ numkit/bundle/
 │   ├── comm/               # L3 plugin: Digital Communications
 │   └── image/              # L3 plugin: Image Processing & Morphology
 └── scripts/                # Ecosystem build/release utilities & architectural guards
+    ├── run_ide.sh          # Launch `numkit_ide` on Linux/macOS (auto-wires `numkit` engine & builds if missing)
+    ├── run_ide.cmd         # Launch `numkit_ide.exe` on Windows (auto-wires `numkit.exe` & builds if missing)
     ├── check_layering.py   # Enforces strict acyclic dependency DAG across modules/*
     ├── check_api.py        # Verifies public C++ headers & plugin manifest.json consistency
-    └── tag_release.py      # Synchronized annotated release tagger across all 13 submodules + bundle
+    └── tag_release.py      # Synchronized annotated release tagger across all 14 submodules + bundle
 ```
 
 External differential QA, specification-driven parity/benchmark suites, real-world corpus testing, and baseline migration audits live in the sibling repository [`numkit/qa`](https://github.com/numkit/qa).
@@ -43,7 +46,17 @@ cmake --build build --config Release -j
 ```
 All executables and staged plugin shared libraries + `manifest.json` files are placed automatically under `build/bin/` (or `build/bin/Release/` on multi-config generators).
 
-### 3. Run Unit Tests & Architectural Guards
+### 3. Launch the Desktop IDE
+```bash
+# Linux / macOS (auto-detects build/bin/numkit and builds if missing)
+./scripts/run_ide.sh
+
+# Windows
+scripts\run_ide.cmd
+```
+Pass `Debug` / `Release`, `--build` (to rebuild first), or IDE flags such as `--light`.
+
+### 4. Run Unit Tests & Architectural Guards
 ```bash
 ctest --test-dir build -C Release --output-on-failure
 ```

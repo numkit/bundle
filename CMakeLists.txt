@@ -8,6 +8,7 @@ set(CMAKE_POSITION_INDEPENDENT_CODE ON)
 option(NUMKIT_WITH_SIMD "Enable Highway SIMD acceleration" ON)
 option(NUMKIT_BUILD_CLI "Build numkit CLI executable" ON)
 option(NUMKIT_BUILD_CODEGEN "Build numkit_codegen AOT transpiler CLI" ON)
+option(NUMKIT_BUILD_IDE "Build NumKit desktop IDE (numkit_ide)" ON)
 option(NUMKIT_BUILD_TESTS "Build GoogleTest suites for core and all toolboxes" ON)
 
 # Unified output directory for executables and shared libraries
@@ -38,6 +39,7 @@ foreach(_keel_pair
     "KEEL_FFT:fft"
     "KEEL_RANDOM:random"
     "KEEL_LINALG:linalg"
+    "KEEL_HDF5:hdf5"
     "KEEL_MATFILE:matfile"
     "KEEL_BIGNUM:bignum"
     "KEEL_SPECFUN:specfun"
@@ -56,6 +58,7 @@ foreach(_keel_pair
     "KEEL_CRYPTO:crypto"
     "KEEL_HTTP:http"
     "KEEL_FONT:font"
+    "KEEL_IPC:ipc"
 )
     string(REPLACE ":" ";" _keel_parts "${_keel_pair}")
     list(GET _keel_parts 0 _keel_var)
@@ -65,6 +68,28 @@ foreach(_keel_pair
         set(FETCHCONTENT_SOURCE_DIR_${_keel_var}
             "${CMAKE_CURRENT_SOURCE_DIR}/../../keelcpp/${_keel_dir}"
             CACHE PATH "" FORCE)
+    endif()
+endforeach()
+
+# Local sibling guikit checkouts (offline / developer fast-path for modules/ide)
+foreach(_gk_pair
+    "GUIKIT:guikit"
+    "GUIKIT_TEXT:text"
+    "GUIKIT_NATIVE:native"
+)
+    string(REPLACE ":" ";" _gk_parts "${_gk_pair}")
+    list(GET _gk_parts 0 _gk_var)
+    list(GET _gk_parts 1 _gk_dir)
+    if(NOT DEFINED FETCHCONTENT_SOURCE_DIR_${_gk_var})
+        if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/../../guikit/bundle/${_gk_dir}/CMakeLists.txt")
+            set(FETCHCONTENT_SOURCE_DIR_${_gk_var}
+                "${CMAKE_CURRENT_SOURCE_DIR}/../../guikit/bundle/${_gk_dir}"
+                CACHE PATH "" FORCE)
+        elseif(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/../../guikit/${_gk_dir}/CMakeLists.txt")
+            set(FETCHCONTENT_SOURCE_DIR_${_gk_var}
+                "${CMAKE_CURRENT_SOURCE_DIR}/../../guikit/${_gk_dir}"
+                CACHE PATH "" FORCE)
+        endif()
     endif()
 endforeach()
 
@@ -85,6 +110,14 @@ add_subdirectory(modules/numkit)
 # ---------------------------------------------------------------------------
 if(NUMKIT_BUILD_CODEGEN AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/modules/codegen/CMakeLists.txt")
     add_subdirectory(modules/codegen)
+endif()
+
+# ---------------------------------------------------------------------------
+# 2c. Desktop IDE (numkit/ide — pure GuiKit + NKIP client, zero engine link)
+# ---------------------------------------------------------------------------
+if(NUMKIT_BUILD_IDE AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/modules/ide/CMakeLists.txt")
+    set(NUMKIT_IDE_BUILD_TESTS ${NUMKIT_BUILD_TESTS} CACHE BOOL "" FORCE)
+    add_subdirectory(modules/ide)
 endif()
 
 # ---------------------------------------------------------------------------

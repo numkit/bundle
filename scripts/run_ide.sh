@@ -118,9 +118,9 @@ if [[ "${NEED_BUILD}" -eq 1 ]]; then
             -DNUMKIT_BUILD_CLI=ON \
             -DNUMKIT_BUILD_IDE=ON
     fi
-    echo "[numkit-ide] Building numkit_cli, numkit_ide, and plugins (${CONFIG})..."
+    echo "[numkit-ide] Building numkit_cli, numkit_ide, numkit_inspector, numkit_figure, and plugins (${CONFIG})..."
     cmake --build "${BUILD_DIR}" --config "${CONFIG}" \
-        --target numkit_cli numkit_ide numkit_stage_plugins --parallel
+        --target numkit_cli numkit_ide numkit_inspector numkit_figure numkit_stage_plugins --parallel
     resolve_binaries
 fi
 

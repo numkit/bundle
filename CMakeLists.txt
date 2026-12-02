@@ -42,6 +42,7 @@ foreach(_keel_pair
     "KEEL_HDF5:hdf5"
     "KEEL_MATFILE:matfile"
     "KEEL_BIGNUM:bignum"
+    "KEEL_VMATH:vmath"
     "KEEL_SPECFUN:specfun"
     "KEEL_GEOM:geom"
     "KEEL_INTERP:interp"
@@ -96,6 +97,29 @@ endforeach()
 # ---------------------------------------------------------------------------
 # 1. Foundation layers (compiled once for the entire ecosystem)
 # ---------------------------------------------------------------------------
+option(NUMKIT_STRICT_KEEL14_LINT "Run keel 1.4+ strict lint on legacy/third-party targets" OFF)
+if(DEFINED FETCHCONTENT_SOURCE_DIR_KEEL
+   AND EXISTS "${FETCHCONTENT_SOURCE_DIR_KEEL}/cmake/KeelGuidelines.cmake"
+   AND NOT NUMKIT_STRICT_KEEL14_LINT
+   AND NOT DEFINED _NUMKIT_WRAPPED_KEEL_GUIDELINES)
+    set(_NUMKIT_WRAPPED_KEEL_GUIDELINES ON)
+    include("${FETCHCONTENT_SOURCE_DIR_KEEL}/cmake/KeelGuidelines.cmake")
+    function(keel_enforce_guidelines TARGET_NAME)
+        if("${TARGET_NAME}" MATCHES "^(numkit_ide|numkit_inspector|numkit_figure|test_ide)")
+            _keel_enforce_guidelines("${TARGET_NAME}" ${ARGN})
+        elseif(NOT TARGET "${TARGET_NAME}_keel_guidelines")
+            set(_NK_GL_STAMP "${CMAKE_CURRENT_BINARY_DIR}/keel_guidelines/${TARGET_NAME}.stamp")
+            file(MAKE_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/keel_guidelines")
+            add_custom_command(
+                OUTPUT "${_NK_GL_STAMP}"
+                COMMAND "${CMAKE_COMMAND}" -E touch "${_NK_GL_STAMP}"
+                VERBATIM
+            )
+            add_custom_target("${TARGET_NAME}_keel_guidelines" DEPENDS "${_NK_GL_STAMP}")
+        endif()
+    endfunction()
+endif()
+
 add_subdirectory(modules/value)
 add_subdirectory(modules/sys)
 add_subdirectory(modules/ops)

@@ -79,11 +79,16 @@ foreach(_stem_pair
     string(REPLACE ":" ";" _stem_parts "${_stem_pair}")
     list(GET _stem_parts 0 _stem_var)
     list(GET _stem_parts 1 _stem_dir)
-    if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/../../stemcpp/${_stem_dir}/CMakeLists.txt"
-       AND NOT DEFINED FETCHCONTENT_SOURCE_DIR_${_stem_var})
-        set(FETCHCONTENT_SOURCE_DIR_${_stem_var}
-            "${CMAKE_CURRENT_SOURCE_DIR}/../../stemcpp/${_stem_dir}"
-            CACHE PATH "" FORCE)
+    if(NOT DEFINED FETCHCONTENT_SOURCE_DIR_${_stem_var})
+        if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/../../stemcpp/${_stem_dir}/CMakeLists.txt")
+            set(FETCHCONTENT_SOURCE_DIR_${_stem_var}
+                "${CMAKE_CURRENT_SOURCE_DIR}/../../stemcpp/${_stem_dir}"
+                CACHE PATH "" FORCE)
+        elseif(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/../../keelcpp/${_stem_dir}/include/stem")
+            set(FETCHCONTENT_SOURCE_DIR_${_stem_var}
+                "${CMAKE_CURRENT_SOURCE_DIR}/../../keelcpp/${_stem_dir}"
+                CACHE PATH "" FORCE)
+        endif()
     endif()
 endforeach()
 

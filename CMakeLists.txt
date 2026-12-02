@@ -31,34 +31,20 @@ endif()
 # Local sibling keelcpp checkouts (offline / developer fast-path)
 foreach(_keel_pair
     "KEEL:keel"
-    "KEEL_COMPRESS:compress"
-    "KEEL_IMAGE:image"
-    "KEEL_IMAGEFILE:imagefile"
-    "KEEL_AUDIO:audio"
+    "KEEL_AUDIODEVICE:audiodevice"
     "KEEL_AUDIOFILE:audiofile"
-    "KEEL_FFT:fft"
-    "KEEL_RANDOM:random"
-    "KEEL_LINALG:linalg"
-    "KEEL_HDF5:hdf5"
-    "KEEL_MATFILE:matfile"
     "KEEL_BIGNUM:bignum"
+    "KEEL_COMPRESS:compress"
+    "KEEL_FFT:fft"
+    "KEEL_FONT:font"
+    "KEEL_HDF5:hdf5"
+    "KEEL_IMAGEFILE:imagefile"
+    "KEEL_LINALG:linalg"
+    "KEEL_MATFILE:matfile"
+    "KEEL_RANDOM:random"
     "KEEL_VMATH:vmath"
-    "KEEL_SPECFUN:specfun"
-    "KEEL_GEOM:geom"
-    "KEEL_INTERP:interp"
-    "KEEL_ODE:ode"
-    "KEEL_QUAD:quad"
-    "KEEL_OPTIM:optim"
-    "KEEL_POLY:poly"
-    "KEEL_WAVELET:wavelet"
-    "KEEL_STATS:stats"
-    "KEEL_SIGNAL:signal"
-    "KEEL_CONTROL:control"
-    "KEEL_COMM:comm"
-    "KEEL_CAS:cas"
     "KEEL_CRYPTO:crypto"
     "KEEL_HTTP:http"
-    "KEEL_FONT:font"
     "KEEL_IPC:ipc"
 )
     string(REPLACE ":" ";" _keel_parts "${_keel_pair}")
@@ -68,6 +54,35 @@ foreach(_keel_pair
        AND NOT DEFINED FETCHCONTENT_SOURCE_DIR_${_keel_var})
         set(FETCHCONTENT_SOURCE_DIR_${_keel_var}
             "${CMAKE_CURRENT_SOURCE_DIR}/../../keelcpp/${_keel_dir}"
+            CACHE PATH "" FORCE)
+    endif()
+endforeach()
+
+# Local sibling stemcpp checkouts (offline / developer fast-path)
+foreach(_stem_pair
+    "STEM_AUDIO:audio"
+    "STEM_CAS:cas"
+    "STEM_COMM:comm"
+    "STEM_CONTROL:control"
+    "STEM_GEOM:geom"
+    "STEM_IMAGE:image"
+    "STEM_INTERP:interp"
+    "STEM_ODE:ode"
+    "STEM_OPTIM:optim"
+    "STEM_POLY:poly"
+    "STEM_QUAD:quad"
+    "STEM_SIGNAL:signal"
+    "STEM_SPECFUN:specfun"
+    "STEM_STATS:stats"
+    "STEM_WAVELET:wavelet"
+)
+    string(REPLACE ":" ";" _stem_parts "${_stem_pair}")
+    list(GET _stem_parts 0 _stem_var)
+    list(GET _stem_parts 1 _stem_dir)
+    if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/../../stemcpp/${_stem_dir}/CMakeLists.txt"
+       AND NOT DEFINED FETCHCONTENT_SOURCE_DIR_${_stem_var})
+        set(FETCHCONTENT_SOURCE_DIR_${_stem_var}
+            "${CMAKE_CURRENT_SOURCE_DIR}/../../stemcpp/${_stem_dir}"
             CACHE PATH "" FORCE)
     endif()
 endforeach()
@@ -226,7 +241,7 @@ if(COMMAND keel_enforce_guidelines)
                 ALLOW_STDEXCEPT OFF
                 ALLOW_STDEXCEPT_IN_HEADERS OFF
                 HEADERS_DIR "${CMAKE_CURRENT_SOURCE_DIR}/${_gt_inc}"
-                ALLOWED_ANGLE_PREFIXES "numkit/" "hwy/"
+                ALLOWED_ANGLE_PREFIXES "numkit/" "stem/" "hwy/"
                 ALLOW_HEADERS ${_gt_allow_headers}
                 EXCLUDE_FILES "c_api\\.h$" "c_api\\.cpp$" "numkit_codegen_rt\\.cpp$"
                 ${_gt_extra_args}

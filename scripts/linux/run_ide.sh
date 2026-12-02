@@ -4,17 +4,17 @@
 # engine executable + staged plugins.
 #
 # Usage:
-#   scripts/run_ide.sh [Release|Debug|RelWithDebInfo] [--build] [--build-dir DIR] [IDE args...]
+#   scripts/linux/run_ide.sh [Release|Debug|RelWithDebInfo] [--build] [--build-dir DIR] [IDE args...]
 #
 # Examples:
-#   ./scripts/run_ide.sh
-#   ./scripts/run_ide.sh --light
-#   ./scripts/run_ide.sh Debug --build
+#   ./scripts/linux/run_ide.sh
+#   ./scripts/linux/run_ide.sh --light
+#   ./scripts/linux/run_ide.sh Debug --build
 
 set -euo pipefail
 
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
-BUNDLE_DIR="$(cd -- "${SCRIPT_DIR}/.." && pwd)"
+BUNDLE_DIR="$(cd -- "${SCRIPT_DIR}/../.." && pwd)"
 BUILD_DIR="${NUMKIT_BUILD_DIR:-${BUNDLE_DIR}/build}"
 CONFIG="Release"
 FORCE_BUILD=0
@@ -23,7 +23,7 @@ IDE_ARGS=()
 
 print_usage() {
     cat <<'EOF'
-Usage: scripts/run_ide.sh [Release|Debug|RelWithDebInfo] [--build] [--build-dir DIR] [IDE args...]
+Usage: scripts/linux/run_ide.sh [Release|Debug|RelWithDebInfo] [--build] [--build-dir DIR] [IDE args...]
 
 Options:
   Release|Debug|RelWithDebInfo  Build configuration (default: Release)

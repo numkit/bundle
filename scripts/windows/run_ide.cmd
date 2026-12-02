@@ -6,9 +6,9 @@ rem locating (and building if missing) both numkit_ide.exe and the matching
 rem numkit.exe engine executable + staged plugins.
 rem
 rem Usage:
-rem   scripts\run_ide.cmd [Release|Debug|RelWithDebInfo] [--build] [--build-dir DIR] [IDE args...]
+rem   scripts\windows\run_ide.cmd [Release|Debug|RelWithDebInfo] [--build] [--build-dir DIR] [IDE args...]
 
-for %%I in ("%~dp0..") do set "BUNDLE_DIR=%%~fI"
+for %%I in ("%~dp0..\..") do set "BUNDLE_DIR=%%~fI"
 if defined NUMKIT_BUILD_DIR (
     set "BUILD_DIR=%NUMKIT_BUILD_DIR%"
 ) else (
@@ -75,7 +75,7 @@ shift
 goto parse_args
 
 :show_help
-echo Usage: scripts\run_ide.cmd [Release^|Debug^|RelWithDebInfo] [--build] [--build-dir DIR] [IDE args...]
+echo Usage: scripts\windows\run_ide.cmd [Release^|Debug^|RelWithDebInfo] [--build] [--build-dir DIR] [IDE args...]
 echo.
 echo Options:
 echo   Release^|Debug^|RelWithDebInfo  Build configuration (default: Release)

@@ -23,8 +23,12 @@ numkit/bundle/
 │   ├── comm/               # L3 plugin: Digital Communications
 │   └── image/              # L3 plugin: Image Processing & Morphology
 └── scripts/                # Ecosystem build/release utilities & architectural guards
-    ├── run_ide.sh          # Launch `numkit_ide` on Linux/macOS (auto-wires `numkit` engine & builds if missing)
-    ├── run_ide.cmd         # Launch `numkit_ide.exe` on Windows (auto-wires `numkit.exe` & builds if missing)
+    ├── linux/
+    │   ├── build.sh        # Build / clean-rebuild the entire bundle on Linux/macOS
+    │   └── run_ide.sh      # Launch `numkit_ide` on Linux/macOS (auto-wires `numkit` engine & builds if missing)
+    ├── windows/
+    │   ├── build.cmd       # Build / clean-rebuild the entire bundle on Windows
+    │   └── run_ide.cmd     # Launch `numkit_ide.exe` on Windows (auto-wires `numkit.exe` & builds if missing)
     ├── check_layering.py   # Enforces strict acyclic dependency DAG across modules/*
     ├── check_api.py        # Verifies public C++ headers & plugin manifest.json consistency
     └── tag_release.py      # Synchronized annotated release tagger across all 14 submodules + bundle
@@ -39,7 +43,15 @@ External differential QA, specification-driven parity/benchmark suites, real-wor
 git clone --recurse-submodules git@github.com:numkit/bundle.git
 ```
 
-### 2. Configure & Build (Core + All 8 Plugins + All Test Suites)
+### 2. Configure & Build (Core + IDE + All 8 Plugins + All Test Suites)
+```bash
+# Linux / macOS (supports Release|Debug, --clean, --reconfigure, --no-tests, --test)
+./scripts/linux/build.sh
+
+# Windows
+scripts\windows\build.cmd
+```
+Or run CMake directly:
 ```bash
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DNUMKIT_BUILD_TESTS=ON
 cmake --build build --config Release -j
@@ -49,10 +61,10 @@ All executables and staged plugin shared libraries + `manifest.json` files are p
 ### 3. Launch the Desktop IDE
 ```bash
 # Linux / macOS (auto-detects build/bin/numkit and builds if missing)
-./scripts/run_ide.sh
+./scripts/linux/run_ide.sh
 
 # Windows
-scripts\run_ide.cmd
+scripts\windows\run_ide.cmd
 ```
 Pass `Debug` / `Release`, `--build` (to rebuild first), or IDE flags such as `--light`.
 

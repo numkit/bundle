@@ -35,6 +35,7 @@ foreach(_keel_pair
     "KEEL_AUDIOFILE:audiofile"
     "KEEL_BIGNUM:bignum"
     "KEEL_COMPRESS:compress"
+    "KEEL_DICOM:dicom"
     "KEEL_FFT:fft"
     "KEEL_FONT:font"
     "KEEL_HDF5:hdf5"

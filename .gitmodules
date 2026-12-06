@@ -40,3 +40,27 @@
 [submodule "modules/ide"]
 	path = modules/ide
 	url = git@github.com:numkit/ide.git
+[submodule "modules/linalg"]
+	path = modules/linalg
+	url = git@github.com:numkit/linalg.git
+	branch = main
+[submodule "modules/ode"]
+	path = modules/ode
+	url = git@github.com:numkit/ode.git
+	branch = main
+[submodule "modules/optim"]
+	path = modules/optim
+	url = git@github.com:numkit/optim.git
+	branch = main
+[submodule "modules/dsp"]
+	path = modules/dsp
+	url = git@github.com:numkit/dsp.git
+	branch = main
+[submodule "modules/graphics"]
+	path = modules/graphics
+	url = git@github.com:numkit/graphics.git
+	branch = main
+[submodule "modules/ide_worker"]
+	path = modules/ide_worker
+	url = git@github.com:numkit/ide_worker.git
+	branch = main

@@ -32,7 +32,7 @@ ENGINE_IO_MARKER = "lint: engine-io"
 RX_ENGINE = re.compile(r"\b(?:Engine|CallContext)\s*[&*]")
 RX_MR_REF = re.compile(r"\bAllocator\s*&")
 RX_VALUE_PTR = re.compile(r"const\s+Value\s*\*")
-RX_REG_CALL = re.compile(r'registerFunction\s*\(\s*"[^"]*"\s*,\s*"([^"]+)"')
+RX_REG_CALL = re.compile(r'registerFunction\s*\(\s*"([^"]*)"\s*,\s*"([^"]+)"')
 
 FORBIDDEN_STL_HEADERS = frozenset({
     "array", "vector", "string", "string_view", "map", "unordered_map",
@@ -147,7 +147,10 @@ def main() -> int:
             for reg_cpp in (tb_dir / "src" / "register").rglob("*.cpp"):
                 txt = reg_cpp.read_text(encoding="utf-8", errors="replace")
                 for m in RX_REG_CALL.finditer(txt):
-                    registered.add(m.group(1))
+                    ns, fn = m.group(1), m.group(2)
+                    if fn in exports or (ns and f"{ns}.{fn}" in exports):
+                        continue
+                    registered.add(f"{ns}.{fn}" if (ns and ns != tb) else fn)
             missing_in_manifest = sorted(registered - exports)
             if missing_in_manifest:
                 violations.append((

@@ -227,6 +227,8 @@ if(COMMAND keel_enforce_guidelines)
         "numkit_optim:modules/optim/include"
         "numkit_dsp:modules/dsp/include"
         "numkit:modules/numkit/include"
+        "numkit_graphics:modules/graphics/include"
+        "numkit_ide_worker:modules/ide_worker/include"
         "numkit_codegen_core:modules/codegen/include"
     )
     foreach(tb IN LISTS NUMKIT_TOOLBOXES)

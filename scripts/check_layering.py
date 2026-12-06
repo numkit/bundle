@@ -1,16 +1,24 @@
 #!/usr/bin/env python3
-"""Architectural layering guard for numkit/bundle.
+"""Architectural layering & file-size guard for numkit/bundle.
 
 Enforces the strict acyclic dependency DAG across `modules/*`:
 
-    value    (L0)   -> value
-    sys      (L0)   -> value, sys
-    ops      (L1)   -> value, ops (and its own builtin/linalg/ode/optim/signal/image compute headers)
-                       NEVER sys, core, runtime, pkg, or plugin toolboxes
-    numkit   (L2)   -> value, sys, ops, core, runtime, pkg, builtin, linalg, ode, optim, graphics, io, codegen, scriptgraph, ide
-                       NEVER plugin-only toolboxes (stats, control, wavelet, audio, comm)
-    plugins  (L3)   -> compute TUs (outside src/register/ and src/module.cpp) must never include <numkit/core/...>
-    ide      (L4)   -> pure GuiKit + NKIP client: only <numkit/ide/...>, NEVER core/value/sys/ops or toolboxes
+    value      (L0)   -> value
+    sys        (L0)   -> value, sys
+    ops        (L1)   -> value, ops, builtin, linalg (pure stateless tensor/linalg math over Value)
+                         NEVER sys, ode, optim, dsp, core, runtime, pkg, graphics, ide, or plugins
+    ode        (L1.5) -> value, ode
+    optim      (L1.5) -> value, ops, optim
+    dsp        (L1.5) -> value, ops, dsp
+    numkit     (L2)   -> value, sys, ops, ode, optim, dsp, core, runtime, pkg, builtin, linalg, io, codegen, scriptgraph
+                         NEVER graphics, ide, or plugin toolboxes
+    codegen    (L3)   -> same as numkit (NEVER graphics, ide, or plugin toolboxes)
+    graphics   (L3)   -> numkit + graphics (NEVER ide or plugin toolboxes)
+    ide_worker (L4)   -> numkit + graphics + ide (NEVER plugin toolboxes)
+    plugins    (L3)   -> compute/plugin TUs must NEVER include <numkit/core/...>, <numkit/graphics/...>, or <numkit/ide/...>
+    ide        (L4)   -> pure GuiKit + NKIP client: ONLY <numkit/ide/...>, NEVER core/value/sys/ops or toolboxes
+
+Also enforces `.cpp` line-count ceilings on refactored modules so monoliths cannot regress.
 """
 
 from __future__ import annotations
@@ -34,9 +42,23 @@ DOMAIN_BASE_PREFIXES = {
     "dsp": {"value", "ops", "dsp"},
 }
 CORE_ALLOWED_PREFIXES = OPS_OWN_PREFIXES | {
-    "sys", "ode", "optim", "dsp", "core", "runtime", "pkg", "graphics", "io", "codegen", "scriptgraph", "ide"
+    "sys", "ode", "optim", "dsp", "core", "runtime", "pkg", "io", "codegen", "scriptgraph"
 }
+GRAPHICS_ALLOWED_PREFIXES = CORE_ALLOWED_PREFIXES | {"graphics"}
+IDE_WORKER_ALLOWED_PREFIXES = GRAPHICS_ALLOWED_PREFIXES | {"ide"}
 PLUGIN_TOOLBOXES = ("signal", "control", "stats", "wavelet", "audio", "comm", "image", "cas")
+
+# Maximum allowed lines per `.cpp` file on refactored modules
+CPP_LINE_BUDGETS = {
+    "value": 800,
+    "sys": 800,
+    "ops": 800,
+    "ode": 800,
+    "optim": 800,
+    "dsp": 800,
+    "stats": 1200,
+    "numkit": 2000,
+}
 
 
 def iter_source_files(root: Path):
@@ -90,7 +112,7 @@ def main() -> int:
                 if m and m.group(1) not in allowed:
                     violations.append(f"{rel}:{lineno}: [{mod_name}] forbidden include <numkit/{m.group(1)}/...>")
 
-    # 4. numkit & codegen (L2)
+    # 4. numkit & codegen (L2/L3) — NEVER graphics, ide, or plugins
     for mod_name in ("numkit", "codegen"):
         for f in iter_source_files(MODULES / mod_name):
             scanned += 1
@@ -98,9 +120,27 @@ def main() -> int:
             for lineno, line in enumerate(f.read_text(encoding="utf-8", errors="replace").splitlines(), 1):
                 m = INCLUDE_RE.search(line)
                 if m and m.group(1) not in CORE_ALLOWED_PREFIXES:
-                    violations.append(f"{rel}:{lineno}: [{mod_name}] forbidden plugin include <numkit/{m.group(1)}/...>")
+                    violations.append(f"{rel}:{lineno}: [{mod_name}] forbidden include <numkit/{m.group(1)}/...>")
 
-    # 5. Plugin toolboxes (L3): compute TUs must not include <numkit/core/...>
+    # 4b. graphics (L3) — NEVER ide or plugins
+    for f in iter_source_files(MODULES / "graphics"):
+        scanned += 1
+        rel = f.relative_to(ROOT).as_posix()
+        for lineno, line in enumerate(f.read_text(encoding="utf-8", errors="replace").splitlines(), 1):
+            m = INCLUDE_RE.search(line)
+            if m and m.group(1) not in GRAPHICS_ALLOWED_PREFIXES:
+                violations.append(f"{rel}:{lineno}: [graphics] forbidden include <numkit/{m.group(1)}/...>")
+
+    # 4c. ide_worker (L4) — NEVER plugins
+    for f in iter_source_files(MODULES / "ide_worker"):
+        scanned += 1
+        rel = f.relative_to(ROOT).as_posix()
+        for lineno, line in enumerate(f.read_text(encoding="utf-8", errors="replace").splitlines(), 1):
+            m = INCLUDE_RE.search(line)
+            if m and m.group(1) not in IDE_WORKER_ALLOWED_PREFIXES:
+                violations.append(f"{rel}:{lineno}: [ide_worker] forbidden include <numkit/{m.group(1)}/...>")
+
+    # 5. Plugin toolboxes (L3): must NEVER include core, graphics, or ide
     for tb in PLUGIN_TOOLBOXES:
         tb_dir = MODULES / tb
         manifest = tb_dir / "manifest.json"
@@ -119,8 +159,8 @@ def main() -> int:
             rel = f.relative_to(ROOT).as_posix()
             for lineno, line in enumerate(f.read_text(encoding="utf-8", errors="replace").splitlines(), 1):
                 m = INCLUDE_RE.search(line)
-                if m and m.group(1) == "core":
-                    violations.append(f"{rel}:{lineno}: [{tb}] plugin must use <numkit/sys/plugin.hpp>, not <numkit/core/...>")
+                if m and m.group(1) in {"core", "graphics", "ide"}:
+                    violations.append(f"{rel}:{lineno}: [{tb}] plugin must not include <numkit/{m.group(1)}/...>")
 
     # 6. ide (L4): pure GuiKit + NKIP client — only <numkit/ide/...>, zero engine headers
     ide_dir = MODULES / "ide"
@@ -139,11 +179,22 @@ def main() -> int:
                     if m and m.group(1) != "ide":
                         violations.append(f"{rel}:{lineno}: [ide] forbidden engine include <numkit/{m.group(1)}/...>")
 
+    # 7. File-size budget gates on refactored modules
+    for mod_name, max_lines in CPP_LINE_BUDGETS.items():
+        src_dir = MODULES / mod_name / "src"
+        if not src_dir.is_dir():
+            continue
+        for cpp in sorted(src_dir.rglob("*.cpp")):
+            nlines = len(cpp.read_text(encoding="utf-8", errors="replace").splitlines())
+            if nlines > max_lines:
+                rel = cpp.relative_to(ROOT).as_posix()
+                violations.append(f"{rel}: [{mod_name}-size-budget] {nlines} lines exceeds limit of {max_lines} lines")
+
     for v in violations:
         print(f"  VIOLATION: {v}")
 
     status = "FAIL" if violations else "OK"
-    print(f"check_layering: {status} — {scanned} source/header files scanned across 14 submodules, "
+    print(f"check_layering: {status} — {scanned} source/header files scanned across 19 modules + size budgets, "
           f"{len(violations)} violation(s).")
     return 1 if violations else 0
 

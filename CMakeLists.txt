@@ -155,6 +155,10 @@ add_subdirectory(modules/numkit)
 # ---------------------------------------------------------------------------
 if(NUMKIT_BUILD_CODEGEN AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/modules/codegen/CMakeLists.txt")
     add_subdirectory(modules/codegen)
+    if(TARGET numkit_cli AND TARGET numkit_codegen_core)
+        target_link_libraries(numkit_cli PRIVATE numkit_codegen_core)
+        target_compile_definitions(numkit_cli PRIVATE NUMKIT_CLI_WITH_JIT=1)
+    endif()
 endif()
 
 # ---------------------------------------------------------------------------

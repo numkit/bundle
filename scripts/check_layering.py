@@ -193,12 +193,59 @@ def main() -> int:
                 rel = cpp.relative_to(ROOT).as_posix()
                 violations.append(f"{rel}: [{mod_name}-size-budget] {nlines} lines exceeds limit of {max_lines} lines")
 
+    # 8. Anti-duplication & loop hygiene gates
+    forbidden_header_suffixes = (
+        "fft_radix2.hpp",
+        "dsp_helpers.hpp",
+        "reduce_vecdim.hpp",
+        "detail/strfun/scan_core.hpp",
+        "detail/specfun/discrete_detail.hpp",
+        "regress/glm_detail.hpp",
+        "regress/lasso_detail.hpp",
+    )
+    allowed_stats_dist_details = {
+        "fisher_f_detail.hpp",
+        "students_t_detail.hpp",
+        "multivariate_detail.hpp",
+    }
+    elem_as_double_total = 0
+    elem_as_double_budget = 2250
+
+    for mod_dir in sorted(MODULES.glob("*")):
+        if not mod_dir.is_dir():
+            continue
+        for f in iter_source_files(mod_dir):
+            rel = f.relative_to(ROOT).as_posix()
+            if any(rel.endswith(suf) for suf in forbidden_header_suffixes):
+                violations.append(f"{rel}: [anti-dedup] deleted duplicate header must not be reintroduced")
+            if rel.startswith("modules/stats/src/distributions/") and rel.endswith("_detail.hpp"):
+                if f.name not in allowed_stats_dist_details:
+                    violations.append(f"{rel}: [anti-dedup] distribution math belongs in stem::stats + dist_helpers.hpp")
+
+            txt = f.read_text(encoding="utf-8", errors="replace")
+            elem_as_double_total += txt.count(".elemAsDouble(")
+
+            if "element_to_unit(" in txt and rel != "modules/image/src/type_convert/type_convert.cpp":
+                violations.append(f"{rel}: [anti-dedup] duplicate element_to_unit() — use im2double() / keel::vmath::*_to_unit_f64")
+            if re.search(r"\bbool\s+extractSceneHandle\s*\(", txt) and not rel.endswith("scene_reg_helpers.hpp"):
+                violations.append(f"{rel}: [anti-dedup] duplicate extractSceneHandle() — include scene_reg_helpers.hpp")
+            if "normInvApprox(" in txt:
+                violations.append(f"{rel}: [anti-dedup] duplicate rational normal inverse — use builtin::erfcinv / stem::stats")
+            if rel.endswith("type_gates.hpp") and 'format_into(s, "x{}"' in txt:
+                violations.append(f"{rel}: [anti-dedup] manual shape formatting loop — use Value::shapeString()")
+
+    if elem_as_double_total > elem_as_double_budget:
+        violations.append(
+            f"modules/*: [loop-hygiene] total .elemAsDouble( count {elem_as_double_total} exceeds ceiling "
+            f"{elem_as_double_budget} — use Value::viewDouble(scratch) / copyAsDouble()"
+        )
+
     for v in violations:
         print(f"  VIOLATION: {v}")
 
     status = "FAIL" if violations else "OK"
-    print(f"check_layering: {status} — {scanned} source/header files scanned across 20 modules + size budgets, "
-          f"{len(violations)} violation(s).")
+    print(f"check_layering: {status} — {scanned} source/header files scanned across 20 modules + size & dedup gates "
+          f"(elemAsDouble={elem_as_double_total}/{elem_as_double_budget}), {len(violations)} violation(s).")
     return 1 if violations else 0
 
 

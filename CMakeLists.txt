@@ -142,8 +142,11 @@ if(DEFINED FETCHCONTENT_SOURCE_DIR_KEEL
 endif()
 
 add_subdirectory(modules/value)
-add_subdirectory(modules/sys)
 add_subdirectory(modules/ops)
+add_subdirectory(modules/sys)
+add_subdirectory(modules/ode)
+add_subdirectory(modules/optim)
+add_subdirectory(modules/dsp)
 
 # ---------------------------------------------------------------------------
 # 2. Core runtime & CLI (numkit, numkit_cli, numkit_gtest)
@@ -220,6 +223,9 @@ if(COMMAND keel_enforce_guidelines)
     )
     set(_NUMKIT_GUIDELINE_TARGETS
         "numkit_ops:modules/ops/include"
+        "numkit_ode:modules/ode/include"
+        "numkit_optim:modules/optim/include"
+        "numkit_dsp:modules/dsp/include"
         "numkit:modules/numkit/include"
         "numkit_codegen_core:modules/codegen/include"
     )
@@ -233,7 +239,7 @@ if(COMMAND keel_enforce_guidelines)
         list(GET _gt_parts 1 _gt_inc)
         if(TARGET "${_gt_target}")
             set(_gt_allow_headers ${_NUMKIT_ALLOW_TRANSITIONAL_HEADERS})
-            if(_gt_target STREQUAL "numkit_ops")
+            if(_gt_target STREQUAL "numkit")
                 list(APPEND _gt_allow_headers regex)
             endif()
             set(_gt_extra_args "")
@@ -290,7 +296,7 @@ if(NUMKIT_BUILD_TESTS)
                     "${CMAKE_CURRENT_SOURCE_DIR}/modules/${tb}/src"
                     "${CMAKE_CURRENT_SOURCE_DIR}/modules/${tb}/tests"
                     "${CMAKE_CURRENT_SOURCE_DIR}/modules/ops/src"
-                    "${CMAKE_CURRENT_SOURCE_DIR}/modules/ops/src/image_io"
+                    "${CMAKE_CURRENT_SOURCE_DIR}/modules/image/src/io"
                 )
                 target_link_libraries(numkit_${tb}_test PRIVATE
                     numkit_${tb}_core

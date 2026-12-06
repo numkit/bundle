@@ -27,9 +27,14 @@ MODULES = ROOT / "modules"
 INCLUDE_RE = re.compile(r'#\s*include\s*<numkit/([a-zA-Z0-9_]+)/')
 SRC_SUFFIXES = {".cpp", ".hpp", ".h", ".cc", ".cxx", ".ipp"}
 
-OPS_OWN_PREFIXES = {"value", "ops", "builtin", "linalg", "ode", "optim", "signal", "image"}
+OPS_OWN_PREFIXES = {"value", "ops", "builtin", "linalg"}
+DOMAIN_BASE_PREFIXES = {
+    "ode": {"value", "ode"},
+    "optim": {"value", "ops", "optim"},
+    "dsp": {"value", "ops", "dsp"},
+}
 CORE_ALLOWED_PREFIXES = OPS_OWN_PREFIXES | {
-    "sys", "core", "runtime", "pkg", "graphics", "io", "codegen", "scriptgraph", "ide"
+    "sys", "ode", "optim", "dsp", "core", "runtime", "pkg", "graphics", "io", "codegen", "scriptgraph", "ide"
 }
 PLUGIN_TOOLBOXES = ("signal", "control", "stats", "wavelet", "audio", "comm", "image", "cas")
 
@@ -66,7 +71,7 @@ def main() -> int:
             if m and m.group(1) not in {"value", "sys"}:
                 violations.append(f"{rel}:{lineno}: [sys] forbidden include <numkit/{m.group(1)}/...>")
 
-    # 3. ops (L1)
+    # 3. ops (L1) — pure stateless tensor/linalg math over Value
     for f in iter_source_files(MODULES / "ops"):
         scanned += 1
         rel = f.relative_to(ROOT).as_posix()
@@ -74,6 +79,16 @@ def main() -> int:
             m = INCLUDE_RE.search(line)
             if m and m.group(1) not in OPS_OWN_PREFIXES:
                 violations.append(f"{rel}:{lineno}: [ops] forbidden include <numkit/{m.group(1)}/...>")
+
+    # 3b. Base domain math modules (L1.5: ode, optim, dsp) — zero Engine / plugin dependencies
+    for mod_name, allowed in DOMAIN_BASE_PREFIXES.items():
+        for f in iter_source_files(MODULES / mod_name):
+            scanned += 1
+            rel = f.relative_to(ROOT).as_posix()
+            for lineno, line in enumerate(f.read_text(encoding="utf-8", errors="replace").splitlines(), 1):
+                m = INCLUDE_RE.search(line)
+                if m and m.group(1) not in allowed:
+                    violations.append(f"{rel}:{lineno}: [{mod_name}] forbidden include <numkit/{m.group(1)}/...>")
 
     # 4. numkit & codegen (L2)
     for mod_name in ("numkit", "codegen"):

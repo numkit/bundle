@@ -5,12 +5,13 @@ Enforces the strict acyclic dependency DAG across `modules/*`:
 
     value      (L0)   -> value
     sys        (L0)   -> value, sys
-    ops        (L1)   -> value, ops, builtin, linalg (pure stateless tensor/linalg math over Value)
-                         NEVER sys, ode, optim, dsp, core, runtime, pkg, graphics, ide, or plugins
+    ops        (L1)   -> value, ops, builtin (pure stateless tensor/elementwise mechanics over Value)
+                         NEVER sys, linalg, ode, optim, dsp, core, runtime, pkg, graphics, ide, or plugins
+    linalg     (L1.5) -> value, ops, linalg
     ode        (L1.5) -> value, ode
     optim      (L1.5) -> value, ops, optim
     dsp        (L1.5) -> value, ops, dsp
-    numkit     (L2)   -> value, sys, ops, ode, optim, dsp, core, runtime, pkg, builtin, linalg, io, codegen, scriptgraph
+    numkit     (L2)   -> value, sys, ops, linalg, ode, optim, dsp, core, runtime, pkg, builtin, io, codegen, scriptgraph
                          NEVER graphics, ide, or plugin toolboxes
     codegen    (L3)   -> same as numkit (NEVER graphics, ide, or plugin toolboxes)
     graphics   (L3)   -> numkit + graphics (NEVER ide or plugin toolboxes)
@@ -35,14 +36,15 @@ MODULES = ROOT / "modules"
 INCLUDE_RE = re.compile(r'#\s*include\s*<numkit/([a-zA-Z0-9_]+)/')
 SRC_SUFFIXES = {".cpp", ".hpp", ".h", ".cc", ".cxx", ".ipp"}
 
-OPS_OWN_PREFIXES = {"value", "ops", "builtin", "linalg"}
+OPS_OWN_PREFIXES = {"value", "ops", "builtin"}
 DOMAIN_BASE_PREFIXES = {
+    "linalg": {"value", "ops", "linalg"},
     "ode": {"value", "ode"},
     "optim": {"value", "ops", "optim"},
     "dsp": {"value", "ops", "dsp"},
 }
 CORE_ALLOWED_PREFIXES = OPS_OWN_PREFIXES | {
-    "sys", "ode", "optim", "dsp", "core", "runtime", "pkg", "io", "codegen", "scriptgraph"
+    "sys", "linalg", "ode", "optim", "dsp", "core", "runtime", "pkg", "io", "codegen", "scriptgraph"
 }
 GRAPHICS_ALLOWED_PREFIXES = CORE_ALLOWED_PREFIXES | {"graphics"}
 IDE_WORKER_ALLOWED_PREFIXES = GRAPHICS_ALLOWED_PREFIXES | {"ide"}
@@ -53,6 +55,7 @@ CPP_LINE_BUDGETS = {
     "value": 800,
     "sys": 800,
     "ops": 800,
+    "linalg": 800,
     "ode": 800,
     "optim": 800,
     "dsp": 800,
@@ -194,7 +197,7 @@ def main() -> int:
         print(f"  VIOLATION: {v}")
 
     status = "FAIL" if violations else "OK"
-    print(f"check_layering: {status} — {scanned} source/header files scanned across 19 modules + size budgets, "
+    print(f"check_layering: {status} — {scanned} source/header files scanned across 20 modules + size budgets, "
           f"{len(violations)} violation(s).")
     return 1 if violations else 0
 

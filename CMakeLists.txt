@@ -144,6 +144,7 @@ endif()
 add_subdirectory(modules/value)
 add_subdirectory(modules/ops)
 add_subdirectory(modules/sys)
+add_subdirectory(modules/linalg)
 add_subdirectory(modules/ode)
 add_subdirectory(modules/optim)
 add_subdirectory(modules/dsp)
@@ -223,6 +224,7 @@ if(COMMAND keel_enforce_guidelines)
     )
     set(_NUMKIT_GUIDELINE_TARGETS
         "numkit_ops:modules/ops/include"
+        "numkit_linalg:modules/linalg/include"
         "numkit_ode:modules/ode/include"
         "numkit_optim:modules/optim/include"
         "numkit_dsp:modules/dsp/include"

@@ -8,9 +8,10 @@ Checks:
      - `keel::Allocator` is passed by pointer, never by reference
      - No `const Value *` in public signatures (use `const Value &` or `keel::ArrayRef<Value>`)
      - Canonical parameter order on namespace-scope declarations (excluding detail/internal):
-       * Multi-output `keel::MutArrayRef<Value> outs` must return `void`, place `outs` strictly FIRST,
-         and place `keel::Allocator *` strictly LAST
+       * Multi-output `keel::MutArrayRef<Value> outs` must return `void`, place `outs` immediately before
+         trailing `keel::Allocator *` (`params[-2]`), and have no `nargout` parameter
        * Any signature accepting `keel::Allocator *` must place it strictly LAST
+       * No `nargout` parameter in public C++ signatures — use `MutArrayRef<Value> outs.size()`
   2. Over every modules/<tb>/manifest.json:
      - Every function listed in `exports` is actually registered in `modules/<tb>/src/register/**`
   3. Anti-STL purity across all 14 modules/*/{include,src,bridge,apps}/**/*.{h,hpp,cpp}:
@@ -39,6 +40,7 @@ RX_MR_REF = re.compile(r"\bAllocator\s*&")
 RX_VALUE_PTR = re.compile(r"const\s+Value\s*\*")
 RX_MUT_VALUE_ARRAY = re.compile(r"\bMutArrayRef\s*<\s*(?:numkit::)?Value\s*>")
 RX_ALLOC_PTR = re.compile(r"\bAllocator\s*\*")
+RX_NARGOUT_PARAM = re.compile(r"\bnargout\b")
 RX_REG_CALL = re.compile(r'registerFunction\s*\(\s*"([^"]*)"\s*,\s*"([^"]+)"')
 RX_TABLE_ENTRY = re.compile(r'\{\s*"([^"]+)"\s*,\s*&[A-Za-z0-9_:]+(?:\s*<[^;{}]+>)?\s*\}')
 RX_ENTRY_HELPER = re.compile(r'\bentry(?:Multi(?:Opts)?(?:Fs|Rng|Ctx)?)?\s*<\s*"([^"]+)"')
@@ -173,19 +175,27 @@ def _check_decl_param_order(rel: str, clean_code: str, stmt_start: int, stmt: st
     if not params:
         return 1, 0
     lineno = clean_code.count("\n", 0, stmt_start + (len(stmt) - len(stmt.lstrip()))) + 1
+    if any(RX_NARGOUT_PARAM.search(p) for p in params):
+        violations.append((rel, lineno, "param-order",
+                           "nargout parameter forbidden in public C++ signature — use MutArrayRef<Value> outs.size()"))
     multi_cnt = 0
     if any(RX_MUT_VALUE_ARRAY.search(p) for p in params):
         multi_cnt = 1
         if not re.search(r"\bvoid\s+[A-Za-z_]\w*$", head):
             violations.append((rel, lineno, "param-order",
                                "multi-output MutArrayRef<Value> function must return void"))
-        if not (RX_MUT_VALUE_ARRAY.search(params[0])
-                and not any(RX_MUT_VALUE_ARRAY.search(p) for p in params[1:])):
+        if len(params) < 2:
             violations.append((rel, lineno, "param-order",
-                               "MutArrayRef<Value> outs must be the FIRST parameter"))
-        if not RX_ALLOC_PTR.search(params[-1]):
-            violations.append((rel, lineno, "param-order",
-                               "multi-output MutArrayRef<Value> function must end with trailing keel::Allocator *"))
+                               "multi-output MutArrayRef<Value> function must place outs before trailing keel::Allocator *"))
+        else:
+            if not RX_ALLOC_PTR.search(params[-1]):
+                violations.append((rel, lineno, "param-order",
+                                   "multi-output MutArrayRef<Value> function must end with trailing keel::Allocator *"))
+            if not (RX_MUT_VALUE_ARRAY.search(params[-2])
+                    and not any(RX_MUT_VALUE_ARRAY.search(p) for p in params[:-2])
+                    and not RX_MUT_VALUE_ARRAY.search(params[-1])):
+                violations.append((rel, lineno, "param-order",
+                                   "MutArrayRef<Value> outs must immediately precede trailing keel::Allocator *"))
     elif any(RX_ALLOC_PTR.search(p) for p in params):
         if not (RX_ALLOC_PTR.search(params[-1])
                 and not any(RX_ALLOC_PTR.search(p) for p in params[:-1])):

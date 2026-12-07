@@ -45,8 +45,8 @@ def count_code_lines(text: str) -> int:
 OPS_OWN_PREFIXES = {"value", "ops", "builtin"}
 DOMAIN_BASE_PREFIXES = {
     "linalg": {"value", "ops", "linalg"},
-    "ode": {"value", "ode"},
-    "optim": {"value", "ops", "optim"},
+    "ode": {"value", "sys", "ode"},
+    "optim": {"value", "sys", "optim"},
     "dsp": {"value", "sys", "ops", "dsp"},
 }
 CORE_ALLOWED_PREFIXES = OPS_OWN_PREFIXES | {
@@ -55,7 +55,7 @@ CORE_ALLOWED_PREFIXES = OPS_OWN_PREFIXES | {
 GRAPHICS_ALLOWED_PREFIXES = CORE_ALLOWED_PREFIXES | {"graphics"}
 IDE_WORKER_ALLOWED_PREFIXES = GRAPHICS_ALLOWED_PREFIXES | {"ide"}
 PLUGIN_TOOLBOXES = ("signal", "control", "stats", "wavelet", "audio", "comm", "image", "cas")
-CLEAN_FLAT_MODULES = ("audio", "dsp")
+CLEAN_FLAT_MODULES = ("audio", "dsp", "ode", "optim")
 RX_LEGACY_REG_OR_ARGCHECK = re.compile(r'\b[A-Za-z0-9_]+(?:_reg|_argcheck)\b')
 
 # Maximum allowed lines per `.cpp` file on refactored modules

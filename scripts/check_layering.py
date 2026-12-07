@@ -74,6 +74,8 @@ RX_LOCAL_ARGCHECK_DUP = re.compile(
     r'requireFilterInputType|scalarToComplex|parseScalarComplex\w*|'
     r'resolveDefaultDim|isVectorValue|checkPluginFn)\s*\('
 )
+RX_RAW_BUFFER_SCRAPE = re.compile(r'(?:\.\s*rawData(?:Mut)?\s*\(|\belementSize\s*\()')
+RX_INT_TYPE_LADDER = re.compile(r'\bcase\s+ValueType::(?:INT16|UINT16)\s*:')
 
 # Maximum allowed lines per `.cpp` file on refactored modules
 CPP_LINE_BUDGETS = {
@@ -367,6 +369,18 @@ def main() -> int:
                         violations.append(
                             f"{rel}:{lineno}: [clean-flat] local argcheck/extract helper '{m_dup.group(0).strip()}' "
                             f"forbidden in {mod_name}/src — use numkit::value::argcheck or PluginContext"
+                        )
+                    for m_raw in RX_RAW_BUFFER_SCRAPE.finditer(code_only):
+                        lineno = code_only.count("\n", 0, m_raw.start()) + 1
+                        violations.append(
+                            f"{rel}:{lineno}: [clean-flat] raw buffer scrape '{m_raw.group(0).strip()}' "
+                            f"forbidden in {mod_name}/src — use Value::transformByElemWidth / typed Value transforms"
+                        )
+                    for m_ladder in RX_INT_TYPE_LADDER.finditer(code_only):
+                        lineno = code_only.count("\n", 0, m_ladder.start()) + 1
+                        violations.append(
+                            f"{rel}:{lineno}: [clean-flat] manual integer ValueType switch ladder forbidden in "
+                            f"{mod_name}/src — use Value::tryTransformSameRealNumeric / Value buffer transforms"
                         )
 
     for v in violations:

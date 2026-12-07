@@ -3,10 +3,14 @@
 and workspace-wide Anti-STL purity (Wave 2 full keelcpp integration).
 
 Checks:
-  1. Over every modules/<tb>/include/numkit/**/*.hpp header:
+  1. Over every modules/<tb>/include/numkit/**/*.hpp header (plugin + domain modules):
      - No `Engine &` / `Engine *` / `CallContext &` in public compute signatures (except library.hpp)
      - `keel::Allocator` is passed by pointer, never by reference
      - No `const Value *` in public signatures (use `const Value &` or `keel::ArrayRef<Value>`)
+     - Canonical parameter order on namespace-scope declarations (excluding detail/internal):
+       * Multi-output `keel::MutArrayRef<Value> outs` must return `void`, place `outs` strictly FIRST,
+         and place `keel::Allocator *` strictly LAST
+       * Any signature accepting `keel::Allocator *` must place it strictly LAST
   2. Over every modules/<tb>/manifest.json:
      - Every function listed in `exports` is actually registered in `modules/<tb>/src/register/**`
   3. Anti-STL purity across all 14 modules/*/{include,src,bridge,apps}/**/*.{h,hpp,cpp}:
@@ -27,11 +31,14 @@ from pathlib import Path
 ROOT = Path(os.environ.get("NUMKIT_BUNDLE_DIR", Path(__file__).resolve().parent.parent)).resolve()
 MODULES = ROOT / "modules"
 PLUGIN_TOOLBOXES = ("signal", "control", "stats", "wavelet", "audio", "comm", "image", "cas")
+PUBLIC_API_MODULES = PLUGIN_TOOLBOXES + ("dsp", "ode", "optim", "linalg")
 
 ENGINE_IO_MARKER = "lint: engine-io"
 RX_ENGINE = re.compile(r"\b(?:Engine|CallContext)\s*[&*]")
 RX_MR_REF = re.compile(r"\bAllocator\s*&")
 RX_VALUE_PTR = re.compile(r"const\s+Value\s*\*")
+RX_MUT_VALUE_ARRAY = re.compile(r"\bMutArrayRef\s*<\s*(?:numkit::)?Value\s*>")
+RX_ALLOC_PTR = re.compile(r"\bAllocator\s*\*")
 RX_REG_CALL = re.compile(r'registerFunction\s*\(\s*"([^"]*)"\s*,\s*"([^"]+)"')
 RX_TABLE_ENTRY = re.compile(r'\{\s*"([^"]+)"\s*,\s*&[A-Za-z0-9_:]+(?:\s*<[^;{}]+>)?\s*\}')
 RX_ENTRY_HELPER = re.compile(r'\bentry(?:Multi(?:Opts)?(?:Fs|Rng|Ctx)?)?\s*<\s*"([^"]+)"')
@@ -114,21 +121,134 @@ def strip_comments_and_strings(text: str) -> str:
     return "".join(out)
 
 
+def split_top_commas(params_str: str) -> list[str]:
+    out, cur, dp, da, db = [], [], 0, 0, 0
+    for ch in params_str:
+        if ch == "(":
+            dp += 1
+        elif ch == ")":
+            dp = max(0, dp - 1)
+        elif ch == "<":
+            da += 1
+        elif ch == ">":
+            da = max(0, da - 1)
+        elif ch == "{":
+            db += 1
+        elif ch == "}":
+            db = max(0, db - 1)
+        if ch == "," and dp == 0 and da == 0 and db == 0:
+            item = "".join(cur).strip()
+            if item:
+                out.append(item)
+            cur = []
+        else:
+            cur.append(ch)
+    tail = "".join(cur).strip()
+    if tail:
+        out.append(tail)
+    return out
+
+
+def _check_decl_param_order(rel: str, clean_code: str, stmt_start: int, stmt: str,
+                            violations: list) -> tuple[int, int]:
+    if "(" not in stmt or ")" not in stmt:
+        return 0, 0
+    if re.match(r"^\s*(?:using|typedef|static_assert|namespace|struct|class|enum)\b", stmt):
+        return 0, 0
+    end_p = stmt.rfind(")")
+    dp = 0
+    start_p = -1
+    for j in range(end_p, -1, -1):
+        if stmt[j] == ")":
+            dp += 1
+        elif stmt[j] == "(":
+            dp -= 1
+            if dp == 0:
+                start_p = j
+                break
+    if start_p <= 0:
+        return 0, 0
+    head = " ".join(stmt[:start_p].split())
+    params = split_top_commas(stmt[start_p + 1:end_p])
+    if not params:
+        return 1, 0
+    lineno = clean_code.count("\n", 0, stmt_start + (len(stmt) - len(stmt.lstrip()))) + 1
+    multi_cnt = 0
+    if any(RX_MUT_VALUE_ARRAY.search(p) for p in params):
+        multi_cnt = 1
+        if not re.search(r"\bvoid\s+[A-Za-z_]\w*$", head):
+            violations.append((rel, lineno, "param-order",
+                               "multi-output MutArrayRef<Value> function must return void"))
+        if not (RX_MUT_VALUE_ARRAY.search(params[0])
+                and not any(RX_MUT_VALUE_ARRAY.search(p) for p in params[1:])):
+            violations.append((rel, lineno, "param-order",
+                               "MutArrayRef<Value> outs must be the FIRST parameter"))
+        if not RX_ALLOC_PTR.search(params[-1]):
+            violations.append((rel, lineno, "param-order",
+                               "multi-output MutArrayRef<Value> function must end with trailing keel::Allocator *"))
+    elif any(RX_ALLOC_PTR.search(p) for p in params):
+        if not (RX_ALLOC_PTR.search(params[-1])
+                and not any(RX_ALLOC_PTR.search(p) for p in params[:-1])):
+            violations.append((rel, lineno, "param-order",
+                               "keel::Allocator * must be the LAST parameter"))
+    return 1, multi_cnt
+
+
+def check_public_signatures(rel: str, clean_code: str, violations: list) -> tuple[int, int]:
+    total_decls, total_multi = 0, 0
+    n = len(clean_code)
+    i, dp = 0, 0
+    brace_stack: list[str] = []
+    last_stmt_start = 0
+    while i < n:
+        ch = clean_code[i]
+        if ch == "(":
+            dp += 1
+        elif ch == ")":
+            dp = max(0, dp - 1)
+        elif ch == "{" and dp == 0:
+            stmt = clean_code[last_stmt_start:i]
+            is_ns = bool(re.search(r"\bnamespace(?:\s+[A-Za-z0-9_:]+)?\s*$", stmt.strip()))
+            if not is_ns and all(k == "ns" for k in brace_stack):
+                d, mc = _check_decl_param_order(rel, clean_code, last_stmt_start, stmt, violations)
+                total_decls += d
+                total_multi += mc
+            brace_stack.append("ns" if is_ns else "other")
+            last_stmt_start = i + 1
+        elif ch == "}" and dp == 0:
+            if brace_stack:
+                brace_stack.pop()
+            last_stmt_start = i + 1
+        elif ch == ";" and dp == 0:
+            if all(k == "ns" for k in brace_stack):
+                d, mc = _check_decl_param_order(
+                    rel, clean_code, last_stmt_start, clean_code[last_stmt_start:i], violations
+                )
+                total_decls += d
+                total_multi += mc
+            last_stmt_start = i + 1
+        i += 1
+    return total_decls, total_multi
+
+
 def main() -> int:
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")
 
     violations = []
     headers_scanned = 0
+    decls_scanned = 0
+    multi_decls_scanned = 0
 
-    for tb in PLUGIN_TOOLBOXES:
+    for tb in PUBLIC_API_MODULES:
         tb_dir = MODULES / tb
         for path in sorted((tb_dir / "include").rglob("*.hpp")):
             headers_scanned += 1
             rel = path.relative_to(ROOT).as_posix()
             src = path.read_text(encoding="utf-8", errors="replace")
             raw = src.splitlines()
-            clean = strip_comments_and_strings(src).splitlines()
+            clean_str = strip_comments_and_strings(src)
+            clean = clean_str.splitlines()
             bulk = rel.endswith("library.hpp")
             for lineno, (raw_line, code) in enumerate(zip(raw, clean), 1):
                 if RX_ENGINE.search(code):
@@ -141,7 +261,13 @@ def main() -> int:
                 if RX_VALUE_PTR.search(code) and "initialCondition" not in code and "finalCondition" not in code:
                     violations.append((rel, lineno, "§10",
                         "const Value* in a public signature — use const Value&"))
+            if "detail" not in path.parts and "internal" not in path.parts and not bulk:
+                d_cnt, m_cnt = check_public_signatures(rel, clean_str, violations)
+                decls_scanned += d_cnt
+                multi_decls_scanned += m_cnt
 
+    for tb in PLUGIN_TOOLBOXES:
+        tb_dir = MODULES / tb
         # Check manifest.json vs registered functions
         manifest_path = tb_dir / "manifest.json"
         if manifest_path.exists():
@@ -218,8 +344,8 @@ def main() -> int:
         print(f"{rel}:{lineno}: [{sec}] {msg}")
 
     status = "FAIL" if violations else "OK"
-    print(f"check_api: {status} — {headers_scanned} public toolbox headers + {len(PLUGIN_TOOLBOXES)} manifests "
-          f"+ {stl_files_scanned} files (Anti-STL purity) scanned, {len(violations)} violation(s).")
+    print(f"check_api: {status} — {headers_scanned} public headers ({decls_scanned} sigs, {multi_decls_scanned} multi-out) "
+          f"+ {len(PLUGIN_TOOLBOXES)} manifests + {stl_files_scanned} files (Anti-STL purity) scanned, {len(violations)} violation(s).")
     return 1 if violations else 0
 
 

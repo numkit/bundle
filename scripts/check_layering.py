@@ -69,6 +69,11 @@ RX_LEGACY_REG_OR_ARGCHECK = re.compile(r'\b[A-Za-z0-9_]+(?:_reg|_argcheck)\b')
 RX_RAW_STEP2 = re.compile(r'\+=\s*2u?\b')
 RX_RAW_SLOT_ARRAY = re.compile(r'\bconst\s+Value\s*\*(?:\s*const)?\s+\w+\s*\[')
 RX_LOOP_KEYWORD = re.compile(r'\b(?:for|while)\s*\(')
+RX_LOCAL_ARGCHECK_DUP = re.compile(
+    r'(?<!argcheck::)\b(?:throwInputType|requireFloat\w*|requireNumeric\w*|requireVector\w*|'
+    r'requireFilterInputType|scalarToComplex|parseScalarComplex\w*|'
+    r'resolveDefaultDim|isVectorValue|checkPluginFn)\s*\('
+)
 
 # Maximum allowed lines per `.cpp` file on refactored modules
 CPP_LINE_BUDGETS = {
@@ -356,6 +361,12 @@ def main() -> int:
                         violations.append(
                             f"{rel}:{lineno}: [clean-flat] loop '{m_loop.group(0).strip()}' forbidden in "
                             f"{mod_name}/src — delegate to keel::/stem:: or helper in value/sys"
+                        )
+                    for m_dup in RX_LOCAL_ARGCHECK_DUP.finditer(code_only):
+                        lineno = code_only.count("\n", 0, m_dup.start()) + 1
+                        violations.append(
+                            f"{rel}:{lineno}: [clean-flat] local argcheck/extract helper '{m_dup.group(0).strip()}' "
+                            f"forbidden in {mod_name}/src — use numkit::value::argcheck or PluginContext"
                         )
 
     for v in violations:

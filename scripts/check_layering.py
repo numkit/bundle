@@ -53,14 +53,44 @@ PLUGIN_TOOLBOXES = ("signal", "control", "stats", "wavelet", "audio", "comm", "i
 # Maximum allowed lines per `.cpp` file on refactored modules
 CPP_LINE_BUDGETS = {
     "value": 800,
-    "sys": 800,
+    "sys": 400,
     "ops": 800,
-    "linalg": 800,
-    "ode": 800,
-    "optim": 800,
-    "dsp": 800,
-    "stats": 1200,
+    "linalg": 750,
+    "ode": 250,
+    "optim": 150,
+    "dsp": 400,
+    "signal": 900,
+    "control": 650,
+    "stats": 1100,
+    "wavelet": 620,
+    "audio": 700,
+    "comm": 1900,
+    "image": 1950,
     "numkit": 2000,
+}
+
+# Tighter ceiling specifically on non-register compute `.cpp` files
+COMPUTE_CPP_LINE_BUDGETS = {
+    "signal": 600,
+    "comm": 520,
+    "stats": 880,
+}
+
+# Maximum allowed lines per `.hpp` file (prevents hiding algorithms in headers)
+HPP_LINE_BUDGETS = {
+    "sys": 350,
+    "linalg": 250,
+    "ode": 250,
+    "optim": 150,
+    "dsp": 300,
+    "signal": 500,
+    "control": 300,
+    "wavelet": 350,
+    "audio": 250,
+    "comm": 300,
+    "stats": 1300,
+    "image": 1200,
+    "numkit": 1250,
 }
 
 
@@ -182,26 +212,47 @@ def main() -> int:
                     if m and m.group(1) != "ide":
                         violations.append(f"{rel}:{lineno}: [ide] forbidden engine include <numkit/{m.group(1)}/...>")
 
-    # 7. File-size budget gates on refactored modules
+    # 7. File-size budget gates on refactored modules (.cpp, compute .cpp, and .hpp)
     for mod_name, max_lines in CPP_LINE_BUDGETS.items():
         src_dir = MODULES / mod_name / "src"
         if not src_dir.is_dir():
             continue
+        compute_max = COMPUTE_CPP_LINE_BUDGETS.get(mod_name)
         for cpp in sorted(src_dir.rglob("*.cpp")):
             nlines = len(cpp.read_text(encoding="utf-8", errors="replace").splitlines())
+            rel = cpp.relative_to(ROOT).as_posix()
             if nlines > max_lines:
-                rel = cpp.relative_to(ROOT).as_posix()
                 violations.append(f"{rel}: [{mod_name}-size-budget] {nlines} lines exceeds limit of {max_lines} lines")
+            if compute_max is not None and "/register/" not in rel and nlines > compute_max:
+                violations.append(
+                    f"{rel}: [{mod_name}-compute-size-budget] {nlines} lines exceeds compute limit of {compute_max} lines"
+                )
+
+    for mod_name, max_hpp_lines in HPP_LINE_BUDGETS.items():
+        mod_root = MODULES / mod_name
+        for sub_name in ("include", "src"):
+            sub_dir = mod_root / sub_name
+            if not sub_dir.is_dir():
+                continue
+            for hpp in sorted(sub_dir.rglob("*.hpp")):
+                nlines = len(hpp.read_text(encoding="utf-8", errors="replace").splitlines())
+                if nlines > max_hpp_lines:
+                    rel = hpp.relative_to(ROOT).as_posix()
+                    violations.append(
+                        f"{rel}: [{mod_name}-hpp-size-budget] {nlines} lines exceeds header limit of {max_hpp_lines} lines"
+                    )
 
     # 8. Anti-duplication & loop hygiene gates
     forbidden_header_suffixes = (
         "fft_radix2.hpp",
+        "fft_one_sided.hpp",
         "dsp_helpers.hpp",
         "reduce_vecdim.hpp",
         "detail/strfun/scan_core.hpp",
         "detail/specfun/discrete_detail.hpp",
         "regress/glm_detail.hpp",
         "regress/lasso_detail.hpp",
+        "control/internal/numerics.hpp",
     )
     allowed_stats_dist_details = {
         "fisher_f_detail.hpp",
@@ -209,7 +260,7 @@ def main() -> int:
         "multivariate_detail.hpp",
     }
     elem_as_double_total = 0
-    elem_as_double_budget = 2250
+    elem_as_double_budget = 1900
 
     for mod_dir in sorted(MODULES.glob("*")):
         if not mod_dir.is_dir():
@@ -233,7 +284,7 @@ def main() -> int:
                 violations.append(f"{rel}: [anti-dedup] duplicate rational normal inverse — use builtin::erfcinv / stem::stats")
             if rel.endswith("type_gates.hpp") and 'format_into(s, "x{}"' in txt:
                 violations.append(f"{rel}: [anti-dedup] manual shape formatting loop — use Value::shapeString()")
-            if rel != "modules/value/src/value_access.cpp" and re.search(r"c64\([^;]*elemAsDouble", txt):
+            if rel != "modules/value/src/value_access.cpp" and re.search(r"c64\s*[({][^;]*elemAsDouble", txt):
                 violations.append(f"{rel}: [loop-hygiene] manual c64(elemAsDouble) — use Value::elemAsComplex / viewComplex / copyAsComplex")
 
     if elem_as_double_total > elem_as_double_budget:

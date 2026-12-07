@@ -234,7 +234,9 @@ if(COMMAND keel_enforce_guidelines)
         "numkit_codegen_core:modules/codegen/include"
     )
     foreach(tb IN LISTS NUMKIT_TOOLBOXES)
-        list(APPEND _NUMKIT_GUIDELINE_TARGETS "numkit_${tb}_core:modules/${tb}/include")
+        if(TARGET numkit_${tb}_core)
+            list(APPEND _NUMKIT_GUIDELINE_TARGETS "numkit_${tb}_core:modules/${tb}/include")
+        endif()
         list(APPEND _NUMKIT_GUIDELINE_TARGETS "numkit_${tb}:modules/${tb}/include")
     endforeach()
     foreach(_gt_pair IN LISTS _NUMKIT_GUIDELINE_TARGETS)
@@ -303,10 +305,14 @@ if(NUMKIT_BUILD_TESTS)
                     "${CMAKE_CURRENT_SOURCE_DIR}/modules/image/src/io"
                 )
                 target_link_libraries(numkit_${tb}_test PRIVATE
-                    numkit_${tb}_core
                     numkit
                     GTest::gtest_main
                 )
+                if(TARGET numkit_${tb}_core)
+                    target_link_libraries(numkit_${tb}_test PRIVATE numkit_${tb}_core)
+                else()
+                    target_link_libraries(numkit_${tb}_test PRIVATE numkit_${tb})
+                endif()
                 if(NUMKIT_WITH_SIMD)
                     target_link_libraries(numkit_${tb}_test PRIVATE hwy hwy_contrib)
                 endif()

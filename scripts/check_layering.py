@@ -33,8 +33,14 @@ from pathlib import Path
 ROOT = Path(os.environ.get("NUMKIT_BUNDLE_DIR", Path(__file__).resolve().parent.parent)).resolve()
 MODULES = ROOT / "modules"
 
-INCLUDE_RE = re.compile(r'#\s*include\s*<numkit/([a-zA-Z0-9_]+)/')
+INCLUDE_RE = re.compile(r'#\s*include\s*<numkit/([a-zA-Z0-9_]+)(?:/|\.hpp\s*>)')
+RX_COMMENTS = re.compile(r"//[^\n]*|/\*[\s\S]*?\*/")
 SRC_SUFFIXES = {".cpp", ".hpp", ".h", ".cc", ".cxx", ".ipp"}
+
+
+def count_code_lines(text: str) -> int:
+    no_comments = RX_COMMENTS.sub("", text)
+    return sum(1 for line in no_comments.splitlines() if line.strip())
 
 OPS_OWN_PREFIXES = {"value", "ops", "builtin"}
 DOMAIN_BASE_PREFIXES = {
@@ -44,11 +50,13 @@ DOMAIN_BASE_PREFIXES = {
     "dsp": {"value", "ops", "dsp"},
 }
 CORE_ALLOWED_PREFIXES = OPS_OWN_PREFIXES | {
-    "sys", "linalg", "ode", "optim", "dsp", "core", "runtime", "pkg", "io", "codegen", "scriptgraph"
+    "sys", "linalg", "ode", "optim", "dsp", "numkit", "engine", "core", "runtime", "pkg", "io", "codegen", "scriptgraph"
 }
 GRAPHICS_ALLOWED_PREFIXES = CORE_ALLOWED_PREFIXES | {"graphics"}
 IDE_WORKER_ALLOWED_PREFIXES = GRAPHICS_ALLOWED_PREFIXES | {"ide"}
 PLUGIN_TOOLBOXES = ("signal", "control", "stats", "wavelet", "audio", "comm", "image", "cas")
+CLEAN_FLAT_MODULES = ("audio",)
+RX_LEGACY_REG_OR_ARGCHECK = re.compile(r'\b[A-Za-z0-9_]+(?:_reg|_argcheck)\b')
 
 # Maximum allowed lines per `.cpp` file on refactored modules
 CPP_LINE_BUDGETS = {
@@ -63,7 +71,7 @@ CPP_LINE_BUDGETS = {
     "control": 650,
     "stats": 1100,
     "wavelet": 620,
-    "audio": 700,
+    "audio": 600,
     "comm": 1900,
     "image": 1950,
     "numkit": 2000,
@@ -235,11 +243,11 @@ def main() -> int:
             if not sub_dir.is_dir():
                 continue
             for hpp in sorted(sub_dir.rglob("*.hpp")):
-                nlines = len(hpp.read_text(encoding="utf-8", errors="replace").splitlines())
+                nlines = count_code_lines(hpp.read_text(encoding="utf-8", errors="replace"))
                 if nlines > max_hpp_lines:
                     rel = hpp.relative_to(ROOT).as_posix()
                     violations.append(
-                        f"{rel}: [{mod_name}-hpp-size-budget] {nlines} lines exceeds header limit of {max_hpp_lines} lines"
+                        f"{rel}: [{mod_name}-hpp-size-budget] {nlines} code lines exceeds header limit of {max_hpp_lines} code lines"
                     )
 
     # 8. Anti-duplication & loop hygiene gates
@@ -292,6 +300,39 @@ def main() -> int:
             f"modules/*: [loop-hygiene] total .elemAsDouble( count {elem_as_double_total} exceeds ceiling "
             f"{elem_as_double_budget} — use Value::viewDouble(scratch) / copyAsDouble()"
         )
+
+    # 9. Clean-architecture flat-module gates (Stage 1+)
+    for mod_name in CLEAN_FLAT_MODULES:
+        mod_root = MODULES / mod_name
+        inc_base = mod_root / "include" / "numkit"
+        if not (inc_base / f"{mod_name}.hpp").is_file():
+            violations.append(
+                f"modules/{mod_name}/include/numkit/{mod_name}.hpp: [clean-flat] missing flat C++ library header"
+            )
+        if inc_base.is_dir():
+            for p in sorted(inc_base.rglob("*")):
+                if not p.is_file():
+                    continue
+                rel = p.relative_to(ROOT).as_posix()
+                rel_inc = p.relative_to(inc_base).as_posix()
+                if rel_inc not in {f"{mod_name}.hpp", f"{mod_name}/c_api.h"}:
+                    violations.append(
+                        f"{rel}: [clean-flat] unexpected public header "
+                        f"(only <numkit/{mod_name}.hpp> and <numkit/{mod_name}/c_api.h> allowed)"
+                    )
+        src_mod = mod_root / "src"
+        if src_mod.is_dir():
+            for p in sorted(src_mod.iterdir()):
+                rel = p.relative_to(ROOT).as_posix()
+                if p.is_dir():
+                    violations.append(f"{rel}: [clean-flat] subdirectories are forbidden in flat src/")
+                elif p.name.endswith("_reg.cpp"):
+                    violations.append(f"{rel}: [clean-flat] legacy *_reg.cpp file forbidden")
+            for f in iter_source_files(mod_root):
+                rel = f.relative_to(ROOT).as_posix()
+                txt = f.read_text(encoding="utf-8", errors="replace")
+                if RX_LEGACY_REG_OR_ARGCHECK.search(txt):
+                    violations.append(f"{rel}: [clean-flat] legacy *_reg or *_argcheck symbol forbidden in migrated module")
 
     for v in violations:
         print(f"  VIOLATION: {v}")

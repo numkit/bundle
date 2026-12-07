@@ -33,6 +33,9 @@ RX_ENGINE = re.compile(r"\b(?:Engine|CallContext)\s*[&*]")
 RX_MR_REF = re.compile(r"\bAllocator\s*&")
 RX_VALUE_PTR = re.compile(r"const\s+Value\s*\*")
 RX_REG_CALL = re.compile(r'registerFunction\s*\(\s*"([^"]*)"\s*,\s*"([^"]+)"')
+RX_TABLE_ENTRY = re.compile(r'\{\s*"([^"]+)"\s*,\s*&[A-Za-z0-9_:]+(?:\s*<[^;{}]+>)?\s*\}')
+RX_REG_CAPTURE_LAMBDA = re.compile(r'registerFunction(?:IfAbsent)?\s*\([^;]*\[[^\]]+\]\s*\(')
+RX_COMMENTS_ONLY = re.compile(r"//[^\n]*|/\*[\s\S]*?\*/")
 
 FORBIDDEN_STL_HEADERS = frozenset({
     "array", "vector", "string", "string_view", "map", "unordered_map",
@@ -144,19 +147,35 @@ def main() -> int:
             data = json.loads(manifest_path.read_text(encoding="utf-8"))
             exports = set(data.get("exports") or data.get("functions") or [])
             registered = set()
-            for reg_cpp in (tb_dir / "src" / "register").rglob("*.cpp"):
-                txt = reg_cpp.read_text(encoding="utf-8", errors="replace")
+            reg_dir = tb_dir / "src" / "register"
+            is_flat_module = not reg_dir.is_dir() and (tb_dir / "src" / "module.cpp").is_file()
+            reg_files = list(reg_dir.rglob("*.cpp")) if reg_dir.is_dir() else [tb_dir / "src" / "module.cpp"]
+            for reg_cpp in reg_files:
+                if not reg_cpp.is_file():
+                    continue
+                txt = RX_COMMENTS_ONLY.sub(" ", reg_cpp.read_text(encoding="utf-8", errors="replace"))
                 for m in RX_REG_CALL.finditer(txt):
                     ns, fn = m.group(1), m.group(2)
                     if fn in exports or (ns and f"{ns}.{fn}" in exports):
+                        registered.add(f"{ns}.{fn}" if (ns and f"{ns}.{fn}" in exports) else fn)
                         continue
                     registered.add(f"{ns}.{fn}" if (ns and ns != tb) else fn)
+                if is_flat_module:
+                    for m in RX_TABLE_ENTRY.finditer(txt):
+                        registered.add(m.group(1))
             missing_in_manifest = sorted(registered - exports)
             if missing_in_manifest:
                 violations.append((
                     manifest_path.relative_to(ROOT).as_posix(), 1, "manifest",
                     f"registered functions missing from manifest.json exports: {', '.join(missing_in_manifest[:10])}"
                 ))
+            if is_flat_module:
+                extra_in_manifest = sorted(exports - registered)
+                if extra_in_manifest:
+                    violations.append((
+                        manifest_path.relative_to(ROOT).as_posix(), 1, "manifest",
+                        f"manifest.json exports missing from module.cpp table: {', '.join(extra_in_manifest[:10])}"
+                    ))
 
     # Check 3: Workspace-wide Anti-STL purity across all modules/*/{include,src,bridge,apps}
     stl_files_scanned = 0
@@ -179,6 +198,10 @@ def main() -> int:
                         violations.append((rel, lineno, "keel-purity",
                             f"forbidden STL header <{hdr}> — use keel equivalents"))
                 is_c_abi = (path.suffix == ".h" or sub == "bridge" or "c_api" in path.name)
+                if path.suffix in (".hpp", ".cpp") and sub in ("include", "src") and not is_c_abi:
+                    if RX_REG_CAPTURE_LAMBDA.search(clean):
+                        violations.append((rel, 1, "clean-arch",
+                            "capturing lambda passed to registerFunction — use BuiltinFn pointer or registerDynamicFunction"))
                 for lineno, line in enumerate(clean.splitlines(), 1):
                     for m in RX_FORBIDDEN_STD.finditer(line):
                         violations.append((rel, lineno, "keel-purity",

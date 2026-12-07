@@ -35,7 +35,16 @@ MODULES = ROOT / "modules"
 
 INCLUDE_RE = re.compile(r'#\s*include\s*<numkit/([a-zA-Z0-9_]+)(?:/|\.hpp\s*>)')
 RX_COMMENTS = re.compile(r"//[^\n]*|/\*[\s\S]*?\*/")
+RX_C_LEXEME = re.compile(
+    r'//[^\n]*|/\*[\s\S]*?\*/|R"([A-Za-z0-9_]*)\([\s\S]*?\)\1"|"(?:\\.|[^"\\])*"|\'(?:\\.|[^\'\\])*\'')
 SRC_SUFFIXES = {".cpp", ".hpp", ".h", ".cc", ".cxx", ".ipp"}
+
+
+def strip_comments_and_strings(text: str) -> str:
+    return RX_C_LEXEME.sub(
+        lambda m: "\n" * m.group(0).count("\n") if "\n" in m.group(0) else " ",
+        text,
+    )
 
 
 def count_code_lines(text: str) -> int:
@@ -337,13 +346,17 @@ def main() -> int:
                 if RX_LEGACY_REG_OR_ARGCHECK.search(txt):
                     violations.append(f"{rel}: [clean-flat] legacy *_reg or *_argcheck symbol forbidden in migrated module")
                 if f.parent == src_mod:
-                    code_only = "\n".join(line.split("//", 1)[0] for line in txt.splitlines())
+                    code_only = strip_comments_and_strings(txt)
                     if RX_RAW_STEP2.search(code_only):
                         violations.append(f"{rel}: [clean-flat] raw += 2 option loop forbidden — use argcheck::ArgParser")
                     if RX_RAW_SLOT_ARRAY.search(code_only):
                         violations.append(f"{rel}: [clean-flat] raw const Value* slot array forbidden — use argcheck::SlotParser")
-                    if rel == "modules/audio/src/audio_io.cpp" and RX_LOOP_KEYWORD.search(code_only):
-                        violations.append(f"{rel}: [clean-flat] audio_io.cpp must stay loop-free — delegate to keel::audiofile")
+                    for m_loop in RX_LOOP_KEYWORD.finditer(code_only):
+                        lineno = code_only.count("\n", 0, m_loop.start()) + 1
+                        violations.append(
+                            f"{rel}:{lineno}: [clean-flat] loop '{m_loop.group(0).strip()}' forbidden in "
+                            f"{mod_name}/src — delegate to keel::/stem:: or helper in value/sys"
+                        )
 
     for v in violations:
         print(f"  VIOLATION: {v}")

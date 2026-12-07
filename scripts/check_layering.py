@@ -24,10 +24,12 @@ Also enforces `.cpp` line-count ceilings on refactored modules so monoliths cann
 
 from __future__ import annotations
 
+import argparse
 import json
 import os
 import re
 import sys
+from collections import defaultdict
 from pathlib import Path
 
 ROOT = Path(os.environ.get("NUMKIT_BUNDLE_DIR", Path(__file__).resolve().parent.parent)).resolve()
@@ -65,10 +67,12 @@ GRAPHICS_ALLOWED_PREFIXES = CORE_ALLOWED_PREFIXES | {"graphics"}
 IDE_WORKER_ALLOWED_PREFIXES = GRAPHICS_ALLOWED_PREFIXES | {"ide"}
 PLUGIN_TOOLBOXES = ("signal", "control", "stats", "wavelet", "audio", "comm", "image", "cas")
 CLEAN_FLAT_MODULES = ("audio", "dsp", "ode", "optim")
+AUDIT_TARGET_MODULES = CLEAN_FLAT_MODULES + ("linalg",) + tuple(m for m in PLUGIN_TOOLBOXES if m not in CLEAN_FLAT_MODULES)
 RX_LEGACY_REG_OR_ARGCHECK = re.compile(r'\b[A-Za-z0-9_]+(?:_reg|_argcheck)\b')
 RX_RAW_STEP2 = re.compile(r'\+=\s*2u?\b')
 RX_RAW_SLOT_ARRAY = re.compile(r'\bconst\s+Value\s*\*(?:\s*const)?\s+\w+\s*\[')
 RX_LOOP_KEYWORD = re.compile(r'\b(?:for|while)\s*\(')
+RX_ELEM_AS = re.compile(r'\.\s*elemAs(?:Double|Complex)\s*\(')
 RX_LOCAL_ARGCHECK_DUP = re.compile(
     r'(?<!argcheck::)\b(?:throwInputType|requireFloat\w*|requireNumeric\w*|requireVector\w*|'
     r'requireFilterInputType|scalarToComplex|parseScalarComplex\w*|'
@@ -131,7 +135,93 @@ def iter_source_files(root: Path):
                 yield p
 
 
-def main() -> int:
+def _check_flat_module(mod_name: str, violations: list[str]) -> list[tuple[str, str]]:
+    """Run Check 9 clean-flat rules on `mod_name`, returning `(category, message)` hits."""
+    hits: list[tuple[str, str]] = []
+    mod_root = MODULES / mod_name
+    inc_base = mod_root / "include" / "numkit"
+    if not (inc_base / f"{mod_name}.hpp").is_file():
+        hits.append(("flat-layout", f"modules/{mod_name}/include/numkit/{mod_name}.hpp: [clean-flat] missing flat C++ library header"))
+    if inc_base.is_dir():
+        for p in sorted(inc_base.rglob("*")):
+            if not p.is_file():
+                continue
+            rel = p.relative_to(ROOT).as_posix()
+            rel_inc = p.relative_to(inc_base).as_posix()
+            if rel_inc not in {f"{mod_name}.hpp", f"{mod_name}/c_api.h"}:
+                hits.append((
+                    "flat-layout",
+                    f"{rel}: [clean-flat] unexpected public header "
+                    f"(only <numkit/{mod_name}.hpp> and <numkit/{mod_name}/c_api.h> allowed)",
+                ))
+    if not (mod_root / "tests" / "cpp_api_test.cpp").is_file():
+        hits.append(("cpp-api-test", f"modules/{mod_name}/tests/cpp_api_test.cpp: [clean-flat] missing direct C++ API test"))
+
+    src_mod = mod_root / "src"
+    if src_mod.is_dir():
+        for p in sorted(src_mod.iterdir()):
+            rel = p.relative_to(ROOT).as_posix()
+            if p.is_dir():
+                hits.append(("subdir/reg", f"{rel}: [clean-flat] subdirectories are forbidden in flat src/"))
+            elif p.name.endswith("_reg.cpp"):
+                hits.append(("subdir/reg", f"{rel}: [clean-flat] legacy *_reg.cpp file forbidden"))
+        for f in iter_source_files(mod_root):
+            rel = f.relative_to(ROOT).as_posix()
+            txt = f.read_text(encoding="utf-8", errors="replace")
+            if RX_LEGACY_REG_OR_ARGCHECK.search(txt):
+                hits.append(("subdir/reg", f"{rel}: [clean-flat] legacy *_reg or *_argcheck symbol forbidden in migrated module"))
+            if f.is_relative_to(src_mod) and f.suffix == ".cpp" and "register" not in f.parts and not f.name.endswith("_reg.cpp"):
+                code_only = strip_comments_and_strings(txt)
+                if RX_RAW_STEP2.search(code_only):
+                    hits.append(("raw-parse", f"{rel}: [clean-flat] raw += 2 option loop forbidden — use argcheck::ArgParser"))
+                if RX_RAW_SLOT_ARRAY.search(code_only):
+                    hits.append(("raw-parse", f"{rel}: [clean-flat] raw const Value* slot array forbidden — use argcheck::SlotParser"))
+                for m_loop in RX_LOOP_KEYWORD.finditer(code_only):
+                    lineno = code_only.count("\n", 0, m_loop.start()) + 1
+                    hits.append((
+                        "loops",
+                        f"{rel}:{lineno}: [clean-flat] loop '{m_loop.group(0).strip()}' forbidden in "
+                        f"{mod_name}/src — delegate to keel::/stem:: or helper in value/sys",
+                    ))
+                for m_ea in RX_ELEM_AS.finditer(code_only):
+                    lineno = code_only.count("\n", 0, m_ea.start()) + 1
+                    hits.append((
+                        "elemAs",
+                        f"{rel}:{lineno}: [clean-flat] elementwise '{m_ea.group(0).strip()}' forbidden in "
+                        f"{mod_name}/src — use toScalar()/viewDouble()/copyAs*/fromBuffer()",
+                    ))
+                for m_dup in RX_LOCAL_ARGCHECK_DUP.finditer(code_only):
+                    lineno = code_only.count("\n", 0, m_dup.start()) + 1
+                    hits.append((
+                        "argcheck-dup",
+                        f"{rel}:{lineno}: [clean-flat] local argcheck/extract helper '{m_dup.group(0).strip()}' "
+                        f"forbidden in {mod_name}/src — use numkit::value::argcheck or PluginContext",
+                    ))
+                for m_raw in RX_RAW_BUFFER_SCRAPE.finditer(code_only):
+                    lineno = code_only.count("\n", 0, m_raw.start()) + 1
+                    hits.append((
+                        "raw-buf/switch",
+                        f"{rel}:{lineno}: [clean-flat] raw buffer scrape '{m_raw.group(0).strip()}' "
+                        f"forbidden in {mod_name}/src — use Value::transformByElemWidth / typed Value transforms",
+                    ))
+                for m_ladder in RX_INT_TYPE_LADDER.finditer(code_only):
+                    lineno = code_only.count("\n", 0, m_ladder.start()) + 1
+                    hits.append((
+                        "raw-buf/switch",
+                        f"{rel}:{lineno}: [clean-flat] manual integer ValueType switch ladder forbidden in "
+                        f"{mod_name}/src — use Value::tryTransformSameRealNumeric / Value buffer transforms",
+                    ))
+    for _cat, msg in hits:
+        violations.append(msg)
+    return hits
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description="Validate numkit architectural layering and clean-flat invariants.")
+    parser.add_argument("--audit-all", action="store_true",
+                        help="Print clean-flat breakdown across all target modules without failing on unmigrated modules.")
+    args = parser.parse_args(argv)
+
     violations: list[str] = []
     scanned = 0
 
@@ -321,70 +411,29 @@ def main() -> int:
         )
 
     # 9. Clean-architecture flat-module gates (Stage 1+)
-    for mod_name in CLEAN_FLAT_MODULES:
-        mod_root = MODULES / mod_name
-        inc_base = mod_root / "include" / "numkit"
-        if not (inc_base / f"{mod_name}.hpp").is_file():
-            violations.append(
-                f"modules/{mod_name}/include/numkit/{mod_name}.hpp: [clean-flat] missing flat C++ library header"
-            )
-        if inc_base.is_dir():
-            for p in sorted(inc_base.rglob("*")):
-                if not p.is_file():
-                    continue
-                rel = p.relative_to(ROOT).as_posix()
-                rel_inc = p.relative_to(inc_base).as_posix()
-                if rel_inc not in {f"{mod_name}.hpp", f"{mod_name}/c_api.h"}:
-                    violations.append(
-                        f"{rel}: [clean-flat] unexpected public header "
-                        f"(only <numkit/{mod_name}.hpp> and <numkit/{mod_name}/c_api.h> allowed)"
-                    )
-        src_mod = mod_root / "src"
-        if src_mod.is_dir():
-            for p in sorted(src_mod.iterdir()):
-                rel = p.relative_to(ROOT).as_posix()
-                if p.is_dir():
-                    violations.append(f"{rel}: [clean-flat] subdirectories are forbidden in flat src/")
-                elif p.name.endswith("_reg.cpp"):
-                    violations.append(f"{rel}: [clean-flat] legacy *_reg.cpp file forbidden")
-            for f in iter_source_files(mod_root):
-                rel = f.relative_to(ROOT).as_posix()
-                txt = f.read_text(encoding="utf-8", errors="replace")
-                if RX_LEGACY_REG_OR_ARGCHECK.search(txt):
-                    violations.append(f"{rel}: [clean-flat] legacy *_reg or *_argcheck symbol forbidden in migrated module")
-                if f.parent == src_mod:
-                    code_only = strip_comments_and_strings(txt)
-                    if RX_RAW_STEP2.search(code_only):
-                        violations.append(f"{rel}: [clean-flat] raw += 2 option loop forbidden — use argcheck::ArgParser")
-                    if RX_RAW_SLOT_ARRAY.search(code_only):
-                        violations.append(f"{rel}: [clean-flat] raw const Value* slot array forbidden — use argcheck::SlotParser")
-                    for m_loop in RX_LOOP_KEYWORD.finditer(code_only):
-                        lineno = code_only.count("\n", 0, m_loop.start()) + 1
-                        violations.append(
-                            f"{rel}:{lineno}: [clean-flat] loop '{m_loop.group(0).strip()}' forbidden in "
-                            f"{mod_name}/src — delegate to keel::/stem:: or helper in value/sys"
-                        )
-                    for m_dup in RX_LOCAL_ARGCHECK_DUP.finditer(code_only):
-                        lineno = code_only.count("\n", 0, m_dup.start()) + 1
-                        violations.append(
-                            f"{rel}:{lineno}: [clean-flat] local argcheck/extract helper '{m_dup.group(0).strip()}' "
-                            f"forbidden in {mod_name}/src — use numkit::value::argcheck or PluginContext"
-                        )
-                    for m_raw in RX_RAW_BUFFER_SCRAPE.finditer(code_only):
-                        lineno = code_only.count("\n", 0, m_raw.start()) + 1
-                        violations.append(
-                            f"{rel}:{lineno}: [clean-flat] raw buffer scrape '{m_raw.group(0).strip()}' "
-                            f"forbidden in {mod_name}/src — use Value::transformByElemWidth / typed Value transforms"
-                        )
-                    for m_ladder in RX_INT_TYPE_LADDER.finditer(code_only):
-                        lineno = code_only.count("\n", 0, m_ladder.start()) + 1
-                        violations.append(
-                            f"{rel}:{lineno}: [clean-flat] manual integer ValueType switch ladder forbidden in "
-                            f"{mod_name}/src — use Value::tryTransformSameRealNumeric / Value buffer transforms"
-                        )
+    audit_summary: dict[str, dict[str, int]] = {}
+    targets = AUDIT_TARGET_MODULES if args.audit_all else CLEAN_FLAT_MODULES
+    for mod_name in targets:
+        sink = violations if mod_name in CLEAN_FLAT_MODULES else []
+        hits = _check_flat_module(mod_name, sink)
+        cats: dict[str, int] = defaultdict(int)
+        for cat, _msg in hits:
+            cats[cat] += 1
+        audit_summary[mod_name] = cats
 
     for v in violations:
         print(f"  VIOLATION: {v}")
+
+    if args.audit_all:
+        cols = ("flat-layout", "cpp-api-test", "subdir/reg", "loops", "elemAs", "raw-parse", "argcheck-dup", "raw-buf/switch")
+        print("\n=== check_layering --audit-all summary ===")
+        hdr = f"{'module':10s} {'total':6s} " + " ".join(f"{c:>14s}" for c in cols)
+        print(hdr)
+        print("-" * len(hdr))
+        for m in AUDIT_TARGET_MODULES:
+            cats = audit_summary[m]
+            tot = sum(cats.values())
+            print(f"{m:10s} {tot:6d} " + " ".join(f"{cats[c]:14d}" for c in cols))
 
     status = "FAIL" if violations else "OK"
     print(f"check_layering: {status} — {scanned} source/header files scanned across 20 modules + size & dedup gates "

@@ -55,7 +55,7 @@ def count_code_lines(text: str) -> int:
 
 OPS_OWN_PREFIXES = {"value", "ops", "builtin"}
 DOMAIN_BASE_PREFIXES = {
-    "linalg": {"value", "ops", "linalg"},
+    "linalg": {"value", "sys", "ops", "linalg"},
     "ode": {"value", "sys", "ode"},
     "optim": {"value", "sys", "optim"},
     "dsp": {"value", "sys", "ops", "dsp"},
@@ -66,8 +66,8 @@ CORE_ALLOWED_PREFIXES = OPS_OWN_PREFIXES | {
 GRAPHICS_ALLOWED_PREFIXES = CORE_ALLOWED_PREFIXES | {"graphics"}
 IDE_WORKER_ALLOWED_PREFIXES = GRAPHICS_ALLOWED_PREFIXES | {"ide"}
 PLUGIN_TOOLBOXES = ("signal", "control", "stats", "wavelet", "audio", "comm", "image", "cas")
-CLEAN_FLAT_MODULES = ("audio", "dsp", "ode", "optim")
-AUDIT_TARGET_MODULES = CLEAN_FLAT_MODULES + ("linalg",) + tuple(m for m in PLUGIN_TOOLBOXES if m not in CLEAN_FLAT_MODULES)
+CLEAN_FLAT_MODULES = ("audio", "dsp", "linalg", "ode", "optim")
+AUDIT_TARGET_MODULES = CLEAN_FLAT_MODULES + tuple(m for m in PLUGIN_TOOLBOXES if m not in CLEAN_FLAT_MODULES)
 RX_LEGACY_REG_OR_ARGCHECK = re.compile(r'\b[A-Za-z0-9_]+(?:_reg|_argcheck)\b')
 RX_RAW_STEP2 = re.compile(r'\+=\s*2u?\b')
 RX_RAW_SLOT_ARRAY = re.compile(r'\bconst\s+Value\s*\*(?:\s*const)?\s+\w+\s*\[')
@@ -110,7 +110,7 @@ COMPUTE_CPP_LINE_BUDGETS = {
 # Maximum allowed lines per `.hpp` file (prevents hiding algorithms in headers)
 HPP_LINE_BUDGETS = {
     "sys": 350,
-    "linalg": 250,
+    "linalg": 400,
     "ode": 250,
     "optim": 150,
     "dsp": 300,

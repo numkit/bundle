@@ -34,6 +34,7 @@ RX_MR_REF = re.compile(r"\bAllocator\s*&")
 RX_VALUE_PTR = re.compile(r"const\s+Value\s*\*")
 RX_REG_CALL = re.compile(r'registerFunction\s*\(\s*"([^"]*)"\s*,\s*"([^"]+)"')
 RX_TABLE_ENTRY = re.compile(r'\{\s*"([^"]+)"\s*,\s*&[A-Za-z0-9_:]+(?:\s*<[^;{}]+>)?\s*\}')
+RX_ENTRY_HELPER = re.compile(r'\bentry(?:Multi(?:Opts)?(?:Fs|Rng|Ctx)?)?\s*<\s*"([^"]+)"')
 RX_REG_CAPTURE_LAMBDA = re.compile(r'registerFunction(?:IfAbsent)?\s*\([^;]*\[[^\]]+\]\s*\(')
 RX_COMMENTS_ONLY = re.compile(r"//[^\n]*|/\*[\s\S]*?\*/")
 
@@ -162,6 +163,8 @@ def main() -> int:
                     registered.add(f"{ns}.{fn}" if (ns and ns != tb) else fn)
                 if is_flat_module:
                     for m in RX_TABLE_ENTRY.finditer(txt):
+                        registered.add(m.group(1))
+                    for m in RX_ENTRY_HELPER.finditer(txt):
                         registered.add(m.group(1))
             missing_in_manifest = sorted(registered - exports)
             if missing_in_manifest:

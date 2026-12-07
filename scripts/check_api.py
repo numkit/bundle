@@ -35,7 +35,7 @@ ROOT = Path(os.environ.get("NUMKIT_BUNDLE_DIR", Path(__file__).resolve().parent.
 MODULES = ROOT / "modules"
 PLUGIN_TOOLBOXES = ("signal", "control", "stats", "wavelet", "audio", "comm", "image", "cas")
 PUBLIC_API_MODULES = PLUGIN_TOOLBOXES + ("dsp", "ode", "optim", "linalg")
-CLEAN_FLAT_MODULES = ("audio", "dsp", "linalg", "ode", "optim")
+CLEAN_FLAT_MODULES = ("audio", "control", "dsp", "linalg", "ode", "optim")
 
 ENGINE_IO_MARKER = "lint: engine-io"
 RX_ENGINE = re.compile(r"\b(?:Engine|CallContext)\s*[&*]")

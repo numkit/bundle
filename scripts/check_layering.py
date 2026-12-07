@@ -233,6 +233,8 @@ def main() -> int:
                 violations.append(f"{rel}: [anti-dedup] duplicate rational normal inverse — use builtin::erfcinv / stem::stats")
             if rel.endswith("type_gates.hpp") and 'format_into(s, "x{}"' in txt:
                 violations.append(f"{rel}: [anti-dedup] manual shape formatting loop — use Value::shapeString()")
+            if rel != "modules/value/src/value_access.cpp" and re.search(r"c64\([^;]*elemAsDouble", txt):
+                violations.append(f"{rel}: [loop-hygiene] manual c64(elemAsDouble) — use Value::elemAsComplex / viewComplex / copyAsComplex")
 
     if elem_as_double_total > elem_as_double_budget:
         violations.append(

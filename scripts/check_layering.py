@@ -57,6 +57,8 @@ IDE_WORKER_ALLOWED_PREFIXES = GRAPHICS_ALLOWED_PREFIXES | {"ide"}
 PLUGIN_TOOLBOXES = ("signal", "control", "stats", "wavelet", "audio", "comm", "image", "cas")
 CLEAN_FLAT_MODULES = ("audio", "dsp", "ode", "optim")
 RX_LEGACY_REG_OR_ARGCHECK = re.compile(r'\b[A-Za-z0-9_]+(?:_reg|_argcheck)\b')
+RX_RAW_STEP2 = re.compile(r'\+=\s*2u?\b')
+RX_RAW_SLOT_ARRAY = re.compile(r'\bconst\s+Value\s*\*(?:\s*const)?\s+\w+\s*\[')
 
 # Maximum allowed lines per `.cpp` file on refactored modules
 CPP_LINE_BUDGETS = {
@@ -333,6 +335,12 @@ def main() -> int:
                 txt = f.read_text(encoding="utf-8", errors="replace")
                 if RX_LEGACY_REG_OR_ARGCHECK.search(txt):
                     violations.append(f"{rel}: [clean-flat] legacy *_reg or *_argcheck symbol forbidden in migrated module")
+                if f.parent == src_mod:
+                    code_only = "\n".join(line.split("//", 1)[0] for line in txt.splitlines())
+                    if RX_RAW_STEP2.search(code_only):
+                        violations.append(f"{rel}: [clean-flat] raw += 2 option loop forbidden — use argcheck::ArgParser")
+                    if RX_RAW_SLOT_ARRAY.search(code_only):
+                        violations.append(f"{rel}: [clean-flat] raw const Value* slot array forbidden — use argcheck::SlotParser")
 
     for v in violations:
         print(f"  VIOLATION: {v}")

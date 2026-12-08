@@ -584,6 +584,35 @@ def main(argv: list[str] | None = None) -> int:
                         f"manifest.json exports missing from module.cpp table: {', '.join(extra_in_manifest[:10])}"
                     ))
 
+    # Check 2b: L1 modules/ops public headers (<numkit/ops.hpp> + <numkit/builtin/*.hpp>) & ref-name gate
+    ops_dir = MODULES / "ops"
+    ops_pub_headers = [ops_dir / "include" / "numkit" / "ops.hpp"] + sorted(
+        (ops_dir / "include" / "numkit" / "builtin").glob("*.hpp")
+    )
+    for path in ops_pub_headers:
+        if not path.is_file():
+            violations.append((path.relative_to(ROOT).as_posix(), 1, "flat-header", "missing ops public header"))
+            continue
+        headers_scanned += 1
+        rel = path.relative_to(ROOT).as_posix()
+        src = path.read_text(encoding="utf-8", errors="replace")
+        d_cnt, m_cnt = audit_header_signatures(rel, src, violations, strict_flat=True, check_file_tags=True)
+        decls_scanned += d_cnt
+        multi_decls_scanned += m_cnt
+    for sub in ("include", "src"):
+        sub_dir = ops_dir / sub
+        if not sub_dir.is_dir():
+            continue
+        for path in sorted(sub_dir.rglob("*")):
+            if not path.is_file() or path.suffix not in (".h", ".hpp", ".cpp"):
+                continue
+            rel = path.relative_to(ROOT).as_posix()
+            txt = path.read_text(encoding="utf-8", errors="replace")
+            for lineno, line in enumerate(txt.splitlines(), 1):
+                if RX_REF_ENGINE_NAME.search(line):
+                    violations.append((rel, lineno, "ref-name",
+                        "reference product name in ops source/header — keep diagnostics/docs engine-neutral"))
+
     # Check 3: Workspace-wide Anti-STL purity across all modules/*/{include,src,bridge,apps}
     stl_files_scanned = 0
     for mod_dir in sorted(p for p in MODULES.iterdir() if p.is_dir()):

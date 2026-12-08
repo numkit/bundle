@@ -260,13 +260,35 @@ def main(argv: list[str] | None = None) -> int:
                 violations.append(f"{rel}:{lineno}: [sys] forbidden include <numkit/{m.group(1)}/...>")
 
     # 3. ops (L1) — pure stateless tensor/linalg math over Value
-    for f in iter_source_files(MODULES / "ops"):
+    ops_root = MODULES / "ops"
+    ops_src = ops_root / "src"
+    if not (ops_root / "include" / "numkit" / "ops.hpp").is_file():
+        violations.append("modules/ops/include/numkit/ops.hpp: [ops-clean] missing umbrella header")
+    if not (ops_root / "tests" / "cpp_api_test.cpp").is_file():
+        violations.append("modules/ops/tests/cpp_api_test.cpp: [ops-clean] missing direct C++ API test")
+    for f in iter_source_files(ops_root):
         scanned += 1
         rel = f.relative_to(ROOT).as_posix()
-        for lineno, line in enumerate(f.read_text(encoding="utf-8", errors="replace").splitlines(), 1):
+        txt = f.read_text(encoding="utf-8", errors="replace")
+        for lineno, line in enumerate(txt.splitlines(), 1):
             m = INCLUDE_RE.search(line)
             if m and m.group(1) not in OPS_OWN_PREFIXES:
                 violations.append(f"{rel}:{lineno}: [ops] forbidden include <numkit/{m.group(1)}/...>")
+        if RX_LEGACY_REG_OR_ARGCHECK.search(txt):
+            violations.append(f"{rel}: [ops-clean] legacy *_reg or *_argcheck symbol forbidden")
+        code_only = strip_comments_and_strings(txt)
+        for m_txt in RX_MANUAL_IS_TEXT.finditer(code_only):
+            lineno = code_only.count("\n", 0, m_txt.start()) + 1
+            violations.append(
+                f"{rel}:{lineno}: [ops-clean] manual isChar/isString pair forbidden — use Value::isText()"
+            )
+        if f.is_relative_to(ops_src):
+            for m_ea in RX_ELEM_AS.finditer(code_only):
+                lineno = code_only.count("\n", 0, m_ea.start()) + 1
+                violations.append(
+                    f"{rel}:{lineno}: [ops-clean] elementwise '{m_ea.group(0).strip()}' forbidden in "
+                    f"ops/src — use toScalar()/toComplexScalar()/viewDouble()/viewComplex()/copyAsDouble()"
+                )
 
     # 3b. Base domain math modules (L1.5: ode, optim, dsp) — zero Engine / plugin dependencies
     for mod_name, allowed in DOMAIN_BASE_PREFIXES.items():
@@ -393,7 +415,7 @@ def main(argv: list[str] | None = None) -> int:
         "multivariate_detail.hpp",
     }
     elem_as_double_total = 0
-    elem_as_double_budget = 1900
+    elem_as_double_budget = 850
 
     for mod_dir in sorted(MODULES.glob("*")):
         if not mod_dir.is_dir():

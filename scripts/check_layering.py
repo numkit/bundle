@@ -516,6 +516,10 @@ def main(argv: list[str] | None = None) -> int:
                 violations.append(f"{rel}: [anti-wheel] local qnan()/pinf() helper forbidden — use keel::kNaN / keel::kInf")
             if re.search(r"\bconstexpr\s+(?:keel::)?f(?:32|64)\s+k(?:Pi|Sqrt2|Sqrt2Pi|EulerGamma)\s*=\s*-?[0-9]", code_only):
                 violations.append(f"{rel}: [anti-wheel] hardcoded math constant forbidden — use <keel/math.h> (keel::kPi / kSqrt2 / kSqrt2Pi / kEulerGamma)")
+            if re.search(r"(?i)\b0x(?:ff51afd7ed558ccd|c4ceb9fe1a85ec53|cbf29ce484222325|bf58476d1ce4e5b9|94d049bb133111eb)(?:u|ul|ull)?\b|\b(?:14695981039346656037|1099511628211)(?:u|ul|ull)?\b", code_only):
+                violations.append(f"{rel}: [anti-wheel] hardcoded hash/mixer magic constant forbidden — use <keel/hash.h>")
+            if re.search(r"\bstruct\s+\w*Hash\w*\b", code_only):
+                violations.append(f"{rel}: [anti-wheel] custom Hash functor struct forbidden — implement friend keel_hash(H&, const T&) and use default keel::Hash<T>")
 
             if "element_to_unit(" in txt and rel != "modules/image/src/type_convert/type_convert.cpp":
                 violations.append(f"{rel}: [anti-dedup] duplicate element_to_unit() — use im2double() / keel::vmath::*_to_unit_f64")

@@ -117,6 +117,7 @@ COMPUTE_CPP_LINE_BUDGETS = {
 # Maximum allowed lines per `.hpp` file (prevents hiding algorithms in headers)
 HPP_LINE_BUDGETS = {
     "sys": 350,
+    "ops": 460,
     "linalg": 400,
     "ode": 250,
     "optim": 150,
@@ -479,6 +480,7 @@ def main(argv: list[str] | None = None) -> int:
         "detail/strfun/strings_detail.hpp",
         "ops/poly_helpers.hpp",
         "ops/io_helpers.hpp",
+        "ops/rows_helpers.hpp",
         "detail/ops/binary_ops_detail.hpp",
         "detail/ops/unary_ops_detail.hpp",
     )
@@ -523,6 +525,8 @@ def main(argv: list[str] | None = None) -> int:
                 violations.append(f"{rel}: [anti-wheel] custom Hash functor struct forbidden — implement friend keel_hash(H&, const T&) and use default keel::Hash<T>")
             if re.search(r"\b(?:orientUniqueVec|narrowUniqueClass|logicalizeCumResult|charizeSortResult|doubleToIntegerExact|toDoubleValue|setopPromote|setopNarrowable|setopNarrowClass)\b", code_only):
                 violations.append(f"{rel}: [anti-wheel] legacy orient/coerce/narrow helper forbidden — use Value::orientVector / ops::narrowDoubleToType / ops::toDoubleArray / ops::widenToFloat64")
+            if re.search(r"\b(?:saturateAdd|saturateSub|saturateMul|saturateDiv|saturateNeg|absSignedIntSaturate|broadcastDims3D|broadcastOffset3D|rowLexCmp|rowLexCmpByCols|collectRowsByIndex)\b", code_only):
+                violations.append(f"{rel}: [anti-wheel] extracted saturating/row/broadcast helper forbidden — use keel::sat_* / keel::vmath::* directly")
 
             if "element_to_unit(" in txt and rel != "modules/image/src/type_convert/type_convert.cpp":
                 violations.append(f"{rel}: [anti-dedup] duplicate element_to_unit() — use im2double() / keel::vmath::*_to_unit_f64")

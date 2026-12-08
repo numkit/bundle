@@ -166,7 +166,7 @@ def _check_flat_module(mod_name: str, violations: list[str]) -> list[tuple[str, 
         hits.append(("cpp-api-test", f"modules/{mod_name}/tests/cpp_api_test.cpp: [clean-flat] missing direct C++ API test"))
 
     src_mod = mod_root / "src"
-    if src_mod.is_dir():
+    if (mod_root / "src").is_dir():
         for p in sorted(src_mod.iterdir()):
             rel = p.relative_to(ROOT).as_posix()
             if p.is_dir():
@@ -178,8 +178,15 @@ def _check_flat_module(mod_name: str, violations: list[str]) -> list[tuple[str, 
             txt = f.read_text(encoding="utf-8", errors="replace")
             if RX_LEGACY_REG_OR_ARGCHECK.search(txt):
                 hits.append(("subdir/reg", f"{rel}: [clean-flat] legacy *_reg or *_argcheck symbol forbidden in migrated module"))
+            code_only = strip_comments_and_strings(txt)
+            for m_ea in RX_ELEM_AS.finditer(code_only):
+                lineno = code_only.count("\n", 0, m_ea.start()) + 1
+                hits.append((
+                    "elemAs",
+                    f"{rel}:{lineno}: [clean-flat] elementwise '{m_ea.group(0).strip()}' forbidden in "
+                    f"{mod_name} — use toScalar()/viewDouble()/copyAs*/fromBuffer()",
+                ))
             if f.is_relative_to(src_mod) and "register" not in f.parts and not f.name.endswith("_reg.cpp"):
-                code_only = strip_comments_and_strings(txt)
                 for m_dup in RX_LOCAL_ARGCHECK_DUP.finditer(code_only):
                     lineno = code_only.count("\n", 0, m_dup.start()) + 1
                     hits.append((
@@ -205,13 +212,6 @@ def _check_flat_module(mod_name: str, violations: list[str]) -> list[tuple[str, 
                         "loops",
                         f"{rel}:{lineno}: [clean-flat] loop '{m_loop.group(0).strip()}' forbidden in "
                         f"{mod_name}/src — delegate to keel::/stem:: or helper in value/sys",
-                    ))
-                for m_ea in RX_ELEM_AS.finditer(code_only):
-                    lineno = code_only.count("\n", 0, m_ea.start()) + 1
-                    hits.append((
-                        "elemAs",
-                        f"{rel}:{lineno}: [clean-flat] elementwise '{m_ea.group(0).strip()}' forbidden in "
-                        f"{mod_name}/src — use toScalar()/viewDouble()/copyAs*/fromBuffer()",
                     ))
                 for m_raw in RX_RAW_BUFFER_SCRAPE.finditer(code_only):
                     lineno = code_only.count("\n", 0, m_raw.start()) + 1
@@ -282,13 +282,12 @@ def main(argv: list[str] | None = None) -> int:
             violations.append(
                 f"{rel}:{lineno}: [ops-clean] manual isChar/isString pair forbidden — use Value::isText()"
             )
-        if f.is_relative_to(ops_src):
-            for m_ea in RX_ELEM_AS.finditer(code_only):
-                lineno = code_only.count("\n", 0, m_ea.start()) + 1
-                violations.append(
-                    f"{rel}:{lineno}: [ops-clean] elementwise '{m_ea.group(0).strip()}' forbidden in "
-                    f"ops/src — use toScalar()/toComplexScalar()/viewDouble()/viewComplex()/copyAsDouble()"
-                )
+        for m_ea in RX_ELEM_AS.finditer(code_only):
+            lineno = code_only.count("\n", 0, m_ea.start()) + 1
+            violations.append(
+                f"{rel}:{lineno}: [ops-clean] elementwise '{m_ea.group(0).strip()}' forbidden in "
+                f"ops — use toScalar()/toComplexScalar()/viewDouble()/viewComplex()/copyAsDouble()"
+            )
 
     # 3b. Base domain math modules (L1.5: ode, optim, dsp) — zero Engine / plugin dependencies
     for mod_name, allowed in DOMAIN_BASE_PREFIXES.items():
@@ -475,6 +474,12 @@ def main(argv: list[str] | None = None) -> int:
         "regress/glm_detail.hpp",
         "regress/lasso_detail.hpp",
         "control/internal/numerics.hpp",
+        "detail/strfun/regex_detail.hpp",
+        "detail/strfun/strings_detail.hpp",
+        "ops/poly_helpers.hpp",
+        "ops/io_helpers.hpp",
+        "detail/ops/binary_ops_detail.hpp",
+        "detail/ops/unary_ops_detail.hpp",
     )
     allowed_stats_dist_details = {
         "fisher_f_detail.hpp",
@@ -482,7 +487,7 @@ def main(argv: list[str] | None = None) -> int:
         "multivariate_detail.hpp",
     }
     elem_as_double_total = 0
-    elem_as_double_budget = 110
+    elem_as_double_budget = 25
 
     for mod_dir in sorted(MODULES.glob("*")):
         if not mod_dir.is_dir():
@@ -497,6 +502,20 @@ def main(argv: list[str] | None = None) -> int:
 
             txt = f.read_text(encoding="utf-8", errors="replace")
             elem_as_double_total += txt.count(".elemAsDouble(")
+            code_only = strip_comments_and_strings(txt)
+
+            if f.suffix in {".hpp", ".h"}:
+                if re.search(r"\bnamespace\s*\{", code_only):
+                    violations.append(f"{rel}: [header-hygiene] anonymous namespace {{ forbidden inside header file")
+                if re.search(r"-Wunused-(?:function|const-variable)", txt):
+                    violations.append(f"{rel}: [header-hygiene] -Wunused suppression pragma forbidden inside header file")
+                if re.search(r"\[\[maybe_unused\]\]\s*(?:(?:inline|static|constexpr)\s+)*(?:Value|void|bool|char|keel::|int|double|float)", code_only):
+                    violations.append(f"{rel}: [header-hygiene] [[maybe_unused]] free function forbidden inside header file")
+
+            if re.search(r"\b(?:qnan|pinf)\s*\(\s*\)\s*(?:noexcept\b)?", code_only):
+                violations.append(f"{rel}: [anti-wheel] local qnan()/pinf() helper forbidden — use keel::kNaN / keel::kInf")
+            if re.search(r"\bconstexpr\s+(?:keel::)?f(?:32|64)\s+k(?:Pi|Sqrt2|Sqrt2Pi|EulerGamma)\s*=\s*-?[0-9]", code_only):
+                violations.append(f"{rel}: [anti-wheel] hardcoded math constant forbidden — use <keel/math.h> (keel::kPi / kSqrt2 / kSqrt2Pi / kEulerGamma)")
 
             if "element_to_unit(" in txt and rel != "modules/image/src/type_convert/type_convert.cpp":
                 violations.append(f"{rel}: [anti-dedup] duplicate element_to_unit() — use im2double() / keel::vmath::*_to_unit_f64")

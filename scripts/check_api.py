@@ -34,8 +34,8 @@ from pathlib import Path
 ROOT = Path(os.environ.get("NUMKIT_BUNDLE_DIR", Path(__file__).resolve().parent.parent)).resolve()
 MODULES = ROOT / "modules"
 PLUGIN_TOOLBOXES = ("signal", "control", "stats", "wavelet", "audio", "comm", "image", "cas")
-PUBLIC_API_MODULES = PLUGIN_TOOLBOXES + ("dsp", "ode", "optim", "linalg")
-CLEAN_FLAT_MODULES = ("audio", "cas", "comm", "control", "dsp", "image", "linalg", "ode", "optim", "signal", "stats", "wavelet")
+PUBLIC_API_MODULES = PLUGIN_TOOLBOXES + ("dsp", "ode", "optim", "linalg", "math")
+CLEAN_FLAT_MODULES = ("audio", "cas", "comm", "control", "dsp", "image", "linalg", "math", "ode", "optim", "signal", "stats", "wavelet")
 
 ENGINE_IO_MARKER = "lint: engine-io"
 RX_ENGINE = re.compile(r"\b(?:Engine|CallContext)\s*[&*]")
@@ -45,7 +45,7 @@ RX_MUT_VALUE_ARRAY = re.compile(r"\bMutArrayRef\s*<\s*(?:numkit::)?Value\s*>")
 RX_VALUE_ARRAY_REF = re.compile(r"(?<!Mut)\bArrayRef\s*<\s*(?:const\s+)?(?:numkit::)?Value\s*>")
 RX_CTX_PTR = re.compile(
     r"\b(?:(?:const\s+)?(?:numkit::)?(?:sys::)?FsContext|"
-    r"(?:numkit::)?(?:ops::)?RngContext|"
+    r"(?:numkit::)?(?:sys::)?RngContext|"
     r"(?:numkit::)?PluginContext)\s*\*"
 )
 RX_ALLOC_PTR = re.compile(r"\bAllocator\s*\*")
@@ -583,35 +583,6 @@ def main(argv: list[str] | None = None) -> int:
                         manifest_path.relative_to(ROOT).as_posix(), 1, "manifest",
                         f"manifest.json exports missing from module.cpp table: {', '.join(extra_in_manifest[:10])}"
                     ))
-
-    # Check 2b: L1 modules/ops public headers (<numkit/ops.hpp> + <numkit/builtin/*.hpp>) & ref-name gate
-    ops_dir = MODULES / "ops"
-    ops_pub_headers = [ops_dir / "include" / "numkit" / "ops.hpp"] + sorted(
-        (ops_dir / "include" / "numkit" / "builtin").glob("*.hpp")
-    )
-    for path in ops_pub_headers:
-        if not path.is_file():
-            violations.append((path.relative_to(ROOT).as_posix(), 1, "flat-header", "missing ops public header"))
-            continue
-        headers_scanned += 1
-        rel = path.relative_to(ROOT).as_posix()
-        src = path.read_text(encoding="utf-8", errors="replace")
-        d_cnt, m_cnt = audit_header_signatures(rel, src, violations, strict_flat=True, check_file_tags=True)
-        decls_scanned += d_cnt
-        multi_decls_scanned += m_cnt
-    for sub in ("include", "src"):
-        sub_dir = ops_dir / sub
-        if not sub_dir.is_dir():
-            continue
-        for path in sorted(sub_dir.rglob("*")):
-            if not path.is_file() or path.suffix not in (".h", ".hpp", ".cpp"):
-                continue
-            rel = path.relative_to(ROOT).as_posix()
-            txt = path.read_text(encoding="utf-8", errors="replace")
-            for lineno, line in enumerate(txt.splitlines(), 1):
-                if RX_REF_ENGINE_NAME.search(line):
-                    violations.append((rel, lineno, "ref-name",
-                        "reference product name in ops source/header — keep diagnostics/docs engine-neutral"))
 
     # Check 2c: L3 modules/graphics public headers & prose ref-name gate
     gfx_dir = MODULES / "graphics"

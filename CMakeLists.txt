@@ -16,12 +16,6 @@ set(CMAKE_RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin")
 set(CMAKE_LIBRARY_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/lib")
 set(CMAKE_ARCHIVE_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/lib")
 
-if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/../ops/build/_deps/highway-src/CMakeLists.txt")
-    set(FETCHCONTENT_SOURCE_DIR_HIGHWAY
-        "${CMAKE_CURRENT_SOURCE_DIR}/../ops/build/_deps/highway-src"
-        CACHE PATH "" FORCE)
-endif()
-
 if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/../numkit/build/_deps/googletest-src/CMakeLists.txt")
     set(FETCHCONTENT_SOURCE_DIR_GOOGLETEST
         "${CMAKE_CURRENT_SOURCE_DIR}/../numkit/build/_deps/googletest-src"
@@ -142,8 +136,8 @@ if(DEFINED FETCHCONTENT_SOURCE_DIR_KEEL
 endif()
 
 add_subdirectory(modules/value)
-add_subdirectory(modules/ops)
 add_subdirectory(modules/sys)
+add_subdirectory(modules/math)
 add_subdirectory(modules/linalg)
 add_subdirectory(modules/ode)
 add_subdirectory(modules/optim)
@@ -223,7 +217,7 @@ if(COMMAND keel_enforce_guidelines)
         cstdio cstdlib
     )
     set(_NUMKIT_GUIDELINE_TARGETS
-        "numkit_ops:modules/ops/include"
+        "numkit_math:modules/math/include"
         "numkit_linalg:modules/linalg/include"
         "numkit_ode:modules/ode/include"
         "numkit_optim:modules/optim/include"
@@ -301,7 +295,6 @@ if(NUMKIT_BUILD_TESTS)
                     "${CMAKE_CURRENT_SOURCE_DIR}/modules/${tb}"
                     "${CMAKE_CURRENT_SOURCE_DIR}/modules/${tb}/src"
                     "${CMAKE_CURRENT_SOURCE_DIR}/modules/${tb}/tests"
-                    "${CMAKE_CURRENT_SOURCE_DIR}/modules/ops/src"
                 )
                 target_link_libraries(numkit_${tb}_test PRIVATE
                     numkit

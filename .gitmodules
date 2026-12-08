@@ -4,9 +4,6 @@
 [submodule "modules/sys"]
 	path = modules/sys
 	url = git@github.com:numkit/sys.git
-[submodule "modules/ops"]
-	path = modules/ops
-	url = git@github.com:numkit/ops.git
 [submodule "modules/numkit"]
 	path = modules/numkit
 	url = git@github.com:numkit/numkit.git
@@ -63,4 +60,8 @@
 [submodule "modules/ide_worker"]
 	path = modules/ide_worker
 	url = git@github.com:numkit/ide_worker.git
+	branch = main
+[submodule "modules/math"]
+	path = modules/math
+	url = git@github.com:numkit/math.git
 	branch = main

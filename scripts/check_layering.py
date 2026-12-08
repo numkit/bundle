@@ -5,19 +5,18 @@ Enforces the strict acyclic dependency DAG across `modules/*`:
 
     value      (L0)   -> value
     sys        (L0)   -> value, sys
-    ops        (L1)   -> value, ops, builtin (pure stateless tensor/elementwise mechanics over Value)
-                         NEVER sys, linalg, ode, optim, dsp, core, runtime, pkg, graphics, ide, or plugins
-    linalg     (L1.5) -> value, ops, linalg
-    ode        (L1.5) -> value, ode
-    optim      (L1.5) -> value, ops, optim
-    dsp        (L1.5) -> value, ops, dsp
-    numkit     (L2)   -> value, sys, ops, linalg, ode, optim, dsp, core, runtime, pkg, builtin, io, codegen, scriptgraph
+    math       (L1.5) -> value, sys, math
+    linalg     (L1.5) -> value, sys, linalg
+    ode        (L1.5) -> value, sys, ode
+    optim      (L1.5) -> value, sys, optim
+    dsp        (L1.5) -> value, sys, dsp
+    numkit     (L2)   -> value, sys, math, linalg, ode, optim, dsp, core, runtime, pkg, builtin, io, codegen, scriptgraph
                          NEVER graphics, ide, or plugin toolboxes
     codegen    (L3)   -> same as numkit (NEVER graphics, ide, or plugin toolboxes)
     graphics   (L3)   -> numkit + graphics (NEVER ide or plugin toolboxes)
     ide_worker (L4)   -> numkit + graphics + ide (NEVER plugin toolboxes)
     plugins    (L3)   -> compute/plugin TUs must NEVER include <numkit/core/...>, <numkit/graphics/...>, or <numkit/ide/...>
-    ide        (L4)   -> pure GuiKit + NKIP client: ONLY <numkit/ide/...>, NEVER core/value/sys/ops or toolboxes
+    ide        (L4)   -> pure GuiKit + NKIP client: ONLY <numkit/ide/...>, NEVER core/value/sys or toolboxes
 
 Also enforces `.cpp` line-count ceilings on refactored modules so monoliths cannot regress.
 """
@@ -53,20 +52,21 @@ def count_code_lines(text: str) -> int:
     no_comments = RX_COMMENTS.sub("", text)
     return sum(1 for line in no_comments.splitlines() if line.strip())
 
-OPS_OWN_PREFIXES = {"value", "ops", "builtin"}
 DOMAIN_BASE_PREFIXES = {
-    "linalg": {"value", "sys", "ops", "linalg"},
+    "math": {"value", "sys", "math"},
+    "linalg": {"value", "sys", "linalg"},
     "ode": {"value", "sys", "ode"},
     "optim": {"value", "sys", "optim"},
-    "dsp": {"value", "sys", "ops", "dsp"},
+    "dsp": {"value", "sys", "dsp"},
 }
-CORE_ALLOWED_PREFIXES = OPS_OWN_PREFIXES | {
-    "sys", "linalg", "ode", "optim", "dsp", "numkit", "engine", "core", "runtime", "pkg", "io", "codegen", "scriptgraph"
+CORE_ALLOWED_PREFIXES = {
+    "value", "builtin", "sys", "math", "linalg", "ode", "optim", "dsp",
+    "numkit", "engine", "core", "runtime", "pkg", "io", "codegen", "scriptgraph",
 }
 GRAPHICS_ALLOWED_PREFIXES = CORE_ALLOWED_PREFIXES | {"graphics"}
 IDE_WORKER_ALLOWED_PREFIXES = GRAPHICS_ALLOWED_PREFIXES | {"ide"}
 PLUGIN_TOOLBOXES = ("signal", "control", "stats", "wavelet", "audio", "comm", "image", "cas")
-CLEAN_FLAT_MODULES = ("audio", "cas", "comm", "control", "dsp", "image", "linalg", "ode", "optim", "signal", "stats", "wavelet")
+CLEAN_FLAT_MODULES = ("audio", "cas", "comm", "control", "dsp", "image", "linalg", "math", "ode", "optim", "signal", "stats", "wavelet")
 AUDIT_TARGET_MODULES = CLEAN_FLAT_MODULES + tuple(m for m in PLUGIN_TOOLBOXES if m not in CLEAN_FLAT_MODULES)
 RX_LEGACY_REG_OR_ARGCHECK = re.compile(r'\b[A-Za-z0-9_]+(?:_reg|_argcheck)\b')
 RX_RAW_STEP2 = re.compile(r'\+=\s*2u?\b')
@@ -92,7 +92,7 @@ RX_INT_TYPE_LADDER = re.compile(r'\bcase\s+ValueType::(?:INT16|UINT16)\s*:')
 CPP_LINE_BUDGETS = {
     "value": 800,
     "sys": 400,
-    "ops": 800,
+    "math": 550,
     "linalg": 750,
     "ode": 250,
     "optim": 150,
@@ -117,7 +117,7 @@ COMPUTE_CPP_LINE_BUDGETS = {
 # Maximum allowed lines per `.hpp` file (prevents hiding algorithms in headers)
 HPP_LINE_BUDGETS = {
     "sys": 350,
-    "ops": 460,
+    "math": 700,
     "linalg": 400,
     "ode": 250,
     "optim": 150,
@@ -193,7 +193,7 @@ def _check_flat_module(mod_name: str, violations: list[str]) -> list[tuple[str, 
                     hits.append((
                         "argcheck-dup",
                         f"{rel}:{lineno}: [clean-flat] local wheel/argcheck helper '{m_dup.group(0).strip()}' "
-                        f"forbidden in {mod_name}/src — use Value / ops / keel:: / argcheck primitives",
+                        f"forbidden in {mod_name}/src — use Value / sys / keel:: / argcheck primitives",
                     ))
                 for m_txt in RX_MANUAL_IS_TEXT.finditer(code_only):
                     lineno = code_only.count("\n", 0, m_txt.start()) + 1
@@ -260,45 +260,7 @@ def main(argv: list[str] | None = None) -> int:
             if m and m.group(1) not in {"value", "sys"}:
                 violations.append(f"{rel}:{lineno}: [sys] forbidden include <numkit/{m.group(1)}/...>")
 
-    # 3. ops (L1) — pure stateless tensor/linalg math over Value
-    ops_root = MODULES / "ops"
-    ops_src = ops_root / "src"
-    if not (ops_root / "include" / "numkit" / "ops.hpp").is_file():
-        violations.append("modules/ops/include/numkit/ops.hpp: [ops-clean] missing umbrella header")
-    if not (ops_root / "tests" / "cpp_api_test.cpp").is_file():
-        violations.append("modules/ops/tests/cpp_api_test.cpp: [ops-clean] missing direct C++ API test")
-    ops_detail_dir = ops_root / "include" / "numkit" / "builtin" / "detail"
-    if ops_detail_dir.exists():
-        for p in sorted(ops_detail_dir.rglob("*")):
-            if p.is_file():
-                violations.append(
-                    f"{p.relative_to(ROOT).as_posix()}: [ops-clean] include/numkit/builtin/detail/ is retired "
-                    f"— use <numkit/builtin/*.hpp>, <numkit/ops/*.hpp>, or private src/ headers"
-                )
-    for f in iter_source_files(ops_root):
-        scanned += 1
-        rel = f.relative_to(ROOT).as_posix()
-        txt = f.read_text(encoding="utf-8", errors="replace")
-        for lineno, line in enumerate(txt.splitlines(), 1):
-            m = INCLUDE_RE.search(line)
-            if m and m.group(1) not in OPS_OWN_PREFIXES:
-                violations.append(f"{rel}:{lineno}: [ops] forbidden include <numkit/{m.group(1)}/...>")
-        if RX_LEGACY_REG_OR_ARGCHECK.search(txt):
-            violations.append(f"{rel}: [ops-clean] legacy *_reg or *_argcheck symbol forbidden")
-        code_only = strip_comments_and_strings(txt)
-        for m_txt in RX_MANUAL_IS_TEXT.finditer(code_only):
-            lineno = code_only.count("\n", 0, m_txt.start()) + 1
-            violations.append(
-                f"{rel}:{lineno}: [ops-clean] manual isChar/isString pair forbidden — use Value::isText()"
-            )
-        for m_ea in RX_ELEM_AS.finditer(code_only):
-            lineno = code_only.count("\n", 0, m_ea.start()) + 1
-            violations.append(
-                f"{rel}:{lineno}: [ops-clean] elementwise '{m_ea.group(0).strip()}' forbidden in "
-                f"ops — use toScalar()/toComplexScalar()/viewDouble()/viewComplex()/copyAsDouble()"
-            )
-
-    # 3b. Base domain math modules (L1.5: ode, optim, dsp) — zero Engine / plugin dependencies
+    # 3. Base domain math modules (L1.5: math, linalg, ode, optim, dsp) — zero Engine / plugin dependencies
     for mod_name, allowed in DOMAIN_BASE_PREFIXES.items():
         for f in iter_source_files(MODULES / mod_name):
             scanned += 1
@@ -553,7 +515,7 @@ def main(argv: list[str] | None = None) -> int:
             if re.search(r"\bstruct\s+\w*Hash\w*\b", code_only):
                 violations.append(f"{rel}: [anti-wheel] custom Hash functor struct forbidden — implement friend keel_hash(H&, const T&) and use default keel::Hash<T>")
             if re.search(r"\b(?:orientUniqueVec|narrowUniqueClass|logicalizeCumResult|charizeSortResult|doubleToIntegerExact|toDoubleValue|setopPromote|setopNarrowable|setopNarrowClass)\b", code_only):
-                violations.append(f"{rel}: [anti-wheel] legacy orient/coerce/narrow helper forbidden — use Value::orientVector / ops::narrowDoubleToType / ops::toDoubleArray / ops::widenToFloat64")
+                violations.append(f"{rel}: [anti-wheel] legacy orient/coerce/narrow helper forbidden — use Value::orientVector / sys::narrowDoubleToType / sys::toDoubleArray / sys::widenToFloat64")
             if re.search(r"\b(?:saturateAdd|saturateSub|saturateMul|saturateDiv|saturateNeg|absSignedIntSaturate|broadcastDims3D|broadcastOffset3D|rowLexCmp|rowLexCmpByCols|collectRowsByIndex|matmulDoubleLoop|matmulDoubleLoopSerial)\b", code_only):
                 violations.append(f"{rel}: [anti-wheel] extracted saturating/row/broadcast/matmul helper forbidden — use keel::sat_* / keel::vmath::* / keel::linalg::blas::* directly")
 

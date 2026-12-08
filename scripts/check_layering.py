@@ -267,6 +267,14 @@ def main(argv: list[str] | None = None) -> int:
         violations.append("modules/ops/include/numkit/ops.hpp: [ops-clean] missing umbrella header")
     if not (ops_root / "tests" / "cpp_api_test.cpp").is_file():
         violations.append("modules/ops/tests/cpp_api_test.cpp: [ops-clean] missing direct C++ API test")
+    ops_detail_dir = ops_root / "include" / "numkit" / "builtin" / "detail"
+    if ops_detail_dir.exists():
+        for p in sorted(ops_detail_dir.rglob("*")):
+            if p.is_file():
+                violations.append(
+                    f"{p.relative_to(ROOT).as_posix()}: [ops-clean] include/numkit/builtin/detail/ is retired "
+                    f"— use <numkit/builtin/*.hpp>, <numkit/ops/*.hpp>, or private src/ headers"
+                )
     for f in iter_source_files(ops_root):
         scanned += 1
         rel = f.relative_to(ROOT).as_posix()
@@ -500,6 +508,10 @@ def main(argv: list[str] | None = None) -> int:
         "detail/polyfun/integration_detail.hpp",
         "detail/polyfun/interp_detail.hpp",
         "ops/matlab_mt19937.hpp",
+        "ops/include/numkit/builtin/detail/datatypes/types_detail.hpp",
+        "ops/include/numkit/builtin/detail/elfun/_unary_hint.hpp",
+        "ops/include/numkit/builtin/detail/elmat/manip_detail.hpp",
+        "ops/include/numkit/builtin/detail/elmat/matrix_detail.hpp",
     )
     allowed_stats_dist_details = {
         "fisher_f_detail.hpp",

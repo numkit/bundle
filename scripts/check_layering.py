@@ -66,7 +66,7 @@ CORE_ALLOWED_PREFIXES = OPS_OWN_PREFIXES | {
 GRAPHICS_ALLOWED_PREFIXES = CORE_ALLOWED_PREFIXES | {"graphics"}
 IDE_WORKER_ALLOWED_PREFIXES = GRAPHICS_ALLOWED_PREFIXES | {"ide"}
 PLUGIN_TOOLBOXES = ("signal", "control", "stats", "wavelet", "audio", "comm", "image", "cas")
-CLEAN_FLAT_MODULES = ("audio", "comm", "control", "dsp", "linalg", "ode", "optim", "wavelet")
+CLEAN_FLAT_MODULES = ("audio", "comm", "control", "dsp", "linalg", "ode", "optim", "signal", "wavelet")
 AUDIT_TARGET_MODULES = CLEAN_FLAT_MODULES + tuple(m for m in PLUGIN_TOOLBOXES if m not in CLEAN_FLAT_MODULES)
 RX_LEGACY_REG_OR_ARGCHECK = re.compile(r'\b[A-Za-z0-9_]+(?:_reg|_argcheck)\b')
 RX_RAW_STEP2 = re.compile(r'\+=\s*2u?\b')
@@ -74,9 +74,16 @@ RX_RAW_SLOT_ARRAY = re.compile(r'\bconst\s+Value\s*\*(?:\s*const)?\s+\w+\s*\[')
 RX_LOOP_KEYWORD = re.compile(r'\b(?:for|while)\s*\(')
 RX_ELEM_AS = re.compile(r'\.\s*elemAs(?:Double|Complex)\s*\(')
 RX_LOCAL_ARGCHECK_DUP = re.compile(
-    r'(?<!argcheck::)\b(?:throwInputType|requireFloat\w*|requireNumeric\w*|requireVector\w*|'
+    r'(?<!argcheck::)\b(?:throwInputType|require\w*Float\w*|require\w*Numeric\w*|require\w*Vector\w*|'
     r'requireFilterInputType|scalarToComplex|parseScalarComplex\w*|'
-    r'resolveDefaultDim|isVectorValue|checkPluginFn)\s*\('
+    r'resolveDefaultDim|isVectorValue|isVecShape|isVectorShape|pickIntType|checkOutputs|checkPluginFn|'
+    r'fromRealVecRow|makeRowVec|makeColVec|rowFromRef|vecCol|boolScalar|narrowIf|'
+    r'allocComplexLike|allocDoubleLike|realMatrixFromVec|complexMatrixFromVec|rowFromRealVec|'
+    r'packRow|nextPow2|shapeOf)\s*\('
+)
+RX_MANUAL_IS_TEXT = re.compile(
+    r'\b([A-Za-z_]\w*(?:\[[^\]]+\])?)\s*\.\s*isChar\s*\(\s*\)\s*(?:\|\||&&\s*!?\s*\1\s*\.\s*isString|(?:\|\|\s*\1\s*\.\s*isString))\b'
+    r'|!?\s*\b([A-Za-z_]\w*(?:\[[^\]]+\])?)\s*\.\s*isChar\s*\(\s*\)\s*(?:&&\s*!\s*\2|\|\|\s*\2)\s*\.\s*isString\s*\(\s*\)'
 )
 RX_RAW_BUFFER_SCRAPE = re.compile(r'(?:\.\s*rawData(?:Mut)?\s*\(|\belementSize\s*\()')
 RX_INT_TYPE_LADDER = re.compile(r'\bcase\s+ValueType::(?:INT16|UINT16)\s*:')
@@ -90,7 +97,7 @@ CPP_LINE_BUDGETS = {
     "ode": 250,
     "optim": 150,
     "dsp": 400,
-    "signal": 900,
+    "signal": 520,
     "control": 650,
     "stats": 1100,
     "wavelet": 620,
@@ -102,7 +109,6 @@ CPP_LINE_BUDGETS = {
 
 # Tighter ceiling specifically on non-register compute `.cpp` files
 COMPUTE_CPP_LINE_BUDGETS = {
-    "signal": 600,
     "comm": 520,
     "stats": 880,
 }
@@ -114,7 +120,7 @@ HPP_LINE_BUDGETS = {
     "ode": 250,
     "optim": 150,
     "dsp": 300,
-    "signal": 500,
+    "signal": 560,
     "control": 300,
     "wavelet": 350,
     "audio": 250,
@@ -170,8 +176,23 @@ def _check_flat_module(mod_name: str, violations: list[str]) -> list[tuple[str, 
             txt = f.read_text(encoding="utf-8", errors="replace")
             if RX_LEGACY_REG_OR_ARGCHECK.search(txt):
                 hits.append(("subdir/reg", f"{rel}: [clean-flat] legacy *_reg or *_argcheck symbol forbidden in migrated module"))
-            if f.is_relative_to(src_mod) and f.suffix == ".cpp" and "register" not in f.parts and not f.name.endswith("_reg.cpp"):
+            if f.is_relative_to(src_mod) and "register" not in f.parts and not f.name.endswith("_reg.cpp"):
                 code_only = strip_comments_and_strings(txt)
+                for m_dup in RX_LOCAL_ARGCHECK_DUP.finditer(code_only):
+                    lineno = code_only.count("\n", 0, m_dup.start()) + 1
+                    hits.append((
+                        "argcheck-dup",
+                        f"{rel}:{lineno}: [clean-flat] local wheel/argcheck helper '{m_dup.group(0).strip()}' "
+                        f"forbidden in {mod_name}/src — use Value / ops / keel:: / argcheck primitives",
+                    ))
+                for m_txt in RX_MANUAL_IS_TEXT.finditer(code_only):
+                    lineno = code_only.count("\n", 0, m_txt.start()) + 1
+                    hits.append((
+                        "argcheck-dup",
+                        f"{rel}:{lineno}: [clean-flat] manual isChar/isString pair forbidden in "
+                        f"{mod_name}/src — use Value::isText()",
+                    ))
+            if f.is_relative_to(src_mod) and f.suffix == ".cpp" and "register" not in f.parts and not f.name.endswith("_reg.cpp"):
                 if RX_RAW_STEP2.search(code_only):
                     hits.append(("raw-parse", f"{rel}: [clean-flat] raw += 2 option loop forbidden — use argcheck::ArgParser"))
                 if RX_RAW_SLOT_ARRAY.search(code_only):
@@ -189,13 +210,6 @@ def _check_flat_module(mod_name: str, violations: list[str]) -> list[tuple[str, 
                         "elemAs",
                         f"{rel}:{lineno}: [clean-flat] elementwise '{m_ea.group(0).strip()}' forbidden in "
                         f"{mod_name}/src — use toScalar()/viewDouble()/copyAs*/fromBuffer()",
-                    ))
-                for m_dup in RX_LOCAL_ARGCHECK_DUP.finditer(code_only):
-                    lineno = code_only.count("\n", 0, m_dup.start()) + 1
-                    hits.append((
-                        "argcheck-dup",
-                        f"{rel}:{lineno}: [clean-flat] local argcheck/extract helper '{m_dup.group(0).strip()}' "
-                        f"forbidden in {mod_name}/src — use numkit::value::argcheck or PluginContext",
                     ))
                 for m_raw in RX_RAW_BUFFER_SCRAPE.finditer(code_only):
                     lineno = code_only.count("\n", 0, m_raw.start()) + 1

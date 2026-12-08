@@ -302,7 +302,6 @@ if(NUMKIT_BUILD_TESTS)
                     "${CMAKE_CURRENT_SOURCE_DIR}/modules/${tb}/src"
                     "${CMAKE_CURRENT_SOURCE_DIR}/modules/${tb}/tests"
                     "${CMAKE_CURRENT_SOURCE_DIR}/modules/ops/src"
-                    "${CMAKE_CURRENT_SOURCE_DIR}/modules/image/src/io"
                 )
                 target_link_libraries(numkit_${tb}_test PRIVATE
                     numkit

@@ -35,7 +35,7 @@ ROOT = Path(os.environ.get("NUMKIT_BUNDLE_DIR", Path(__file__).resolve().parent.
 MODULES = ROOT / "modules"
 PLUGIN_TOOLBOXES = ("signal", "control", "stats", "wavelet", "audio", "comm", "image", "cas")
 PUBLIC_API_MODULES = PLUGIN_TOOLBOXES + ("dsp", "ode", "optim", "linalg")
-CLEAN_FLAT_MODULES = ("audio", "control", "dsp", "linalg", "ode", "optim", "wavelet")
+CLEAN_FLAT_MODULES = ("audio", "comm", "control", "dsp", "linalg", "ode", "optim", "wavelet")
 
 ENGINE_IO_MARKER = "lint: engine-io"
 RX_ENGINE = re.compile(r"\b(?:Engine|CallContext)\s*[&*]")
@@ -561,9 +561,11 @@ def main(argv: list[str] | None = None) -> int:
                     registered.add(f"{ns}.{fn}" if (ns and ns != tb) else fn)
                 if is_flat_module:
                     for m in RX_TABLE_ENTRY.finditer(txt):
-                        registered.add(m.group(1))
+                        name = m.group(1)
+                        registered.add(f"{tb}.{name}" if (f"{tb}.{name}" in exports and name not in exports) else name)
                     for m in RX_ENTRY_HELPER.finditer(txt):
-                        registered.add(m.group(1))
+                        name = m.group(1)
+                        registered.add(f"{tb}.{name}" if (f"{tb}.{name}" in exports and name not in exports) else name)
             missing_in_manifest = sorted(registered - exports)
             if missing_in_manifest:
                 violations.append((

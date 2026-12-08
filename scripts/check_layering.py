@@ -66,7 +66,7 @@ CORE_ALLOWED_PREFIXES = OPS_OWN_PREFIXES | {
 GRAPHICS_ALLOWED_PREFIXES = CORE_ALLOWED_PREFIXES | {"graphics"}
 IDE_WORKER_ALLOWED_PREFIXES = GRAPHICS_ALLOWED_PREFIXES | {"ide"}
 PLUGIN_TOOLBOXES = ("signal", "control", "stats", "wavelet", "audio", "comm", "image", "cas")
-CLEAN_FLAT_MODULES = ("audio", "control", "dsp", "linalg", "ode", "optim", "wavelet")
+CLEAN_FLAT_MODULES = ("audio", "comm", "control", "dsp", "linalg", "ode", "optim", "wavelet")
 AUDIT_TARGET_MODULES = CLEAN_FLAT_MODULES + tuple(m for m in PLUGIN_TOOLBOXES if m not in CLEAN_FLAT_MODULES)
 RX_LEGACY_REG_OR_ARGCHECK = re.compile(r'\b[A-Za-z0-9_]+(?:_reg|_argcheck)\b')
 RX_RAW_STEP2 = re.compile(r'\+=\s*2u?\b')
@@ -95,7 +95,7 @@ CPP_LINE_BUDGETS = {
     "stats": 1100,
     "wavelet": 620,
     "audio": 600,
-    "comm": 1900,
+    "comm": 520,
     "image": 1950,
     "numkit": 2000,
 }

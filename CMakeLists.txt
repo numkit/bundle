@@ -263,7 +263,7 @@ if(COMMAND keel_enforce_guidelines)
                 ALLOW_STDEXCEPT OFF
                 ALLOW_STDEXCEPT_IN_HEADERS OFF
                 HEADERS_DIR "${CMAKE_CURRENT_SOURCE_DIR}/${_gt_inc}"
-                ALLOWED_ANGLE_PREFIXES "numkit/" "stem/" "hwy/"
+                ALLOWED_ANGLE_PREFIXES "numkit/" "stem/"
                 ALLOW_HEADERS ${_gt_allow_headers}
                 EXCLUDE_FILES "c_api\\.h$" "c_api\\.cpp$" "numkit_codegen_rt\\.cpp$"
                 ${_gt_extra_args}
@@ -311,9 +311,6 @@ if(NUMKIT_BUILD_TESTS)
                     target_link_libraries(numkit_${tb}_test PRIVATE numkit_${tb}_core)
                 else()
                     target_link_libraries(numkit_${tb}_test PRIVATE numkit_${tb})
-                endif()
-                if(NUMKIT_WITH_SIMD)
-                    target_link_libraries(numkit_${tb}_test PRIVATE hwy hwy_contrib)
                 endif()
                 add_dependencies(numkit_${tb}_test numkit_${tb})
                 if(TARGET numkit_stage_plugins)

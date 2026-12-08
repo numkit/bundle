@@ -488,6 +488,15 @@ def main(argv: list[str] | None = None) -> int:
         "ops/blas3.hpp",
         "detail/ops/binary_ops_detail.hpp",
         "detail/ops/unary_ops_detail.hpp",
+        "ops/la_solve.hpp",
+        "ops/nan_reductions.hpp",
+        "ops/compiler.hpp",
+        "ops/binary_ops.hpp",
+        "ops/fused/fused_kernels.hpp",
+        "detail/ops/transpose_kernels.hpp",
+        "detail/datafun/cumsum.hpp",
+        "detail/datafun/var_reduction.hpp",
+        "detail/polyfun/polynomials_detail.hpp",
     )
     allowed_stats_dist_details = {
         "fisher_f_detail.hpp",
@@ -543,6 +552,8 @@ def main(argv: list[str] | None = None) -> int:
                 violations.append(f"{rel}: [anti-dedup] manual shape formatting loop — use Value::shapeString()")
             if rel != "modules/value/src/value_access.cpp" and re.search(r"c64\s*[({][^;]*elemAsDouble", txt):
                 violations.append(f"{rel}: [loop-hygiene] manual c64(elemAsDouble) — use Value::elemAsComplex / viewComplex / copyAsComplex")
+            if re.search(r"#\s*include\s*<hwy/", code_only):
+                violations.append(f"{rel}: [layering] Highway SIMD belongs in keelcpp/stemcpp, never in numkit modules")
 
     if elem_as_double_total > elem_as_double_budget:
         violations.append(

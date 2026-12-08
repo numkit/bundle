@@ -301,14 +301,45 @@ def main(argv: list[str] | None = None) -> int:
                     violations.append(f"{rel}:{lineno}: [{mod_name}] forbidden include <numkit/{m.group(1)}/...>")
 
     # 4. numkit & codegen (L2/L3) — NEVER graphics, ide, or plugins
+    nk_root = MODULES / "numkit"
+    for inc_sub in ("builtin", "io", "runtime"):
+        inc_sub_dir = nk_root / "include" / "numkit" / inc_sub
+        if inc_sub_dir.is_dir():
+            for hpp in sorted(inc_sub_dir.rglob("*.hpp")):
+                if "detail" in hpp.parts:
+                    continue
+                h_rel = hpp.relative_to(ROOT).as_posix()
+                h_code = strip_comments_and_strings(hpp.read_text(encoding="utf-8", errors="replace"))
+                if re.search(r"\bnargout\b", h_code):
+                    violations.append(f"{h_rel}: [numkit-clean] nargout forbidden in public C++ API header")
     for mod_name in ("numkit", "codegen"):
         for f in iter_source_files(MODULES / mod_name):
             scanned += 1
             rel = f.relative_to(ROOT).as_posix()
-            for lineno, line in enumerate(f.read_text(encoding="utf-8", errors="replace").splitlines(), 1):
+            txt = f.read_text(encoding="utf-8", errors="replace")
+            for lineno, line in enumerate(txt.splitlines(), 1):
                 m = INCLUDE_RE.search(line)
                 if m and m.group(1) not in CORE_ALLOWED_PREFIXES:
                     violations.append(f"{rel}:{lineno}: [{mod_name}] forbidden include <numkit/{m.group(1)}/...>")
+            if mod_name == "numkit" and f.is_relative_to(nk_root / "src"):
+                sub_rel = f.relative_to(nk_root / "src").as_posix()
+                in_clean_area = any(sub_rel.startswith(p) for p in (
+                    "io/", "runtime/", "core/", "c_api/", "pkg/",
+                    "builtin/iofun/", "builtin/lang/", "builtin/strfun/", "builtin/timefun/",
+                ))
+                in_no_reg_area = any(sub_rel.startswith(p) for p in (
+                    "io/", "runtime/", "core/", "c_api/", "pkg/",
+                ))
+                if in_no_reg_area and RX_LEGACY_REG_OR_ARGCHECK.search(txt):
+                    violations.append(f"{rel}: [numkit-clean] legacy *_reg or *_argcheck symbol forbidden")
+                if in_clean_area:
+                    code_only = strip_comments_and_strings(txt)
+                    for m_ea in RX_ELEM_AS.finditer(code_only):
+                        lineno = code_only.count("\n", 0, m_ea.start()) + 1
+                        violations.append(f"{rel}:{lineno}: [numkit-clean] elementwise '{m_ea.group(0).strip()}' forbidden")
+                    for m_txt in RX_MANUAL_IS_TEXT.finditer(code_only):
+                        lineno = code_only.count("\n", 0, m_txt.start()) + 1
+                        violations.append(f"{rel}:{lineno}: [numkit-clean] manual isChar/isString pair forbidden — use Value::isText()")
 
     # 4b. graphics (L3) — NEVER ide or plugins
     gfx_root = MODULES / "graphics"
@@ -436,7 +467,7 @@ def main(argv: list[str] | None = None) -> int:
         "multivariate_detail.hpp",
     }
     elem_as_double_total = 0
-    elem_as_double_budget = 500
+    elem_as_double_budget = 400
 
     for mod_dir in sorted(MODULES.glob("*")):
         if not mod_dir.is_dir():

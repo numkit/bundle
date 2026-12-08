@@ -613,6 +613,47 @@ def main(argv: list[str] | None = None) -> int:
                     violations.append((rel, lineno, "ref-name",
                         "reference product name in ops source/header — keep diagnostics/docs engine-neutral"))
 
+    # Check 2c: L3 modules/graphics public headers & prose ref-name gate
+    gfx_dir = MODULES / "graphics"
+    gfx_umbrella = gfx_dir / "include" / "numkit" / "graphics.hpp"
+    if not gfx_umbrella.is_file():
+        violations.append(("modules/graphics/include/numkit/graphics.hpp", 1, "flat-header", "missing umbrella header"))
+    else:
+        headers_scanned += 1
+        u_src = gfx_umbrella.read_text(encoding="utf-8", errors="replace")
+        if "@file" not in u_src or "@defgroup group_graphics" not in u_src:
+            violations.append(("modules/graphics/include/numkit/graphics.hpp", 1, "flat-header",
+                               "graphics.hpp must contain @file and @defgroup group_graphics"))
+    for path in sorted((gfx_dir / "include" / "numkit" / "graphics").glob("*.hpp")):
+        headers_scanned += 1
+        rel = path.relative_to(ROOT).as_posix()
+        src = path.read_text(encoding="utf-8", errors="replace")
+        if "@file" not in src or ("@ingroup group_graphics" not in src and "@addtogroup group_graphics" not in src):
+            violations.append((rel, 1, "flat-header",
+                               "graphics header must contain @file and @ingroup/@addtogroup group_graphics"))
+        prev_nodiscard = False
+        for lineno, line in enumerate(src.splitlines(), 1):
+            st = line.strip()
+            if st.startswith("//") or st.startswith("/*") or st.startswith("*"):
+                continue
+            if re.match(r"^(?:static\s+)?Value\s+[A-Za-z_]\w*\s*\(", st) and "[[nodiscard]]" not in st and not prev_nodiscard:
+                violations.append((rel, lineno, "nodiscard", "Value-returning graphics API must carry [[nodiscard]]"))
+            prev_nodiscard = ("[[nodiscard]]" in st and "(" not in st)
+    rx_prose_ref = re.compile(r"\bmatlab\b(?!\.)", re.IGNORECASE)
+    for sub in ("include", "src"):
+        sub_dir = gfx_dir / sub
+        if not sub_dir.is_dir():
+            continue
+        for path in sorted(sub_dir.rglob("*")):
+            if not path.is_file() or path.suffix not in (".h", ".hpp", ".cpp"):
+                continue
+            rel = path.relative_to(ROOT).as_posix()
+            txt = path.read_text(encoding="utf-8", errors="replace")
+            for lineno, line in enumerate(txt.splitlines(), 1):
+                if rx_prose_ref.search(line):
+                    violations.append((rel, lineno, "ref-name",
+                        "prose reference product name in graphics source/header — keep comments engine-neutral"))
+
     # Check 3: Workspace-wide Anti-STL purity across all modules/*/{include,src,bridge,apps}
     stl_files_scanned = 0
     for mod_dir in sorted(p for p in MODULES.iterdir() if p.is_dir()):

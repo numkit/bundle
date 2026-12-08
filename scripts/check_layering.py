@@ -311,13 +311,34 @@ def main(argv: list[str] | None = None) -> int:
                     violations.append(f"{rel}:{lineno}: [{mod_name}] forbidden include <numkit/{m.group(1)}/...>")
 
     # 4b. graphics (L3) — NEVER ide or plugins
-    for f in iter_source_files(MODULES / "graphics"):
+    gfx_root = MODULES / "graphics"
+    if not (gfx_root / "include" / "numkit" / "graphics.hpp").is_file():
+        violations.append("modules/graphics/include/numkit/graphics.hpp: [graphics-clean] missing umbrella header")
+    if not (gfx_root / "tests" / "cpp_api_test.cpp").is_file():
+        violations.append("modules/graphics/tests/cpp_api_test.cpp: [graphics-clean] missing direct C++ API test")
+    for f in iter_source_files(gfx_root):
         scanned += 1
         rel = f.relative_to(ROOT).as_posix()
-        for lineno, line in enumerate(f.read_text(encoding="utf-8", errors="replace").splitlines(), 1):
+        txt = f.read_text(encoding="utf-8", errors="replace")
+        for lineno, line in enumerate(txt.splitlines(), 1):
             m = INCLUDE_RE.search(line)
             if m and m.group(1) not in GRAPHICS_ALLOWED_PREFIXES:
                 violations.append(f"{rel}:{lineno}: [graphics] forbidden include <numkit/{m.group(1)}/...>")
+        if f.name.endswith("_reg.cpp"):
+            violations.append(f"{rel}: [graphics-clean] legacy *_reg.cpp file forbidden")
+        if RX_LEGACY_REG_OR_ARGCHECK.search(txt):
+            violations.append(f"{rel}: [graphics-clean] legacy *_reg or *_argcheck symbol forbidden")
+        code_only = strip_comments_and_strings(txt)
+        for m_txt in RX_MANUAL_IS_TEXT.finditer(code_only):
+            lineno = code_only.count("\n", 0, m_txt.start()) + 1
+            violations.append(
+                f"{rel}:{lineno}: [graphics-clean] manual isChar/isString pair forbidden — use Value::isText()"
+            )
+        for m_ea in RX_ELEM_AS.finditer(code_only):
+            lineno = code_only.count("\n", 0, m_ea.start()) + 1
+            violations.append(
+                f"{rel}:{lineno}: [graphics-clean] elementwise '{m_ea.group(0).strip()}' forbidden — use toScalar()/viewDouble()/copyAsDouble()"
+            )
 
     # 4c. ide_worker (L4) — NEVER plugins
     for f in iter_source_files(MODULES / "ide_worker"):
@@ -415,7 +436,7 @@ def main(argv: list[str] | None = None) -> int:
         "multivariate_detail.hpp",
     }
     elem_as_double_total = 0
-    elem_as_double_budget = 850
+    elem_as_double_budget = 500
 
     for mod_dir in sorted(MODULES.glob("*")):
         if not mod_dir.is_dir():
@@ -433,8 +454,8 @@ def main(argv: list[str] | None = None) -> int:
 
             if "element_to_unit(" in txt and rel != "modules/image/src/type_convert/type_convert.cpp":
                 violations.append(f"{rel}: [anti-dedup] duplicate element_to_unit() — use im2double() / keel::vmath::*_to_unit_f64")
-            if re.search(r"\bbool\s+extractSceneHandle\s*\(", txt) and not rel.endswith("scene_reg_helpers.hpp"):
-                violations.append(f"{rel}: [anti-dedup] duplicate extractSceneHandle() — include scene_reg_helpers.hpp")
+            if re.search(r"\bbool\s+extractSceneHandle\s*\(", txt) and not rel.endswith("scene_helpers.hpp"):
+                violations.append(f"{rel}: [anti-dedup] duplicate extractSceneHandle() — include scene_helpers.hpp")
             if "normInvApprox(" in txt:
                 violations.append(f"{rel}: [anti-dedup] duplicate rational normal inverse — use builtin::erfcinv / stem::stats")
             if rel.endswith("type_gates.hpp") and 'format_into(s, "x{}"' in txt:

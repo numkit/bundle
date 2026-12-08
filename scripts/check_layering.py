@@ -499,6 +499,7 @@ def main(argv: list[str] | None = None) -> int:
         "detail/polyfun/polynomials_detail.hpp",
         "detail/polyfun/integration_detail.hpp",
         "detail/polyfun/interp_detail.hpp",
+        "ops/matlab_mt19937.hpp",
     )
     allowed_stats_dist_details = {
         "fisher_f_detail.hpp",

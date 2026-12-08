@@ -497,6 +497,8 @@ def main(argv: list[str] | None = None) -> int:
         "detail/datafun/cumsum.hpp",
         "detail/datafun/var_reduction.hpp",
         "detail/polyfun/polynomials_detail.hpp",
+        "detail/polyfun/integration_detail.hpp",
+        "detail/polyfun/interp_detail.hpp",
     )
     allowed_stats_dist_details = {
         "fisher_f_detail.hpp",

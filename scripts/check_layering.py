@@ -471,6 +471,7 @@ def main(argv: list[str] | None = None) -> int:
         "reduce_vecdim.hpp",
         "detail/strfun/scan_core.hpp",
         "detail/specfun/discrete_detail.hpp",
+        "detail/datafun/discrete_detail.hpp",
         "regress/glm_detail.hpp",
         "regress/lasso_detail.hpp",
         "control/internal/numerics.hpp",
@@ -520,6 +521,8 @@ def main(argv: list[str] | None = None) -> int:
                 violations.append(f"{rel}: [anti-wheel] hardcoded hash/mixer magic constant forbidden — use <keel/hash.h>")
             if re.search(r"\bstruct\s+\w*Hash\w*\b", code_only):
                 violations.append(f"{rel}: [anti-wheel] custom Hash functor struct forbidden — implement friend keel_hash(H&, const T&) and use default keel::Hash<T>")
+            if re.search(r"\b(?:orientUniqueVec|narrowUniqueClass|logicalizeCumResult|charizeSortResult|doubleToIntegerExact|toDoubleValue|setopPromote|setopNarrowable|setopNarrowClass)\b", code_only):
+                violations.append(f"{rel}: [anti-wheel] legacy orient/coerce/narrow helper forbidden — use Value::orientVector / ops::narrowDoubleToType / ops::toDoubleArray / ops::widenToFloat64")
 
             if "element_to_unit(" in txt and rel != "modules/image/src/type_convert/type_convert.cpp":
                 violations.append(f"{rel}: [anti-dedup] duplicate element_to_unit() — use im2double() / keel::vmath::*_to_unit_f64")

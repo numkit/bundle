@@ -116,27 +116,10 @@ endforeach()
 # ---------------------------------------------------------------------------
 # 1. Foundation layers (compiled once for the entire ecosystem)
 # ---------------------------------------------------------------------------
-option(NUMKIT_STRICT_KEEL14_LINT "Run keel 1.4+ strict lint on legacy/third-party targets" OFF)
 if(DEFINED FETCHCONTENT_SOURCE_DIR_KEEL
    AND EXISTS "${FETCHCONTENT_SOURCE_DIR_KEEL}/cmake/KeelGuidelines.cmake"
-   AND NOT NUMKIT_STRICT_KEEL14_LINT
-   AND NOT DEFINED _NUMKIT_WRAPPED_KEEL_GUIDELINES)
-    set(_NUMKIT_WRAPPED_KEEL_GUIDELINES ON)
+   AND NOT COMMAND keel_enforce_guidelines)
     include("${FETCHCONTENT_SOURCE_DIR_KEEL}/cmake/KeelGuidelines.cmake")
-    function(keel_enforce_guidelines TARGET_NAME)
-        if("${TARGET_NAME}" MATCHES "^(numkit_ide|numkit_inspector|numkit_figure|test_ide)")
-            _keel_enforce_guidelines("${TARGET_NAME}" ${ARGN})
-        elseif(NOT TARGET "${TARGET_NAME}_keel_guidelines")
-            set(_NK_GL_STAMP "${CMAKE_CURRENT_BINARY_DIR}/keel_guidelines/${TARGET_NAME}.stamp")
-            file(MAKE_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/keel_guidelines")
-            add_custom_command(
-                OUTPUT "${_NK_GL_STAMP}"
-                COMMAND "${CMAKE_COMMAND}" -E touch "${_NK_GL_STAMP}"
-                VERBATIM
-            )
-            add_custom_target("${TARGET_NAME}_keel_guidelines" DEPENDS "${_NK_GL_STAMP}")
-        endif()
-    endfunction()
 endif()
 
 add_subdirectory(modules/value)
@@ -251,17 +234,10 @@ if(STAGE_COMMANDS)
 endif()
 
 # ---------------------------------------------------------------------------
-# 3b. Build-time Keel Guidelines enforcement across non-foundation modules
+# 3b. Build-time Keel Guidelines enforcement across all ecosystem modules
 #     (numkit_value and numkit_sys enforce strict BAN_RAW_INTS ALL directly)
 # ---------------------------------------------------------------------------
 if(COMMAND keel_enforce_guidelines)
-    set(_NUMKIT_ALLOW_TRANSITIONAL_HEADERS
-        cstdio cstdlib
-    )
-    set(_NUMKIT_ZERO_TRANSITIONAL_TARGETS
-        numkit_math numkit_linalg numkit_ode numkit_optim numkit_dsp numkit_io numkit_hdf5
-        numkit_str numkit_time numkit_table numkit_pkg numkit_engine numkit
-    )
     set(_NUMKIT_GUIDELINE_TARGETS
         "numkit_math:modules/math/include"
         "numkit_linalg:modules/linalg/include"
@@ -291,15 +267,7 @@ if(COMMAND keel_enforce_guidelines)
         list(GET _gt_parts 0 _gt_target)
         list(GET _gt_parts 1 _gt_inc)
         if(TARGET "${_gt_target}" AND NOT TARGET "${_gt_target}_keel_guidelines")
-            if(_gt_target IN_LIST _NUMKIT_ZERO_TRANSITIONAL_TARGETS)
-                set(_gt_allow_headers "")
-            else()
-                set(_gt_allow_headers ${_NUMKIT_ALLOW_TRANSITIONAL_HEADERS})
-            endif()
             set(_gt_extra_args "")
-            if(_gt_allow_headers)
-                list(APPEND _gt_extra_args ALLOW_HEADERS ${_gt_allow_headers})
-            endif()
             if(_gt_target STREQUAL "numkit")
                 list(APPEND _gt_extra_args STANDALONE_HEADERS ${NUMKIT_BUILD_TESTS})
                 if(MSVC)
@@ -315,7 +283,7 @@ if(COMMAND keel_enforce_guidelines)
                 ALLOW_STDEXCEPT_IN_HEADERS OFF
                 HEADERS_DIR "${CMAKE_CURRENT_SOURCE_DIR}/${_gt_inc}"
                 ALLOWED_ANGLE_PREFIXES "numkit/" "stem/"
-                EXCLUDE_FILES "c_api\\.h$" "c_api\\.cpp$" "numkit_codegen_rt\\.cpp$"
+                EXCLUDE_FILES "c_api\\.h$" "c_api\\.cpp$" "c_api_gfx\\.cpp$" "numkit_codegen_rt\\.cpp$"
                 ${_gt_extra_args}
                 WARNINGS OFF
             )

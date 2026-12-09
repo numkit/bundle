@@ -37,6 +37,7 @@ foreach(_keel_pair
     "KEEL_LINALG:linalg"
     "KEEL_MATFILE:matfile"
     "KEEL_RANDOM:random"
+    "KEEL_REGEX:regex"
     "KEEL_VMATH:vmath"
     "KEEL_CRYPTO:crypto"
     "KEEL_HTTP:http"
@@ -147,11 +148,28 @@ add_subdirectory(modules/optim)
 add_subdirectory(modules/dsp)
 add_subdirectory(modules/io)
 add_subdirectory(modules/hdf5)
+add_subdirectory(modules/str)
+add_subdirectory(modules/time)
+add_subdirectory(modules/table)
 
 # ---------------------------------------------------------------------------
 # 2. Core runtime & CLI (numkit, numkit_cli, numkit_gtest)
 # ---------------------------------------------------------------------------
 add_subdirectory(modules/numkit)
+
+if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/modules/pkg/CMakeLists.txt")
+    add_subdirectory(modules/pkg)
+    if(TARGET numkit_cli AND TARGET numkit_pkg)
+        target_link_libraries(numkit_cli PRIVATE numkit_pkg)
+        target_compile_definitions(numkit_cli PRIVATE NUMKIT_CLI_WITH_PKG=1)
+    endif()
+    if(TARGET numkit_gtest AND TARGET numkit_pkg)
+        target_link_libraries(numkit_gtest PRIVATE numkit_pkg)
+    endif()
+    if(TARGET numkit_c AND TARGET numkit_pkg)
+        target_link_libraries(numkit_c PRIVATE numkit_pkg)
+    endif()
+endif()
 
 if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/modules/graphics/CMakeLists.txt")
     add_subdirectory(modules/graphics)
@@ -241,7 +259,8 @@ if(COMMAND keel_enforce_guidelines)
         cstdio cstdlib
     )
     set(_NUMKIT_ZERO_TRANSITIONAL_TARGETS
-        numkit_math numkit_linalg numkit_ode numkit_optim numkit_dsp numkit_io numkit_hdf5 numkit_engine numkit
+        numkit_math numkit_linalg numkit_ode numkit_optim numkit_dsp numkit_io numkit_hdf5
+        numkit_str numkit_time numkit_table numkit_pkg numkit_engine numkit
     )
     set(_NUMKIT_GUIDELINE_TARGETS
         "numkit_math:modules/math/include"
@@ -251,6 +270,10 @@ if(COMMAND keel_enforce_guidelines)
         "numkit_dsp:modules/dsp/include"
         "numkit_io:modules/io/include"
         "numkit_hdf5:modules/hdf5/include"
+        "numkit_str:modules/str/include"
+        "numkit_time:modules/time/include"
+        "numkit_table:modules/table/include"
+        "numkit_pkg:modules/pkg/include"
         "numkit_engine:modules/numkit/include"
         "numkit:modules/numkit/include"
         "numkit_graphics:modules/graphics/include"
@@ -267,14 +290,11 @@ if(COMMAND keel_enforce_guidelines)
         string(REPLACE ":" ";" _gt_parts "${_gt_pair}")
         list(GET _gt_parts 0 _gt_target)
         list(GET _gt_parts 1 _gt_inc)
-        if(TARGET "${_gt_target}")
+        if(TARGET "${_gt_target}" AND NOT TARGET "${_gt_target}_keel_guidelines")
             if(_gt_target IN_LIST _NUMKIT_ZERO_TRANSITIONAL_TARGETS)
                 set(_gt_allow_headers "")
             else()
                 set(_gt_allow_headers ${_NUMKIT_ALLOW_TRANSITIONAL_HEADERS})
-            endif()
-            if(_gt_target STREQUAL "numkit")
-                list(APPEND _gt_allow_headers regex)
             endif()
             set(_gt_extra_args "")
             if(_gt_allow_headers)

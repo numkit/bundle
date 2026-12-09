@@ -34,8 +34,8 @@ from pathlib import Path
 ROOT = Path(os.environ.get("NUMKIT_BUNDLE_DIR", Path(__file__).resolve().parent.parent)).resolve()
 MODULES = ROOT / "modules"
 PLUGIN_TOOLBOXES = ("signal", "control", "stats", "wavelet", "audio", "comm", "image", "cas")
-PUBLIC_API_MODULES = PLUGIN_TOOLBOXES + ("dsp", "ode", "optim", "linalg", "math", "io", "hdf5")
-CLEAN_FLAT_MODULES = ("audio", "cas", "comm", "control", "dsp", "hdf5", "image", "io", "linalg", "math", "ode", "optim", "signal", "stats", "wavelet")
+PUBLIC_API_MODULES = PLUGIN_TOOLBOXES + ("dsp", "ode", "optim", "linalg", "math", "io", "hdf5", "str", "time", "table")
+CLEAN_FLAT_MODULES = ("audio", "cas", "comm", "control", "dsp", "hdf5", "image", "io", "linalg", "math", "ode", "optim", "signal", "stats", "str", "table", "time", "wavelet")
 
 ENGINE_IO_MARKER = "lint: engine-io"
 RX_ENGINE = re.compile(r"\b(?:Engine|CallContext)\s*[&*]")
@@ -62,7 +62,7 @@ FORBIDDEN_STL_HEADERS = frozenset({
     "array", "vector", "string", "string_view", "map", "unordered_map",
     "set", "unordered_set", "memory", "functional", "optional",
     "filesystem", "sstream", "iostream", "fstream",
-    "chrono", "ctime", "cctype", "random",
+    "chrono", "ctime", "cctype", "random", "regex",
 })
 RX_STL_INCLUDE = re.compile(r"^\s*#\s*include\s*<([^>]+)>", re.M)
 RX_FORBIDDEN_STD = re.compile(
@@ -73,6 +73,9 @@ RX_FORBIDDEN_STD = re.compile(
     r"stoi|stol|stoll|stoul|stoull|stod|stof|getline|"
     r"chrono|tolower|toupper|isspace|isdigit|isalpha|isalnum|isxdigit|isupper|islower|"
     r"ispunct|isprint|isgraph|iscntrl|isblank|"
+    r"regex|wregex|cregex_iterator|wcregex_iterator|sregex_iterator|wsregex_iterator|"
+    r"cmatch|wcmatch|smatch|wsmatch|csub_match|regex_match|regex_search|regex_replace|"
+    r"regex_error|regex_constants|"
     r"mt19937|mt19937_64|minstd_rand|minstd_rand0|ranlux24|ranlux48|knuth_b|"
     r"default_random_engine|random_device|seed_seq|shuffle|"
     r"uniform_int_distribution|uniform_real_distribution|bernoulli_distribution|"

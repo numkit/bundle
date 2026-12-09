@@ -73,3 +73,19 @@
 	path = modules/hdf5
 	url = git@github.com:numkit/hdf5.git
 	branch = main
+[submodule "modules/str"]
+	path = modules/str
+	url = git@github.com:numkit/str.git
+	branch = main
+[submodule "modules/time"]
+	path = modules/time
+	url = git@github.com:numkit/time.git
+	branch = main
+[submodule "modules/table"]
+	path = modules/table
+	url = git@github.com:numkit/table.git
+	branch = main
+[submodule "modules/pkg"]
+	path = modules/pkg
+	url = git@github.com:numkit/pkg.git
+	branch = main

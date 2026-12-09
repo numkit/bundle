@@ -62,23 +62,27 @@ DOMAIN_BASE_PREFIXES = {
     "dsp": {"value", "sys", "dsp"},
     "io": {"value", "sys", "io"},
     "hdf5": {"value", "sys", "hdf5"},
+    "str": {"value", "sys", "str"},
+    "time": {"value", "sys", "time"},
+    "table": {"value", "sys", "table"},
 }
 CORE_ALLOWED_PREFIXES = {
     "value", "sys", "math", "linalg", "ode", "optim", "dsp", "io", "hdf5",
-    "numkit", "core", "pkg", "codegen",
+    "str", "time", "table", "numkit", "core", "pkg", "codegen",
 }
 ENGINE_ALLOWED_PREFIXES = {"value", "sys", "core"}
 NUMKIT_CANONICAL_SRC_DIRS = frozenset({
-    "frontend", "compiler", "vm", "engine", "lang", "debug", "reactive", "c_api", "pkg",
+    "frontend", "compiler", "vm", "engine", "lang", "debug", "reactive", "bundle", "fusion", "c_api",
 })
 NUMKIT_RETIRED_INC_DIRS = frozenset({
-    "builtin", "io", "linalg", "math", "ode", "optim", "runtime",
+    "builtin", "io", "linalg", "math", "ode", "optim", "pkg", "runtime", "str", "table", "time",
 })
 RX_ENGINE_FORBIDDEN_KEEL = re.compile(
     r'#\s*include\s*<keel/(?:hdf5|matfile|compress|http|crypto|json|csv|xls|linalg|random)\b'
 )
 RX_IO_FORBIDDEN_KEEL = re.compile(r'#\s*include\s*<keel/(?:hdf5|crypto)\b')
 RX_IO_RAW_CODEC = re.compile(r'\b(?:parseXlsBiff8Grid|parseXlsxGrid|buildXlsxBytes|parseCsvGrid)\b')
+RX_STL_REGEX_INCLUDE = re.compile(r'#\s*include\s*<\s*regex\s*>')
 GRAPHICS_ALLOWED_PREFIXES = CORE_ALLOWED_PREFIXES | {"graphics"}
 IDE_WORKER_ALLOWED_PREFIXES = GRAPHICS_ALLOWED_PREFIXES | {"ide"}
 PLUGIN_TOOLBOXES = ("signal", "control", "stats", "wavelet", "audio", "comm", "image", "cas")
@@ -115,6 +119,10 @@ CPP_LINE_BUDGETS = {
     "dsp": 400,
     "io": 700,
     "hdf5": 700,
+    "str": 600,
+    "time": 600,
+    "table": 650,
+    "pkg": 600,
     "signal": 520,
     "control": 650,
     "stats": 1100,
@@ -142,6 +150,10 @@ PUBLIC_HPP_LINE_BUDGETS = {
     "dsp": 300,
     "io": 350,
     "hdf5": 250,
+    "str": 300,
+    "time": 250,
+    "table": 360,
+    "pkg": 150,
     "signal": 560,
     "control": 300,
     "wavelet": 350,
@@ -161,6 +173,10 @@ SRC_HPP_LINE_BUDGETS = {
     "dsp": 300,
     "io": 250,
     "hdf5": 600,
+    "str": 250,
+    "time": 350,
+    "table": 150,
+    "pkg": 300,
     "signal": 560,
     "control": 300,
     "wavelet": 350,
@@ -181,6 +197,67 @@ def iter_source_files(root: Path):
         for p in sorted(sub.rglob("*")):
             if p.is_file() and p.suffix in SRC_SUFFIXES:
                 yield p
+
+
+def _check_flat_domain_hygiene(
+    mod_name: str,
+    violations: list[str],
+    *,
+    allowed_prefixes: set[str] | None = None,
+    forbid_stl_regex: bool = False,
+) -> int:
+    """Enforce flat public header, module installer, cpp_api_test, and hygiene rules."""
+    mod_root = MODULES / mod_name
+    if not mod_root.is_dir():
+        return 0
+    tag = f"{mod_name}-clean"
+    if not (mod_root / "include" / "numkit" / f"{mod_name}.hpp").is_file():
+        violations.append(f"modules/{mod_name}/include/numkit/{mod_name}.hpp: [{tag}] missing flat public header")
+    if not (mod_root / "src" / "module.cpp").is_file():
+        violations.append(f"modules/{mod_name}/src/module.cpp: [{tag}] missing module installer")
+    if not (mod_root / "tests" / "cpp_api_test.cpp").is_file():
+        violations.append(f"modules/{mod_name}/tests/cpp_api_test.cpp: [{tag}] missing direct C++ API test")
+    inc_base = mod_root / "include" / "numkit"
+    if inc_base.is_dir():
+        for p in sorted(inc_base.rglob("*")):
+            if p.is_file() and p.relative_to(inc_base).as_posix() != f"{mod_name}.hpp":
+                violations.append(
+                    f"{p.relative_to(ROOT).as_posix()}: [{tag}] unexpected public header under include/numkit/"
+                )
+    scanned_count = 0
+    for f in iter_source_files(mod_root):
+        scanned_count += 1
+        rel = f.relative_to(ROOT).as_posix()
+        txt = f.read_text(encoding="utf-8", errors="replace")
+        if allowed_prefixes is not None:
+            for lineno, line in enumerate(txt.splitlines(), 1):
+                m = INCLUDE_RE.search(line)
+                if m and m.group(1) not in allowed_prefixes:
+                    violations.append(f"{rel}:{lineno}: [{mod_name}] forbidden include <numkit/{m.group(1)}/...>")
+        if RX_LEGACY_REG_OR_ARGCHECK.search(txt):
+            violations.append(f"{rel}: [{tag}] legacy *_reg or *_argcheck symbol forbidden")
+        if mod_name == "io" and RX_IO_FORBIDDEN_KEEL.search(txt):
+            violations.append(f"{rel}: [io-purity] modules/io must not include <keel/hdf5> or <keel/crypto>")
+        code_only = strip_comments_and_strings(txt)
+        if mod_name == "io":
+            for m_codec in RX_IO_RAW_CODEC.finditer(code_only):
+                lineno = code_only.count("\n", 0, m_codec.start()) + 1
+                violations.append(
+                    f"{rel}:{lineno}: [io-purity] raw format codec '{m_codec.group(0)}' belongs in keel::csv / keel::xls"
+                )
+        if forbid_stl_regex:
+            for m_rx in RX_STL_REGEX_INCLUDE.finditer(code_only):
+                lineno = code_only.count("\n", 0, m_rx.start()) + 1
+                violations.append(
+                    f"{rel}:{lineno}: [{tag}] forbidden #include <regex> — use <keel/regex.h>"
+                )
+        for m_ea in RX_ELEM_AS.finditer(code_only):
+            lineno = code_only.count("\n", 0, m_ea.start()) + 1
+            violations.append(f"{rel}:{lineno}: [{tag}] elementwise '{m_ea.group(0).strip()}' forbidden")
+        for m_txt in RX_MANUAL_IS_TEXT.finditer(code_only):
+            lineno = code_only.count("\n", 0, m_txt.start()) + 1
+            violations.append(f"{rel}:{lineno}: [{tag}] manual isChar/isString pair forbidden — use Value::isText()")
+    return scanned_count
 
 
 def _check_flat_module(mod_name: str, violations: list[str]) -> list[tuple[str, str]]:
@@ -330,70 +407,24 @@ def main(argv: list[str] | None = None) -> int:
                 violations.append(
                     f"{p.relative_to(ROOT).as_posix()}: [numkit-structure] retired header directory forbidden"
                 )
-    # io-clean layout & hygiene gate
-    io_root = MODULES / "io"
-    if io_root.is_dir():
-        if not (io_root / "include" / "numkit" / "io.hpp").is_file():
-            violations.append("modules/io/include/numkit/io.hpp: [io-clean] missing flat public header")
-        if not (io_root / "src" / "module.cpp").is_file():
-            violations.append("modules/io/src/module.cpp: [io-clean] missing module installer")
-        if not (io_root / "tests" / "cpp_api_test.cpp").is_file():
-            violations.append("modules/io/tests/cpp_api_test.cpp: [io-clean] missing direct C++ API test")
-        io_inc_base = io_root / "include" / "numkit"
-        if io_inc_base.is_dir():
-            for p in sorted(io_inc_base.rglob("*")):
-                if p.is_file() and p.relative_to(io_inc_base).as_posix() != "io.hpp":
-                    violations.append(
-                        f"{p.relative_to(ROOT).as_posix()}: [io-clean] unexpected public header under include/numkit/"
-                    )
-        for f in iter_source_files(io_root):
-            rel = f.relative_to(ROOT).as_posix()
-            txt = f.read_text(encoding="utf-8", errors="replace")
-            if RX_LEGACY_REG_OR_ARGCHECK.search(txt):
-                violations.append(f"{rel}: [io-clean] legacy *_reg or *_argcheck symbol forbidden")
-            if RX_IO_FORBIDDEN_KEEL.search(txt):
-                violations.append(f"{rel}: [io-purity] modules/io must not include <keel/hdf5> or <keel/crypto>")
-            code_only = strip_comments_and_strings(txt)
-            for m_codec in RX_IO_RAW_CODEC.finditer(code_only):
-                lineno = code_only.count("\n", 0, m_codec.start()) + 1
-                violations.append(
-                    f"{rel}:{lineno}: [io-purity] raw format codec '{m_codec.group(0)}' belongs in keel::csv / keel::xls"
-                )
-            for m_ea in RX_ELEM_AS.finditer(code_only):
-                lineno = code_only.count("\n", 0, m_ea.start()) + 1
-                violations.append(f"{rel}:{lineno}: [io-clean] elementwise '{m_ea.group(0).strip()}' forbidden")
-            for m_txt in RX_MANUAL_IS_TEXT.finditer(code_only):
-                lineno = code_only.count("\n", 0, m_txt.start()) + 1
-                violations.append(f"{rel}:{lineno}: [io-clean] manual isChar/isString pair forbidden — use Value::isText()")
+    # Domain flat-layout & hygiene gates (io, hdf5, str, time, table, pkg)
+    for mod_name in ("io", "hdf5", "str", "time", "table"):
+        _check_flat_domain_hygiene(mod_name, violations, forbid_stl_regex=(mod_name == "str"))
+    scanned += _check_flat_domain_hygiene(
+        "pkg", violations, allowed_prefixes={"value", "sys", "core", "pkg"},
+    )
 
-    # hdf5-clean layout & hygiene gate
-    hdf5_root = MODULES / "hdf5"
-    if hdf5_root.is_dir():
-        if not (hdf5_root / "include" / "numkit" / "hdf5.hpp").is_file():
-            violations.append("modules/hdf5/include/numkit/hdf5.hpp: [hdf5-clean] missing flat public header")
-        if not (hdf5_root / "src" / "module.cpp").is_file():
-            violations.append("modules/hdf5/src/module.cpp: [hdf5-clean] missing module installer")
-        if not (hdf5_root / "tests" / "cpp_api_test.cpp").is_file():
-            violations.append("modules/hdf5/tests/cpp_api_test.cpp: [hdf5-clean] missing direct C++ API test")
-        hdf5_inc_base = hdf5_root / "include" / "numkit"
-        if hdf5_inc_base.is_dir():
-            for p in sorted(hdf5_inc_base.rglob("*")):
-                if p.is_file() and p.relative_to(hdf5_inc_base).as_posix() != "hdf5.hpp":
-                    violations.append(
-                        f"{p.relative_to(ROOT).as_posix()}: [hdf5-clean] unexpected public header under include/numkit/"
-                    )
-        for f in iter_source_files(hdf5_root):
-            rel = f.relative_to(ROOT).as_posix()
-            txt = f.read_text(encoding="utf-8", errors="replace")
-            if RX_LEGACY_REG_OR_ARGCHECK.search(txt):
-                violations.append(f"{rel}: [hdf5-clean] legacy *_reg or *_argcheck symbol forbidden")
-            code_only = strip_comments_and_strings(txt)
-            for m_ea in RX_ELEM_AS.finditer(code_only):
-                lineno = code_only.count("\n", 0, m_ea.start()) + 1
-                violations.append(f"{rel}:{lineno}: [hdf5-clean] elementwise '{m_ea.group(0).strip()}' forbidden")
-            for m_txt in RX_MANUAL_IS_TEXT.finditer(code_only):
-                lineno = code_only.count("\n", 0, m_txt.start()) + 1
-                violations.append(f"{rel}:{lineno}: [hdf5-clean] manual isChar/isString pair forbidden — use Value::isText()")
+    std_lib_cpp = nk_root / "src" / "bundle" / "standard_library.cpp"
+    if not std_lib_cpp.is_file():
+        violations.append(
+            "modules/numkit/src/bundle/standard_library.cpp: [bundle-purity] missing bundle standard_library.cpp"
+        )
+    else:
+        nlines = len(std_lib_cpp.read_text(encoding="utf-8", errors="replace").splitlines())
+        if nlines > 65:
+            violations.append(
+                f"modules/numkit/src/bundle/standard_library.cpp: [bundle-purity] {nlines} lines exceeds limit of 65 lines"
+            )
 
     engine_src_dirs = ("frontend", "compiler", "vm", "engine", "lang", "debug", "reactive")
     for mod_name in ("numkit", "codegen"):
@@ -404,7 +435,6 @@ def main(argv: list[str] | None = None) -> int:
             is_pure_engine_tu = (
                 mod_name == "numkit"
                 and any(rel.startswith(f"modules/numkit/src/{d}/") for d in engine_src_dirs)
-                and rel != "modules/numkit/src/engine/standard_library.cpp"
             )
             for lineno, line in enumerate(txt.splitlines(), 1):
                 m = INCLUDE_RE.search(line)
@@ -733,7 +763,8 @@ def main(argv: list[str] | None = None) -> int:
             print(f"{m:10s} {tot:6d} " + " ".join(f"{cats[c]:14d}" for c in cols))
 
     status = "FAIL" if violations else "OK"
-    print(f"check_layering: {status} — {scanned} source/header files scanned across 21 modules + size & dedup gates "
+    mod_count = sum(1 for d in MODULES.iterdir() if d.is_dir())
+    print(f"check_layering: {status} — {scanned} source/header files scanned across {mod_count} modules + size & dedup gates "
           f"(elemAsDouble={elem_as_double_total}/{elem_as_double_budget}), {len(violations)} violation(s).")
     return 1 if violations else 0
 

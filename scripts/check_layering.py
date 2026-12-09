@@ -531,6 +531,21 @@ def main(argv: list[str] | None = None) -> int:
                 violations.append(f"{rel}: [loop-hygiene] manual c64(elemAsDouble) — use Value::elemAsComplex / viewComplex / copyAsComplex")
             if re.search(r"#\s*include\s*<hwy/", code_only):
                 violations.append(f"{rel}: [layering] Highway SIMD belongs in keelcpp/stemcpp, never in numkit modules")
+            if re.search(r"\b(?:isSingleComplex|setSingleComplex|real_to_f32|next_pow2_exp_c64_to_f32)\b", code_only):
+                violations.append(
+                    f"{rel}: [clean-c32] legacy single-complex sidecar / bridge helper forbidden — "
+                    f"use ValueType::COMPLEX_SINGLE and keel::c32 natively"
+                )
+            if (rel.startswith(("modules/numkit/src/builtin/",
+                                "modules/numkit/src/fusion/",
+                                "modules/numkit/src/core/vm/",
+                                "modules/numkit/include/numkit/builtin/"))
+                    and rel != "modules/numkit/src/core/vm/vm_tiled_loop.cpp"):
+                if re.search(r"(?:\bparallel_for\b|<\s*numkit/sys/parallel_for\.hpp\s*>)", code_only):
+                    violations.append(
+                        f"{rel}: [numkit-no-raw-pfor] raw parallel_for forbidden in numkit builtins/fusion/VM ops — "
+                        f"delegate to keel/linalg/vmath kernels"
+                    )
 
     if elem_as_double_total > elem_as_double_budget:
         violations.append(

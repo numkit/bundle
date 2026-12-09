@@ -54,7 +54,7 @@ RX_NODISCARD = re.compile(r"\[\[\s*nodiscard\b")
 RX_REF_ENGINE_NAME = re.compile(r"\bmatlab\b", re.IGNORECASE)
 RX_REG_CALL = re.compile(r'registerFunction\s*\(\s*"([^"]*)"\s*,\s*"([^"]+)"')
 RX_TABLE_ENTRY = re.compile(r'\{\s*"([^"]+)"\s*,\s*&[A-Za-z0-9_:]+(?:\s*<[^;{}]+>)?\s*\}')
-RX_ENTRY_HELPER = re.compile(r'\bentry(?:Multi(?:Opts)?(?:Fs|Rng|Ctx)?)?\s*<\s*"([^"]+)"')
+RX_ENTRY_HELPER = re.compile(r'\bentry(?:Hint|(?:N|Multi(?:Opts)?|Opts)?(?:Fs|Rng|Ctx)?)\s*<\s*"([^"]+)"')
 RX_REG_CAPTURE_LAMBDA = re.compile(r'registerFunction(?:IfAbsent)?\s*\([^;]*\[[^\]]+\]\s*\(')
 RX_COMMENTS_ONLY = re.compile(r"//[^\n]*|/\*[\s\S]*?\*/")
 

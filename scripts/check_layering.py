@@ -549,6 +549,37 @@ def main(argv: list[str] | None = None) -> int:
             cats[cat] += 1
         audit_summary[mod_name] = cats
 
+    # 10. Declarative builtin registration gate (Wave 2)
+    reg_dir = MODULES / "numkit" / "src" / "builtin" / "register"
+    if reg_dir.is_dir():
+        pure_entry_tables = {
+            "ops_builtins.cpp", "elfun_builtins.cpp", "matfun_builtins.cpp",
+            "datafun_builtins.cpp", "datatypes_builtins.cpp", "strfun_builtins.cpp",
+        }
+        rx_callctx_fn = re.compile(r'\bvoid\s+[A-Za-z0-9_]+\s*\([^)]*\bCallContext\s*&')
+        for p in sorted(reg_dir.iterdir()):
+            if not p.is_file():
+                continue
+            rel = p.relative_to(ROOT).as_posix()
+            name = p.name
+            if ((name.startswith("lang_") and name != "lang_builtins.cpp")
+                    or name.startswith("math_")):
+                violations.append(
+                    f"{rel}: [wave2-register] legacy split-brain register file forbidden — flatten onto numkit::builtin + sys::bind"
+                )
+            if p.suffix != ".cpp":
+                continue
+            code_only = strip_comments_and_strings(p.read_text(encoding="utf-8", errors="replace"))
+            hits_ctx = rx_callctx_fn.findall(code_only)
+            if name in pure_entry_tables and hits_ctx:
+                violations.append(
+                    f"{rel}: [wave2-register] pure BuiltinEntry table must have 0 CallContext adapters (found {len(hits_ctx)})"
+                )
+            elif name == "elmat_builtins.cpp" and len(hits_ctx) > 4:
+                violations.append(
+                    f"{rel}: [wave2-register] elmat_builtins.cpp may only keep <= 4 classdef operator dispatchers (found {len(hits_ctx)})"
+                )
+
     for v in violations:
         print(f"  VIOLATION: {v}")
 

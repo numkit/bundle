@@ -42,6 +42,8 @@ foreach(_keel_pair
     "KEEL_HTTP:http"
     "KEEL_IPC:ipc"
     "KEEL_JSON:json"
+    "KEEL_CSV:csv"
+    "KEEL_XLS:xls"
 )
     string(REPLACE ":" ";" _keel_parts "${_keel_pair}")
     list(GET _keel_parts 0 _keel_var)
@@ -144,6 +146,7 @@ add_subdirectory(modules/ode)
 add_subdirectory(modules/optim)
 add_subdirectory(modules/dsp)
 add_subdirectory(modules/io)
+add_subdirectory(modules/hdf5)
 
 # ---------------------------------------------------------------------------
 # 2. Core runtime & CLI (numkit, numkit_cli, numkit_gtest)
@@ -238,7 +241,7 @@ if(COMMAND keel_enforce_guidelines)
         cstdio cstdlib
     )
     set(_NUMKIT_ZERO_TRANSITIONAL_TARGETS
-        numkit_math numkit_linalg numkit_ode numkit_optim numkit_dsp numkit_io numkit_engine numkit
+        numkit_math numkit_linalg numkit_ode numkit_optim numkit_dsp numkit_io numkit_hdf5 numkit_engine numkit
     )
     set(_NUMKIT_GUIDELINE_TARGETS
         "numkit_math:modules/math/include"
@@ -247,6 +250,7 @@ if(COMMAND keel_enforce_guidelines)
         "numkit_optim:modules/optim/include"
         "numkit_dsp:modules/dsp/include"
         "numkit_io:modules/io/include"
+        "numkit_hdf5:modules/hdf5/include"
         "numkit_engine:modules/numkit/include"
         "numkit:modules/numkit/include"
         "numkit_graphics:modules/graphics/include"

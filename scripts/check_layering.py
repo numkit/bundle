@@ -61,9 +61,10 @@ DOMAIN_BASE_PREFIXES = {
     "optim": {"value", "sys", "optim"},
     "dsp": {"value", "sys", "dsp"},
     "io": {"value", "sys", "io"},
+    "hdf5": {"value", "sys", "hdf5"},
 }
 CORE_ALLOWED_PREFIXES = {
-    "value", "sys", "math", "linalg", "ode", "optim", "dsp", "io",
+    "value", "sys", "math", "linalg", "ode", "optim", "dsp", "io", "hdf5",
     "numkit", "core", "pkg", "codegen",
 }
 ENGINE_ALLOWED_PREFIXES = {"value", "sys", "core"}
@@ -74,8 +75,10 @@ NUMKIT_RETIRED_INC_DIRS = frozenset({
     "builtin", "io", "linalg", "math", "ode", "optim", "runtime",
 })
 RX_ENGINE_FORBIDDEN_KEEL = re.compile(
-    r'#\s*include\s*<keel/(?:hdf5|matfile|compress|http|crypto|json|linalg|random)\b'
+    r'#\s*include\s*<keel/(?:hdf5|matfile|compress|http|crypto|json|csv|xls|linalg|random)\b'
 )
+RX_IO_FORBIDDEN_KEEL = re.compile(r'#\s*include\s*<keel/(?:hdf5|crypto)\b')
+RX_IO_RAW_CODEC = re.compile(r'\b(?:parseXlsBiff8Grid|parseXlsxGrid|buildXlsxBytes|parseCsvGrid)\b')
 GRAPHICS_ALLOWED_PREFIXES = CORE_ALLOWED_PREFIXES | {"graphics"}
 IDE_WORKER_ALLOWED_PREFIXES = GRAPHICS_ALLOWED_PREFIXES | {"ide"}
 PLUGIN_TOOLBOXES = ("signal", "control", "stats", "wavelet", "audio", "comm", "image", "cas")
@@ -110,7 +113,8 @@ CPP_LINE_BUDGETS = {
     "ode": 250,
     "optim": 150,
     "dsp": 400,
-    "io": 1100,
+    "io": 700,
+    "hdf5": 700,
     "signal": 520,
     "control": 650,
     "stats": 1100,
@@ -136,7 +140,8 @@ PUBLIC_HPP_LINE_BUDGETS = {
     "ode": 250,
     "optim": 150,
     "dsp": 300,
-    "io": 900,
+    "io": 350,
+    "hdf5": 250,
     "signal": 560,
     "control": 300,
     "wavelet": 350,
@@ -154,7 +159,8 @@ SRC_HPP_LINE_BUDGETS = {
     "ode": 250,
     "optim": 150,
     "dsp": 300,
-    "io": 1100,
+    "io": 250,
+    "hdf5": 600,
     "signal": 560,
     "control": 300,
     "wavelet": 350,
@@ -345,13 +351,49 @@ def main(argv: list[str] | None = None) -> int:
             txt = f.read_text(encoding="utf-8", errors="replace")
             if RX_LEGACY_REG_OR_ARGCHECK.search(txt):
                 violations.append(f"{rel}: [io-clean] legacy *_reg or *_argcheck symbol forbidden")
+            if RX_IO_FORBIDDEN_KEEL.search(txt):
+                violations.append(f"{rel}: [io-purity] modules/io must not include <keel/hdf5> or <keel/crypto>")
             code_only = strip_comments_and_strings(txt)
+            for m_codec in RX_IO_RAW_CODEC.finditer(code_only):
+                lineno = code_only.count("\n", 0, m_codec.start()) + 1
+                violations.append(
+                    f"{rel}:{lineno}: [io-purity] raw format codec '{m_codec.group(0)}' belongs in keel::csv / keel::xls"
+                )
             for m_ea in RX_ELEM_AS.finditer(code_only):
                 lineno = code_only.count("\n", 0, m_ea.start()) + 1
                 violations.append(f"{rel}:{lineno}: [io-clean] elementwise '{m_ea.group(0).strip()}' forbidden")
             for m_txt in RX_MANUAL_IS_TEXT.finditer(code_only):
                 lineno = code_only.count("\n", 0, m_txt.start()) + 1
                 violations.append(f"{rel}:{lineno}: [io-clean] manual isChar/isString pair forbidden — use Value::isText()")
+
+    # hdf5-clean layout & hygiene gate
+    hdf5_root = MODULES / "hdf5"
+    if hdf5_root.is_dir():
+        if not (hdf5_root / "include" / "numkit" / "hdf5.hpp").is_file():
+            violations.append("modules/hdf5/include/numkit/hdf5.hpp: [hdf5-clean] missing flat public header")
+        if not (hdf5_root / "src" / "module.cpp").is_file():
+            violations.append("modules/hdf5/src/module.cpp: [hdf5-clean] missing module installer")
+        if not (hdf5_root / "tests" / "cpp_api_test.cpp").is_file():
+            violations.append("modules/hdf5/tests/cpp_api_test.cpp: [hdf5-clean] missing direct C++ API test")
+        hdf5_inc_base = hdf5_root / "include" / "numkit"
+        if hdf5_inc_base.is_dir():
+            for p in sorted(hdf5_inc_base.rglob("*")):
+                if p.is_file() and p.relative_to(hdf5_inc_base).as_posix() != "hdf5.hpp":
+                    violations.append(
+                        f"{p.relative_to(ROOT).as_posix()}: [hdf5-clean] unexpected public header under include/numkit/"
+                    )
+        for f in iter_source_files(hdf5_root):
+            rel = f.relative_to(ROOT).as_posix()
+            txt = f.read_text(encoding="utf-8", errors="replace")
+            if RX_LEGACY_REG_OR_ARGCHECK.search(txt):
+                violations.append(f"{rel}: [hdf5-clean] legacy *_reg or *_argcheck symbol forbidden")
+            code_only = strip_comments_and_strings(txt)
+            for m_ea in RX_ELEM_AS.finditer(code_only):
+                lineno = code_only.count("\n", 0, m_ea.start()) + 1
+                violations.append(f"{rel}:{lineno}: [hdf5-clean] elementwise '{m_ea.group(0).strip()}' forbidden")
+            for m_txt in RX_MANUAL_IS_TEXT.finditer(code_only):
+                lineno = code_only.count("\n", 0, m_txt.start()) + 1
+                violations.append(f"{rel}:{lineno}: [hdf5-clean] manual isChar/isString pair forbidden — use Value::isText()")
 
     engine_src_dirs = ("frontend", "compiler", "vm", "engine", "lang", "debug", "reactive")
     for mod_name in ("numkit", "codegen"):

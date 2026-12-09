@@ -69,3 +69,7 @@
 	path = modules/io
 	url = git@github.com:numkit/io.git
 	branch = main
+[submodule "modules/hdf5"]
+	path = modules/hdf5
+	url = git@github.com:numkit/hdf5.git
+	branch = main

@@ -56,7 +56,7 @@ def count_code_lines(text: str) -> int:
 
 DOMAIN_BASE_PREFIXES = {
     "math": {"value", "sys", "math"},
-    "linalg": {"value", "sys", "linalg"},
+    "linalg": {"value", "sys", "math", "linalg"},
     "ode": {"value", "sys", "ode"},
     "optim": {"value", "sys", "optim"},
     "dsp": {"value", "sys", "dsp"},
@@ -81,6 +81,13 @@ RX_ENGINE_FORBIDDEN_KEEL = re.compile(
     r'#\s*include\s*<keel/(?:hdf5|matfile|compress|http|crypto|json|csv|xls|linalg|random)\b'
 )
 RX_IO_FORBIDDEN_KEEL = re.compile(r'#\s*include\s*<keel/(?:hdf5|crypto)\b')
+SYS_ALLOWED_PUBLIC_HEADERS = frozenset({
+    "bind.hpp", "env.hpp", "fs_context.hpp", "host_hooks.hpp", "lite_context.hpp",
+    "plugin.hpp", "process.hpp", "rng_context.hpp", "toolchain.hpp", "vfs.hpp",
+})
+RX_SYS_FORBIDDEN_KEEL = re.compile(
+    r'#\s*include\s*<keel/(?:vmath|compress|crypto|linalg|hdf5|matfile|csv|xls|http|json)\b'
+)
 RX_IO_RAW_CODEC = re.compile(r'\b(?:parseXlsBiff8Grid|parseXlsxGrid|buildXlsxBytes|parseCsvGrid)\b')
 RX_STL_REGEX_INCLUDE = re.compile(r'#\s*include\s*<\s*regex\s*>')
 GRAPHICS_ALLOWED_PREFIXES = CORE_ALLOWED_PREFIXES | {"graphics"}
@@ -112,7 +119,7 @@ RX_INT_TYPE_LADDER = re.compile(r'\bcase\s+ValueType::(?:INT16|UINT16)\s*:')
 # Maximum allowed lines per `.cpp` file on refactored modules
 CPP_LINE_BUDGETS = {
     "value": 800,
-    "sys": 400,
+    "sys": 350,
     "math": 550,
     "linalg": 750,
     "ode": 250,
@@ -370,13 +377,25 @@ def main(argv: list[str] | None = None) -> int:
                 violations.append(f"{rel}:{lineno}: [value] forbidden include <numkit/{m.group(1)}/...>")
 
     # 2. sys (L0)
+    sys_inc_dir = MODULES / "sys" / "include" / "numkit" / "sys"
+    if sys_inc_dir.is_dir():
+        for p in sorted(sys_inc_dir.rglob("*")):
+            if p.is_file() and p.relative_to(sys_inc_dir).as_posix() not in SYS_ALLOWED_PUBLIC_HEADERS:
+                violations.append(
+                    f"{p.relative_to(ROOT).as_posix()}: [sys-purity] forbidden non-system public header in modules/sys"
+                )
     for f in iter_source_files(MODULES / "sys"):
         scanned += 1
         rel = f.relative_to(ROOT).as_posix()
-        for lineno, line in enumerate(f.read_text(encoding="utf-8", errors="replace").splitlines(), 1):
+        txt = f.read_text(encoding="utf-8", errors="replace")
+        for lineno, line in enumerate(txt.splitlines(), 1):
             m = INCLUDE_RE.search(line)
             if m and m.group(1) not in {"value", "sys"}:
                 violations.append(f"{rel}:{lineno}: [sys] forbidden include <numkit/{m.group(1)}/...>")
+            if RX_SYS_FORBIDDEN_KEEL.search(line):
+                violations.append(
+                    f"{rel}:{lineno}: [sys-purity] modules/sys must not include domain/math/crypto/compress keel headers"
+                )
 
     # 3. Base domain math modules (L1.5: math, linalg, ode, optim, dsp) — zero Engine / plugin dependencies
     for mod_name, allowed in DOMAIN_BASE_PREFIXES.items():

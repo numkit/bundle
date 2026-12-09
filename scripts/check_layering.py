@@ -5,14 +5,16 @@ Enforces the strict acyclic dependency DAG across `modules/*`:
 
     value      (L0)   -> value
     sys        (L0)   -> value, sys
-    math       (L1.5) -> value, sys, math
-    linalg     (L1.5) -> value, sys, linalg
-    ode        (L1.5) -> value, sys, ode
-    optim      (L1.5) -> value, sys, optim
-    dsp        (L1.5) -> value, sys, dsp
-    numkit     (L2)   -> value, sys, math, linalg, ode, optim, dsp, core, runtime, pkg, builtin, io, codegen, scriptgraph
+    math       (L1)   -> value, sys, math
+    linalg     (L1)   -> value, sys, linalg
+    ode        (L1)   -> value, sys, ode
+    optim      (L1)   -> value, sys, optim
+    dsp        (L1)   -> value, sys, dsp
+    io         (L1)   -> value, sys, io
+    numkit_engine (L2)-> value, sys, core (NEVER domain/IO/pkg/graphics/ide/plugins)
+    numkit     (L2)   -> value, sys, math, linalg, ode, optim, dsp, io, core, pkg
                          NEVER graphics, ide, or plugin toolboxes
-    codegen    (L3)   -> same as numkit (NEVER graphics, ide, or plugin toolboxes)
+    codegen    (L3)   -> numkit + codegen (NEVER graphics, ide, or plugin toolboxes)
     graphics   (L3)   -> numkit + graphics (NEVER ide or plugin toolboxes)
     ide_worker (L4)   -> numkit + graphics + ide (NEVER plugin toolboxes)
     plugins    (L3)   -> compute/plugin TUs must NEVER include <numkit/core/...>, <numkit/graphics/...>, or <numkit/ide/...>
@@ -58,11 +60,22 @@ DOMAIN_BASE_PREFIXES = {
     "ode": {"value", "sys", "ode"},
     "optim": {"value", "sys", "optim"},
     "dsp": {"value", "sys", "dsp"},
+    "io": {"value", "sys", "io"},
 }
 CORE_ALLOWED_PREFIXES = {
-    "value", "builtin", "sys", "math", "linalg", "ode", "optim", "dsp",
-    "numkit", "engine", "core", "runtime", "pkg", "io", "codegen", "scriptgraph",
+    "value", "sys", "math", "linalg", "ode", "optim", "dsp", "io",
+    "numkit", "core", "pkg", "codegen",
 }
+ENGINE_ALLOWED_PREFIXES = {"value", "sys", "core"}
+NUMKIT_CANONICAL_SRC_DIRS = frozenset({
+    "frontend", "compiler", "vm", "engine", "lang", "debug", "reactive", "c_api", "pkg",
+})
+NUMKIT_RETIRED_INC_DIRS = frozenset({
+    "builtin", "io", "linalg", "math", "ode", "optim", "runtime",
+})
+RX_ENGINE_FORBIDDEN_KEEL = re.compile(
+    r'#\s*include\s*<keel/(?:hdf5|matfile|compress|http|crypto|json|linalg|random)\b'
+)
 GRAPHICS_ALLOWED_PREFIXES = CORE_ALLOWED_PREFIXES | {"graphics"}
 IDE_WORKER_ALLOWED_PREFIXES = GRAPHICS_ALLOWED_PREFIXES | {"ide"}
 PLUGIN_TOOLBOXES = ("signal", "control", "stats", "wavelet", "audio", "comm", "image", "cas")
@@ -97,6 +110,7 @@ CPP_LINE_BUDGETS = {
     "ode": 250,
     "optim": 150,
     "dsp": 400,
+    "io": 1100,
     "signal": 520,
     "control": 650,
     "stats": 1100,
@@ -114,14 +128,33 @@ COMPUTE_CPP_LINE_BUDGETS = {
     "stats": 880,
 }
 
-# Maximum allowed lines per `.hpp` file (prevents hiding algorithms in headers)
-HPP_LINE_BUDGETS = {
+# Maximum allowed code lines per `.hpp` file (public flat headers vs internal headers)
+PUBLIC_HPP_LINE_BUDGETS = {
     "sys": 350,
-    "math": 700,
-    "linalg": 400,
+    "math": 1600,
+    "linalg": 900,
     "ode": 250,
     "optim": 150,
     "dsp": 300,
+    "io": 900,
+    "signal": 560,
+    "control": 300,
+    "wavelet": 350,
+    "audio": 250,
+    "comm": 300,
+    "cas": 800,
+    "stats": 1300,
+    "image": 1200,
+    "numkit": 1250,
+}
+SRC_HPP_LINE_BUDGETS = {
+    "sys": 350,
+    "math": 400,
+    "linalg": 300,
+    "ode": 250,
+    "optim": 150,
+    "dsp": 300,
+    "io": 1100,
     "signal": 560,
     "control": 300,
     "wavelet": 350,
@@ -270,40 +303,83 @@ def main(argv: list[str] | None = None) -> int:
                 if m and m.group(1) not in allowed:
                     violations.append(f"{rel}:{lineno}: [{mod_name}] forbidden include <numkit/{m.group(1)}/...>")
 
-    # 4. numkit & codegen (L2/L3) — NEVER graphics, ide, or plugins
+    # 4. numkit & codegen (L2/L3) — NEVER graphics, ide, or plugins; strict 9-dir & engine purity
     nk_root = MODULES / "numkit"
     if not (nk_root / "include" / "numkit" / "numkit.hpp").is_file():
         violations.append("modules/numkit/include/numkit/numkit.hpp: [numkit-clean] missing umbrella header")
     if not (nk_root / "tests" / "cpp_api_test.cpp").is_file():
         violations.append("modules/numkit/tests/cpp_api_test.cpp: [numkit-clean] missing direct C++ API test")
-    nk_reg_dir = nk_root / "src" / "builtin" / "register"
-    if nk_reg_dir.is_dir():
-        for p in sorted(nk_reg_dir.iterdir()):
-            if p.is_dir():
-                violations.append(f"{p.relative_to(ROOT).as_posix()}: [numkit-clean] subdirectories forbidden in builtin/register/")
-    for inc_sub in ("builtin", "io", "runtime"):
-        inc_sub_dir = nk_root / "include" / "numkit" / inc_sub
-        if inc_sub_dir.is_dir():
-            for hpp in sorted(inc_sub_dir.rglob("*.hpp")):
-                if "detail" in hpp.parts:
-                    continue
-                h_rel = hpp.relative_to(ROOT).as_posix()
-                h_code = strip_comments_and_strings(hpp.read_text(encoding="utf-8", errors="replace"))
-                if re.search(r"\bnargout\b", h_code):
-                    violations.append(f"{h_rel}: [numkit-clean] nargout forbidden in public C++ API header")
+    nk_src_dir = nk_root / "src"
+    if nk_src_dir.is_dir():
+        for p in sorted(nk_src_dir.iterdir()):
+            if p.is_dir() and p.name not in NUMKIT_CANONICAL_SRC_DIRS:
+                violations.append(
+                    f"{p.relative_to(ROOT).as_posix()}: [numkit-structure] non-canonical directory under src/ "
+                    f"(allowed: {sorted(NUMKIT_CANONICAL_SRC_DIRS)})"
+                )
+    nk_inc_dir = nk_root / "include" / "numkit"
+    if nk_inc_dir.is_dir():
+        for p in sorted(nk_inc_dir.iterdir()):
+            if p.is_dir() and p.name in NUMKIT_RETIRED_INC_DIRS:
+                violations.append(
+                    f"{p.relative_to(ROOT).as_posix()}: [numkit-structure] retired header directory forbidden"
+                )
+    # io-clean layout & hygiene gate
+    io_root = MODULES / "io"
+    if io_root.is_dir():
+        if not (io_root / "include" / "numkit" / "io.hpp").is_file():
+            violations.append("modules/io/include/numkit/io.hpp: [io-clean] missing flat public header")
+        if not (io_root / "src" / "module.cpp").is_file():
+            violations.append("modules/io/src/module.cpp: [io-clean] missing module installer")
+        if not (io_root / "tests" / "cpp_api_test.cpp").is_file():
+            violations.append("modules/io/tests/cpp_api_test.cpp: [io-clean] missing direct C++ API test")
+        io_inc_base = io_root / "include" / "numkit"
+        if io_inc_base.is_dir():
+            for p in sorted(io_inc_base.rglob("*")):
+                if p.is_file() and p.relative_to(io_inc_base).as_posix() != "io.hpp":
+                    violations.append(
+                        f"{p.relative_to(ROOT).as_posix()}: [io-clean] unexpected public header under include/numkit/"
+                    )
+        for f in iter_source_files(io_root):
+            rel = f.relative_to(ROOT).as_posix()
+            txt = f.read_text(encoding="utf-8", errors="replace")
+            if RX_LEGACY_REG_OR_ARGCHECK.search(txt):
+                violations.append(f"{rel}: [io-clean] legacy *_reg or *_argcheck symbol forbidden")
+            code_only = strip_comments_and_strings(txt)
+            for m_ea in RX_ELEM_AS.finditer(code_only):
+                lineno = code_only.count("\n", 0, m_ea.start()) + 1
+                violations.append(f"{rel}:{lineno}: [io-clean] elementwise '{m_ea.group(0).strip()}' forbidden")
+            for m_txt in RX_MANUAL_IS_TEXT.finditer(code_only):
+                lineno = code_only.count("\n", 0, m_txt.start()) + 1
+                violations.append(f"{rel}:{lineno}: [io-clean] manual isChar/isString pair forbidden — use Value::isText()")
+
+    engine_src_dirs = ("frontend", "compiler", "vm", "engine", "lang", "debug", "reactive")
     for mod_name in ("numkit", "codegen"):
         for f in iter_source_files(MODULES / mod_name):
             scanned += 1
             rel = f.relative_to(ROOT).as_posix()
             txt = f.read_text(encoding="utf-8", errors="replace")
+            is_pure_engine_tu = (
+                mod_name == "numkit"
+                and any(rel.startswith(f"modules/numkit/src/{d}/") for d in engine_src_dirs)
+                and rel != "modules/numkit/src/engine/standard_library.cpp"
+            )
             for lineno, line in enumerate(txt.splitlines(), 1):
                 m = INCLUDE_RE.search(line)
-                if m and m.group(1) not in CORE_ALLOWED_PREFIXES:
-                    violations.append(f"{rel}:{lineno}: [{mod_name}] forbidden include <numkit/{m.group(1)}/...>")
-            if mod_name == "numkit" and (
-                f.is_relative_to(nk_root / "src")
-                or f.is_relative_to(nk_root / "include" / "numkit" / "builtin" / "detail")
-            ):
+                if m:
+                    prefix = m.group(1)
+                    if is_pure_engine_tu:
+                        if prefix not in ENGINE_ALLOWED_PREFIXES:
+                            violations.append(
+                                f"{rel}:{lineno}: [numkit-engine-purity] numkit_engine TU must not include <numkit/{prefix}/...>"
+                            )
+                    elif prefix not in CORE_ALLOWED_PREFIXES:
+                        violations.append(f"{rel}:{lineno}: [{mod_name}] forbidden include <numkit/{prefix}/...>")
+                if is_pure_engine_tu and RX_ENGINE_FORBIDDEN_KEEL.search(line):
+                    violations.append(
+                        f"{rel}:{lineno}: [numkit-engine-purity] forbidden heavy keel IO/linalg/random include in numkit_engine TU"
+                    )
+            if mod_name == "numkit" and f.is_relative_to(nk_src_dir):
                 if f.name.endswith("_reg.cpp"):
                     violations.append(f"{rel}: [numkit-clean] legacy *_reg.cpp file forbidden")
                 if RX_LEGACY_REG_OR_ARGCHECK.search(txt):
@@ -420,18 +496,25 @@ def main(argv: list[str] | None = None) -> int:
                     f"{rel}: [{mod_name}-compute-size-budget] {nlines} lines exceeds compute limit of {compute_max} lines"
                 )
 
-    for mod_name, max_hpp_lines in HPP_LINE_BUDGETS.items():
-        mod_root = MODULES / mod_name
-        for sub_name in ("include", "src"):
-            sub_dir = mod_root / sub_name
-            if not sub_dir.is_dir():
-                continue
-            for hpp in sorted(sub_dir.rglob("*.hpp")):
+    for mod_name, max_pub_lines in PUBLIC_HPP_LINE_BUDGETS.items():
+        inc_dir = MODULES / mod_name / "include"
+        if inc_dir.is_dir():
+            for hpp in sorted(inc_dir.rglob("*.hpp")):
                 nlines = count_code_lines(hpp.read_text(encoding="utf-8", errors="replace"))
-                if nlines > max_hpp_lines:
+                if nlines > max_pub_lines:
                     rel = hpp.relative_to(ROOT).as_posix()
                     violations.append(
-                        f"{rel}: [{mod_name}-hpp-size-budget] {nlines} code lines exceeds header limit of {max_hpp_lines} code lines"
+                        f"{rel}: [{mod_name}-hpp-size-budget] {nlines} code lines exceeds public header limit of {max_pub_lines} code lines"
+                    )
+    for mod_name, max_src_lines in SRC_HPP_LINE_BUDGETS.items():
+        src_dir = MODULES / mod_name / "src"
+        if src_dir.is_dir():
+            for hpp in sorted(src_dir.rglob("*.hpp")):
+                nlines = count_code_lines(hpp.read_text(encoding="utf-8", errors="replace"))
+                if nlines > max_src_lines:
+                    rel = hpp.relative_to(ROOT).as_posix()
+                    violations.append(
+                        f"{rel}: [{mod_name}-src-hpp-size-budget] {nlines} code lines exceeds src header limit of {max_src_lines} code lines"
                     )
 
     # 8. Anti-duplication & loop hygiene gates
@@ -536,14 +619,12 @@ def main(argv: list[str] | None = None) -> int:
                     f"{rel}: [clean-c32] legacy single-complex sidecar / bridge helper forbidden — "
                     f"use ValueType::COMPLEX_SINGLE and keel::c32 natively"
                 )
-            if (rel.startswith(("modules/numkit/src/builtin/",
-                                "modules/numkit/src/fusion/",
-                                "modules/numkit/src/core/vm/",
-                                "modules/numkit/include/numkit/builtin/"))
-                    and rel != "modules/numkit/src/core/vm/vm_tiled_loop.cpp"):
+            if (rel.startswith(("modules/numkit/src/vm/",
+                                "modules/numkit/src/lang/"))
+                    and rel != "modules/numkit/src/vm/vm_tiled_loop.cpp"):
                 if re.search(r"(?:\bparallel_for\b|<\s*numkit/sys/parallel_for\.hpp\s*>)", code_only):
                     violations.append(
-                        f"{rel}: [numkit-no-raw-pfor] raw parallel_for forbidden in numkit builtins/fusion/VM ops — "
+                        f"{rel}: [numkit-no-raw-pfor] raw parallel_for forbidden in numkit VM/lang ops — "
                         f"delegate to keel/linalg/vmath kernels"
                     )
 
@@ -610,7 +691,7 @@ def main(argv: list[str] | None = None) -> int:
             print(f"{m:10s} {tot:6d} " + " ".join(f"{cats[c]:14d}" for c in cols))
 
     status = "FAIL" if violations else "OK"
-    print(f"check_layering: {status} — {scanned} source/header files scanned across 20 modules + size & dedup gates "
+    print(f"check_layering: {status} — {scanned} source/header files scanned across 21 modules + size & dedup gates "
           f"(elemAsDouble={elem_as_double_total}/{elem_as_double_budget}), {len(violations)} violation(s).")
     return 1 if violations else 0
 

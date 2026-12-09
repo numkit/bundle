@@ -41,6 +41,7 @@ foreach(_keel_pair
     "KEEL_CRYPTO:crypto"
     "KEEL_HTTP:http"
     "KEEL_IPC:ipc"
+    "KEEL_JSON:json"
 )
     string(REPLACE ":" ";" _keel_parts "${_keel_pair}")
     list(GET _keel_parts 0 _keel_var)
@@ -142,11 +143,31 @@ add_subdirectory(modules/linalg)
 add_subdirectory(modules/ode)
 add_subdirectory(modules/optim)
 add_subdirectory(modules/dsp)
+add_subdirectory(modules/io)
 
 # ---------------------------------------------------------------------------
 # 2. Core runtime & CLI (numkit, numkit_cli, numkit_gtest)
 # ---------------------------------------------------------------------------
 add_subdirectory(modules/numkit)
+
+if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/modules/graphics/CMakeLists.txt")
+    add_subdirectory(modules/graphics)
+    if(TARGET numkit_cli AND TARGET numkit_graphics)
+        target_link_libraries(numkit_cli PRIVATE numkit_graphics)
+    endif()
+    if(TARGET numkit_gtest AND TARGET numkit_graphics)
+        target_link_libraries(numkit_gtest PRIVATE numkit_graphics)
+    endif()
+endif()
+
+if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/modules/ide_worker/CMakeLists.txt")
+    set(NUMKIT_IDE_WORKER_BUILD_TESTS ${NUMKIT_BUILD_TESTS} CACHE BOOL "" FORCE)
+    add_subdirectory(modules/ide_worker)
+    if(TARGET numkit_cli AND TARGET numkit_ide_worker)
+        target_link_libraries(numkit_cli PRIVATE numkit_ide_worker keel::ipc)
+        target_compile_definitions(numkit_cli PRIVATE NUMKIT_CLI_WITH_IDE_WORKER=1)
+    endif()
+endif()
 
 # ---------------------------------------------------------------------------
 # 2b. AOT C++ Transpiler & Static Type Inference (numkit/codegen)
@@ -216,12 +237,17 @@ if(COMMAND keel_enforce_guidelines)
     set(_NUMKIT_ALLOW_TRANSITIONAL_HEADERS
         cstdio cstdlib
     )
+    set(_NUMKIT_ZERO_TRANSITIONAL_TARGETS
+        numkit_math numkit_linalg numkit_ode numkit_optim numkit_dsp numkit_io numkit_engine numkit
+    )
     set(_NUMKIT_GUIDELINE_TARGETS
         "numkit_math:modules/math/include"
         "numkit_linalg:modules/linalg/include"
         "numkit_ode:modules/ode/include"
         "numkit_optim:modules/optim/include"
         "numkit_dsp:modules/dsp/include"
+        "numkit_io:modules/io/include"
+        "numkit_engine:modules/numkit/include"
         "numkit:modules/numkit/include"
         "numkit_graphics:modules/graphics/include"
         "numkit_ide_worker:modules/ide_worker/include"
@@ -238,11 +264,18 @@ if(COMMAND keel_enforce_guidelines)
         list(GET _gt_parts 0 _gt_target)
         list(GET _gt_parts 1 _gt_inc)
         if(TARGET "${_gt_target}")
-            set(_gt_allow_headers ${_NUMKIT_ALLOW_TRANSITIONAL_HEADERS})
+            if(_gt_target IN_LIST _NUMKIT_ZERO_TRANSITIONAL_TARGETS)
+                set(_gt_allow_headers "")
+            else()
+                set(_gt_allow_headers ${_NUMKIT_ALLOW_TRANSITIONAL_HEADERS})
+            endif()
             if(_gt_target STREQUAL "numkit")
                 list(APPEND _gt_allow_headers regex)
             endif()
             set(_gt_extra_args "")
+            if(_gt_allow_headers)
+                list(APPEND _gt_extra_args ALLOW_HEADERS ${_gt_allow_headers})
+            endif()
             if(_gt_target STREQUAL "numkit")
                 list(APPEND _gt_extra_args STANDALONE_HEADERS ${NUMKIT_BUILD_TESTS})
                 if(MSVC)
@@ -258,7 +291,6 @@ if(COMMAND keel_enforce_guidelines)
                 ALLOW_STDEXCEPT_IN_HEADERS OFF
                 HEADERS_DIR "${CMAKE_CURRENT_SOURCE_DIR}/${_gt_inc}"
                 ALLOWED_ANGLE_PREFIXES "numkit/" "stem/"
-                ALLOW_HEADERS ${_gt_allow_headers}
                 EXCLUDE_FILES "c_api\\.h$" "c_api\\.cpp$" "numkit_codegen_rt\\.cpp$"
                 ${_gt_extra_args}
                 WARNINGS OFF

@@ -65,3 +65,7 @@
 	path = modules/math
 	url = git@github.com:numkit/math.git
 	branch = main
+[submodule "modules/io"]
+	path = modules/io
+	url = git@github.com:numkit/io.git
+	branch = main

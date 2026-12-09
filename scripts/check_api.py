@@ -34,8 +34,8 @@ from pathlib import Path
 ROOT = Path(os.environ.get("NUMKIT_BUNDLE_DIR", Path(__file__).resolve().parent.parent)).resolve()
 MODULES = ROOT / "modules"
 PLUGIN_TOOLBOXES = ("signal", "control", "stats", "wavelet", "audio", "comm", "image", "cas")
-PUBLIC_API_MODULES = PLUGIN_TOOLBOXES + ("dsp", "ode", "optim", "linalg", "math")
-CLEAN_FLAT_MODULES = ("audio", "cas", "comm", "control", "dsp", "image", "linalg", "math", "ode", "optim", "signal", "stats", "wavelet")
+PUBLIC_API_MODULES = PLUGIN_TOOLBOXES + ("dsp", "ode", "optim", "linalg", "math", "io")
+CLEAN_FLAT_MODULES = ("audio", "cas", "comm", "control", "dsp", "image", "io", "linalg", "math", "ode", "optim", "signal", "stats", "wavelet")
 
 ENGINE_IO_MARKER = "lint: engine-io"
 RX_ENGINE = re.compile(r"\b(?:Engine|CallContext)\s*[&*]")

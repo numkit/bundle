@@ -134,23 +134,90 @@ add_subdirectory(modules/hdf5)
 add_subdirectory(modules/str)
 add_subdirectory(modules/time)
 add_subdirectory(modules/table)
+if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/modules/crypto/CMakeLists.txt")
+    add_subdirectory(modules/crypto)
+endif()
 
 # ---------------------------------------------------------------------------
-# 2. Core runtime & CLI (numkit, numkit_cli, numkit_gtest)
+# 2. Pure L2 Engine, Pkg, L3 Bundle Composition, C-ABI & CLI
 # ---------------------------------------------------------------------------
 add_subdirectory(modules/numkit)
 
 if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/modules/pkg/CMakeLists.txt")
     add_subdirectory(modules/pkg)
-    if(TARGET numkit_cli AND TARGET numkit_pkg)
-        target_link_libraries(numkit_cli PRIVATE numkit_pkg)
+endif()
+
+file(GLOB NUMKIT_BUNDLE_SOURCES CONFIGURE_DEPENDS
+    "src/standard_library.cpp"
+    "src/fusion/*.cpp"
+)
+add_library(numkit STATIC ${NUMKIT_BUNDLE_SOURCES})
+add_library(numkit::numkit ALIAS numkit)
+add_library(numkit::core ALIAS numkit)
+target_include_directories(numkit
+    PUBLIC
+        $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
+        $<INSTALL_INTERFACE:include>
+    PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/src
+)
+target_link_libraries(numkit
+    PUBLIC
+        numkit_engine
+        numkit_crypto
+        numkit_str
+        numkit_time
+        numkit_table
+        numkit_math
+        numkit_linalg
+        numkit_ode
+        numkit_optim
+        numkit_dsp
+        numkit_io
+        numkit_hdf5
+        numkit_pkg
+    PRIVATE
+        keel::keel
+        keel::vmath
+        keel::linalg
+)
+
+add_library(numkit_c SHARED src/c_api.cpp)
+add_library(numkit::c ALIAS numkit_c)
+target_compile_definitions(numkit_c PRIVATE NUMKIT_C_BUILD=1)
+target_include_directories(numkit_c
+    PUBLIC
+        $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
+        $<INSTALL_INTERFACE:include>
+)
+target_link_libraries(numkit_c
+    PUBLIC  numkit_value_c
+    PRIVATE numkit ${CMAKE_DL_LIBS}
+)
+if(APPLE)
+    set_target_properties(numkit_c PROPERTIES
+        BUILD_RPATH "@loader_path;@loader_path/.."
+        INSTALL_RPATH "@loader_path"
+    )
+elseif(UNIX)
+    set_target_properties(numkit_c PROPERTIES
+        BUILD_RPATH "$ORIGIN;$ORIGIN/.."
+        INSTALL_RPATH "$ORIGIN"
+    )
+endif()
+
+if(NUMKIT_BUILD_CLI)
+    add_executable(numkit_cli apps/numkit/main.cpp)
+    set_target_properties(numkit_cli PROPERTIES
+        RUNTIME_OUTPUT_NAME numkit
+        ARCHIVE_OUTPUT_NAME numkit_cli
+    )
+    target_link_libraries(numkit_cli PRIVATE numkit)
+    if(TARGET numkit_pkg)
         target_compile_definitions(numkit_cli PRIVATE NUMKIT_CLI_WITH_PKG=1)
     endif()
-    if(TARGET numkit_gtest AND TARGET numkit_pkg)
-        target_link_libraries(numkit_gtest PRIVATE numkit_pkg)
-    endif()
-    if(TARGET numkit_c AND TARGET numkit_pkg)
-        target_link_libraries(numkit_c PRIVATE numkit_pkg)
+    if(MSVC)
+        target_link_options(numkit_cli PRIVATE /STACK:8388608)
     endif()
 endif()
 
@@ -158,9 +225,7 @@ if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/modules/graphics/CMakeLists.txt")
     add_subdirectory(modules/graphics)
     if(TARGET numkit_cli AND TARGET numkit_graphics)
         target_link_libraries(numkit_cli PRIVATE numkit_graphics)
-    endif()
-    if(TARGET numkit_gtest AND TARGET numkit_graphics)
-        target_link_libraries(numkit_gtest PRIVATE numkit_graphics)
+        target_compile_definitions(numkit_cli PRIVATE NUMKIT_CLI_WITH_GRAPHICS=1)
     endif()
 endif()
 
@@ -249,9 +314,10 @@ if(COMMAND keel_enforce_guidelines)
         "numkit_str:modules/str/include"
         "numkit_time:modules/time/include"
         "numkit_table:modules/table/include"
+        "numkit_crypto:modules/crypto/include"
         "numkit_pkg:modules/pkg/include"
         "numkit_engine:modules/numkit/include"
-        "numkit:modules/numkit/include"
+        "numkit:include"
         "numkit_graphics:modules/graphics/include"
         "numkit_ide_worker:modules/ide_worker/include"
         "numkit_codegen_core:modules/codegen/include"
@@ -268,6 +334,10 @@ if(COMMAND keel_enforce_guidelines)
         list(GET _gt_parts 1 _gt_inc)
         if(TARGET "${_gt_target}" AND NOT TARGET "${_gt_target}_keel_guidelines")
             set(_gt_extra_args "")
+            set(_gt_excludes "c_api\\.h$" "c_api\\.cpp$" "c_api_gfx\\.cpp$" "numkit_codegen_rt\\.cpp$")
+            if(_gt_target STREQUAL "numkit_engine")
+                set(_gt_excludes "")
+            endif()
             if(_gt_target STREQUAL "numkit")
                 list(APPEND _gt_extra_args STANDALONE_HEADERS ${NUMKIT_BUILD_TESTS})
                 if(MSVC)
@@ -283,7 +353,7 @@ if(COMMAND keel_enforce_guidelines)
                 ALLOW_STDEXCEPT_IN_HEADERS OFF
                 HEADERS_DIR "${CMAKE_CURRENT_SOURCE_DIR}/${_gt_inc}"
                 ALLOWED_ANGLE_PREFIXES "numkit/" "stem/"
-                EXCLUDE_FILES "c_api\\.h$" "c_api\\.cpp$" "c_api_gfx\\.cpp$" "numkit_codegen_rt\\.cpp$"
+                EXCLUDE_FILES ${_gt_excludes}
                 ${_gt_extra_args}
                 WARNINGS OFF
             )
@@ -345,4 +415,79 @@ if(NUMKIT_BUILD_TESTS)
             add_dependencies(numkit_${tb}_test numkit_stage_plugins)
         endif()
     endforeach()
+
+    # Relocated domain integration tests (Eval/VM tests linking L3 numkit bundle)
+    if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/modules/hdf5/tests/hdf5_eval_test.cpp")
+        add_executable(numkit_hdf5_eval_test modules/hdf5/tests/hdf5_eval_test.cpp)
+        target_include_directories(numkit_hdf5_eval_test PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/tests/support")
+        target_link_libraries(numkit_hdf5_eval_test PRIVATE numkit GTest::gtest_main)
+        if(MSVC)
+            target_compile_options(numkit_hdf5_eval_test PRIVATE /W3 /MP /bigobj)
+        endif()
+        add_test(NAME numkit_hdf5_eval_test COMMAND numkit_hdf5_eval_test)
+    endif()
+
+    if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/modules/linalg/tests/decomposition_eval_test.cpp")
+        add_executable(numkit_linalg_eval_test modules/linalg/tests/decomposition_eval_test.cpp)
+        target_include_directories(numkit_linalg_eval_test PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/tests/support")
+        target_link_libraries(numkit_linalg_eval_test PRIVATE numkit GTest::gtest_main)
+        if(MSVC)
+            target_compile_options(numkit_linalg_eval_test PRIVATE /W3 /MP /bigobj)
+        endif()
+        add_test(NAME numkit_linalg_eval_test COMMAND numkit_linalg_eval_test)
+    endif()
+
+    # L3 Bundle integration & C-ABI test suites
+    set(NUMKIT_BUNDLE_TEST_SOURCES
+        tests/main.cpp
+        tests/builtins_test.cpp
+        tests/known_bugs_test.cpp
+        tests/matrix_test.cpp
+        tests/numeric_test.cpp
+        tests/ops_test.cpp
+        tests/plugin_loader_test.cpp
+        tests/reactive_session_test.cpp
+        tests/lang_integration_test.cpp
+        tests/bundle_integration_test.cpp
+        tests/wave1_safety_test.cpp
+        tests/wave2_vm_tw_independence_test.cpp
+        tests/wave3_semantics_isolation_test.cpp
+        tests/wave4_perf_and_debloat_test.cpp
+        tests/wave5_production_hardening_test.cpp
+    )
+    add_executable(numkit_bundle_test ${NUMKIT_BUNDLE_TEST_SOURCES})
+    target_include_directories(numkit_bundle_test PRIVATE
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/support"
+        "${CMAKE_CURRENT_SOURCE_DIR}/modules/numkit/src"
+    )
+    target_compile_definitions(numkit_bundle_test PRIVATE NUMKIT_TEST_WITH_GRAPHICS=1)
+    target_link_libraries(numkit_bundle_test PRIVATE numkit GTest::gtest)
+    if(TARGET numkit_graphics)
+        target_link_libraries(numkit_bundle_test PRIVATE numkit_graphics)
+    endif()
+    if(TARGET keel::compress)
+        target_link_libraries(numkit_bundle_test PRIVATE keel::compress)
+    endif()
+    if(TARGET numkit_stage_plugins)
+        add_dependencies(numkit_bundle_test numkit_stage_plugins)
+    endif()
+    if(MSVC)
+        target_compile_options(numkit_bundle_test PRIVATE /W3 /MP /bigobj)
+        target_link_options(numkit_bundle_test PRIVATE /STACK:8388608)
+    endif()
+    add_test(NAME numkit_bundle_test COMMAND numkit_bundle_test)
+
+    add_executable(numkit_bundle_cpp_api_test tests/cpp_api_test.cpp)
+    target_link_libraries(numkit_bundle_cpp_api_test PRIVATE numkit GTest::gtest_main)
+    if(MSVC)
+        target_compile_options(numkit_bundle_cpp_api_test PRIVATE /W3 /MP /bigobj)
+    endif()
+    add_test(NAME numkit_bundle_cpp_api_test COMMAND numkit_bundle_cpp_api_test)
+
+    add_executable(numkit_c_test tests/c_api/engine_c_api.cpp)
+    target_link_libraries(numkit_c_test PRIVATE numkit_c GTest::gtest_main)
+    if(MSVC)
+        target_compile_options(numkit_c_test PRIVATE /W3 /MP /bigobj)
+    endif()
+    add_test(NAME numkit_c_test COMMAND numkit_c_test)
 endif()

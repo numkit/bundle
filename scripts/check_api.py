@@ -34,8 +34,8 @@ from pathlib import Path
 ROOT = Path(os.environ.get("NUMKIT_BUNDLE_DIR", Path(__file__).resolve().parent.parent)).resolve()
 MODULES = ROOT / "modules"
 PLUGIN_TOOLBOXES = ("signal", "control", "stats", "wavelet", "audio", "comm", "image", "cas")
-PUBLIC_API_MODULES = PLUGIN_TOOLBOXES + ("dsp", "ode", "optim", "linalg", "math", "io", "hdf5", "str", "time", "table")
-CLEAN_FLAT_MODULES = ("audio", "cas", "comm", "control", "dsp", "hdf5", "image", "io", "linalg", "math", "ode", "optim", "signal", "stats", "str", "table", "time", "wavelet")
+PUBLIC_API_MODULES = PLUGIN_TOOLBOXES + ("dsp", "ode", "optim", "linalg", "math", "io", "hdf5", "str", "time", "table", "crypto")
+CLEAN_FLAT_MODULES = ("audio", "cas", "comm", "control", "crypto", "dsp", "hdf5", "image", "io", "linalg", "math", "ode", "optim", "signal", "stats", "str", "table", "time", "wavelet")
 
 ENGINE_IO_MARKER = "lint: engine-io"
 RX_ENGINE = re.compile(r"\b(?:Engine|CallContext)\s*[&*]")
@@ -628,39 +628,58 @@ def main(argv: list[str] | None = None) -> int:
                     violations.append((rel, lineno, "ref-name",
                         "prose reference product name in graphics source/header — keep comments engine-neutral"))
 
-    # Check 3: Workspace-wide Anti-STL purity across all modules/*/{include,src,bridge,apps}
+    # Check 3: Workspace-wide Anti-STL purity across modules/* and bundle root/{include,src,apps}
     stl_files_scanned = 0
+    stl_roots: list[tuple[Path, str]] = []
     for mod_dir in sorted(p for p in MODULES.iterdir() if p.is_dir()):
         for sub in ("include", "src", "bridge", "apps"):
             sub_dir = mod_dir / sub
-            if not sub_dir.is_dir():
+            if sub_dir.is_dir():
+                stl_roots.append((sub_dir, sub))
+    for sub in ("include", "src", "apps"):
+        sub_dir = ROOT / sub
+        if sub_dir.is_dir():
+            stl_roots.append((sub_dir, sub))
+
+    for sub_dir, sub in stl_roots:
+        for path in sorted(sub_dir.rglob("*")):
+            if path.suffix not in (".h", ".hpp", ".cpp") or not path.is_file():
                 continue
-            for path in sorted(sub_dir.rglob("*")):
-                if path.suffix not in (".h", ".hpp", ".cpp") or not path.is_file():
-                    continue
-                stl_files_scanned += 1
-                rel = path.relative_to(ROOT).as_posix()
-                src = path.read_text(encoding="utf-8", errors="replace")
-                clean = strip_non_code(src)
-                for m in RX_STL_INCLUDE.finditer(clean):
-                    hdr = m.group(1).strip()
-                    if hdr in FORBIDDEN_STL_HEADERS:
-                        lineno = clean[: m.start()].count("\n") + 1
-                        violations.append((rel, lineno, "keel-purity",
-                            f"forbidden STL header <{hdr}> — use keel equivalents"))
-                is_c_abi = (path.suffix == ".h" or sub == "bridge" or "c_api" in path.name)
-                if path.suffix in (".hpp", ".cpp") and sub in ("include", "src") and not is_c_abi:
-                    if RX_REG_CAPTURE_LAMBDA.search(clean):
-                        violations.append((rel, 1, "clean-arch",
-                            "capturing lambda passed to registerFunction — use BuiltinFn pointer or registerDynamicFunction"))
-                for lineno, line in enumerate(clean.splitlines(), 1):
-                    for m in RX_FORBIDDEN_STD.finditer(line):
-                        violations.append((rel, lineno, "keel-purity",
-                            f"forbidden {m.group(0)} — use keel equivalents"))
-                    if not is_c_abi:
-                        for m in RX_FORBIDDEN_C_TYPES.finditer(line):
-                            violations.append((rel, lineno, "keel-types",
-                                f"forbidden {m.group(0)} — use keel::usize/isize/i8..i64/u8..u64"))
+            stl_files_scanned += 1
+            rel = path.relative_to(ROOT).as_posix()
+            src = path.read_text(encoding="utf-8", errors="replace")
+            clean = strip_non_code(src)
+            is_numkit_engine = rel.startswith("modules/numkit/")
+            for m in RX_STL_INCLUDE.finditer(clean):
+                hdr = m.group(1).strip()
+                if hdr in FORBIDDEN_STL_HEADERS or (is_numkit_engine and hdr in {"exception", "initializer_list"}):
+                    lineno = clean[: m.start()].count("\n") + 1
+                    violations.append((rel, lineno, "keel-purity",
+                        f"forbidden STL header <{hdr}> — use keel equivalents"))
+            is_c_abi = (path.suffix == ".h" or sub == "bridge" or "c_api" in path.name)
+            if path.suffix in (".hpp", ".cpp") and sub in ("include", "src") and not is_c_abi:
+                if RX_REG_CAPTURE_LAMBDA.search(clean):
+                    violations.append((rel, 1, "clean-arch",
+                        "capturing lambda passed to registerFunction — use BuiltinFn pointer or registerDynamicFunction"))
+            for lineno, line in enumerate(clean.splitlines(), 1):
+                for m in RX_FORBIDDEN_STD.finditer(line):
+                    violations.append((rel, lineno, "keel-purity",
+                        f"forbidden {m.group(0)} — use keel equivalents"))
+                if is_numkit_engine and re.search(r"\bstd::", line):
+                    violations.append((rel, lineno, "engine-purity",
+                        "std:: token forbidden in pure numkit_engine"))
+                if not is_c_abi:
+                    for m in RX_FORBIDDEN_C_TYPES.finditer(line):
+                        violations.append((rel, lineno, "keel-types",
+                            f"forbidden {m.group(0)} — use keel::usize/isize/i8..i64/u8..u64"))
+            if is_numkit_engine:
+                for lineno, raw_line in enumerate(src.splitlines(), 1):
+                    if re.search(r"\b(?:TreeWalker|TW)\b", raw_line):
+                        violations.append((rel, lineno, "engine-purity",
+                            "stale TreeWalker reference forbidden in modules/numkit"))
+                    if re.search(r"\bmatlab\b(?!\.graphics\.GraphicsPlaceholder)", raw_line, re.IGNORECASE):
+                        violations.append((rel, lineno, "ref-name",
+                            "reference product name forbidden in modules/numkit — use 'the reference engine' or neutral wording"))
 
     for rel, lineno, sec, msg in sorted(violations):
         print(f"{rel}:{lineno}: [{sec}] {msg}")

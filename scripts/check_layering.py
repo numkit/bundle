@@ -55,6 +55,7 @@ def count_code_lines(text: str) -> int:
     return sum(1 for line in no_comments.splitlines() if line.strip())
 
 DOMAIN_BASE_PREFIXES = {
+    "crypto": {"value", "sys", "crypto"},
     "math": {"value", "sys", "math"},
     "linalg": {"value", "sys", "math", "linalg"},
     "ode": {"value", "sys", "ode"},
@@ -67,15 +68,15 @@ DOMAIN_BASE_PREFIXES = {
     "table": {"value", "sys", "table"},
 }
 CORE_ALLOWED_PREFIXES = {
-    "value", "sys", "math", "linalg", "ode", "optim", "dsp", "io", "hdf5",
-    "str", "time", "table", "numkit", "core", "pkg", "codegen",
+    "value", "sys", "crypto", "math", "linalg", "ode", "optim", "dsp", "io", "hdf5",
+    "str", "time", "table", "bundle", "core", "pkg", "codegen",
 }
 ENGINE_ALLOWED_PREFIXES = {"value", "sys", "core"}
 NUMKIT_CANONICAL_SRC_DIRS = frozenset({
-    "frontend", "compiler", "vm", "engine", "lang", "debug", "reactive", "bundle", "fusion", "c_api",
+    "frontend", "compiler", "vm", "engine", "lang", "debug", "reactive",
 })
 NUMKIT_RETIRED_INC_DIRS = frozenset({
-    "builtin", "io", "linalg", "math", "ode", "optim", "pkg", "runtime", "str", "table", "time",
+    "builtin", "io", "linalg", "math", "ode", "optim", "pkg", "runtime", "str", "table", "time", "bundle",
 })
 RX_ENGINE_FORBIDDEN_KEEL = re.compile(
     r'#\s*include\s*<keel/(?:hdf5|matfile|compress|http|crypto|json|csv|xls|linalg|random)\b'
@@ -93,7 +94,7 @@ RX_STL_REGEX_INCLUDE = re.compile(r'#\s*include\s*<\s*regex\s*>')
 GRAPHICS_ALLOWED_PREFIXES = CORE_ALLOWED_PREFIXES | {"graphics"}
 IDE_WORKER_ALLOWED_PREFIXES = GRAPHICS_ALLOWED_PREFIXES | {"ide"}
 PLUGIN_TOOLBOXES = ("signal", "control", "stats", "wavelet", "audio", "comm", "image", "cas")
-CLEAN_FLAT_MODULES = ("audio", "cas", "comm", "control", "dsp", "image", "linalg", "math", "ode", "optim", "signal", "stats", "wavelet")
+CLEAN_FLAT_MODULES = ("audio", "cas", "comm", "control", "crypto", "dsp", "image", "linalg", "math", "ode", "optim", "signal", "stats", "wavelet")
 CLEAN_DATA_MODULES = ("hdf5", "io", "pkg", "str", "table", "time")
 AUDIT_TARGET_MODULES = CLEAN_FLAT_MODULES + CLEAN_DATA_MODULES + tuple(m for m in PLUGIN_TOOLBOXES if m not in CLEAN_FLAT_MODULES)
 RX_LEGACY_REG_OR_ARGCHECK = re.compile(r'\b[A-Za-z0-9_]+(?:_reg|_argcheck)\b')
@@ -120,6 +121,7 @@ RX_INT_TYPE_LADDER = re.compile(r'\bcase\s+ValueType::(?:INT16|UINT16)\s*:')
 CPP_LINE_BUDGETS = {
     "value": 800,
     "sys": 350,
+    "crypto": 450,
     "math": 550,
     "linalg": 750,
     "ode": 250,
@@ -139,7 +141,7 @@ CPP_LINE_BUDGETS = {
     "comm": 520,
     "cas": 800,
     "image": 1950,
-    "numkit": 1200,
+    "numkit": 700,
 }
 
 # Tighter ceiling specifically on non-register compute `.cpp` files
@@ -151,6 +153,7 @@ COMPUTE_CPP_LINE_BUDGETS = {
 # Maximum allowed code lines per `.hpp` file (public flat headers vs internal headers)
 PUBLIC_HPP_LINE_BUDGETS = {
     "sys": 350,
+    "crypto": 300,
     "math": 1600,
     "linalg": 900,
     "ode": 250,
@@ -170,10 +173,11 @@ PUBLIC_HPP_LINE_BUDGETS = {
     "cas": 800,
     "stats": 1300,
     "image": 1200,
-    "numkit": 1250,
+    "numkit": 400,
 }
 SRC_HPP_LINE_BUDGETS = {
     "sys": 350,
+    "crypto": 250,
     "math": 400,
     "linalg": 300,
     "ode": 250,
@@ -193,7 +197,7 @@ SRC_HPP_LINE_BUDGETS = {
     "cas": 800,
     "stats": 1300,
     "image": 1200,
-    "numkit": 1250,
+    "numkit": 480,
 }
 
 
@@ -407,10 +411,16 @@ def main(argv: list[str] | None = None) -> int:
                 if m and m.group(1) not in allowed:
                     violations.append(f"{rel}:{lineno}: [{mod_name}] forbidden include <numkit/{m.group(1)}/...>")
 
-    # 4. numkit & codegen (L2/L3) — NEVER graphics, ide, or plugins; strict 9-dir & engine purity
+    # 4. numkit_engine (L2), bundle composition (L3), & codegen (L3)
     nk_root = MODULES / "numkit"
-    if not (nk_root / "include" / "numkit" / "numkit.hpp").is_file():
-        violations.append("modules/numkit/include/numkit/numkit.hpp: [numkit-clean] missing umbrella header")
+    if not (nk_root / "include" / "numkit" / "core" / "engine.hpp").is_file():
+        violations.append("modules/numkit/include/numkit/core/engine.hpp: [numkit-engine-purity] missing core/engine.hpp")
+    for obsolete_hdr in ("include/numkit/numkit.hpp", "include/numkit/engine.hpp",
+                         "include/numkit/core/standard_engine.hpp",
+                         "include/numkit/core/standard_library.hpp",
+                         "include/numkit/core/c_api.h"):
+        if (nk_root / obsolete_hdr).exists():
+            violations.append(f"modules/numkit/{obsolete_hdr}: [numkit-engine-purity] bundle/retired header must not live inside modules/numkit")
     if not (nk_root / "tests" / "cpp_api_test.cpp").is_file():
         violations.append("modules/numkit/tests/cpp_api_test.cpp: [numkit-clean] missing direct C++ API test")
     nk_src_dir = nk_root / "src"
@@ -428,35 +438,73 @@ def main(argv: list[str] | None = None) -> int:
                 violations.append(
                     f"{p.relative_to(ROOT).as_posix()}: [numkit-structure] retired header directory forbidden"
                 )
-    # Domain flat-layout & hygiene gates (io, hdf5, str, time, table, pkg)
-    for mod_name in ("io", "hdf5", "str", "time", "table"):
+    nk_cmake = nk_root / "CMakeLists.txt"
+    if nk_cmake.is_file():
+        cmake_txt = nk_cmake.read_text(encoding="utf-8", errors="replace")
+        for forbidden_dep in ("keel::linalg", "keel::crypto", "keel::compress", "keel::hdf5", "keel::matfile"):
+            if forbidden_dep in cmake_txt:
+                violations.append(f"modules/numkit/CMakeLists.txt: [numkit-engine-purity] forbidden dependency '{forbidden_dep}'")
+        for m_num in re.finditer(r"\bnumkit_([a-z0-9_]+)\b", cmake_txt):
+            tok = m_num.group(1)
+            if tok not in {"value", "sys", "engine", "engine_test"}:
+                violations.append(
+                    f"modules/numkit/CMakeLists.txt: [numkit-engine-purity] forbidden target reference 'numkit_{tok}'"
+                )
+
+    # Domain flat-layout & hygiene gates (crypto, io, hdf5, str, time, table, pkg)
+    for mod_name in ("crypto", "io", "hdf5", "str", "time", "table"):
         _check_flat_domain_hygiene(mod_name, violations, forbid_stl_regex=(mod_name == "str"))
     scanned += _check_flat_domain_hygiene(
         "pkg", violations, allowed_prefixes={"value", "sys", "core", "pkg"},
     )
 
-    std_lib_cpp = nk_root / "src" / "bundle" / "standard_library.cpp"
+    for bundle_hdr in ("include/numkit/bundle/standard_library.hpp",
+                       "include/numkit/bundle/standard_engine.hpp",
+                       "include/numkit/bundle/c_api.h"):
+        if not (ROOT / bundle_hdr).is_file():
+            violations.append(f"{bundle_hdr}: [bundle-purity] missing bundle public header")
+    std_lib_cpp = ROOT / "src" / "standard_library.cpp"
     if not std_lib_cpp.is_file():
         violations.append(
-            "modules/numkit/src/bundle/standard_library.cpp: [bundle-purity] missing bundle standard_library.cpp"
+            "src/standard_library.cpp: [bundle-purity] missing bundle standard_library.cpp"
         )
     else:
         nlines = len(std_lib_cpp.read_text(encoding="utf-8", errors="replace").splitlines())
         if nlines > 65:
             violations.append(
-                f"modules/numkit/src/bundle/standard_library.cpp: [bundle-purity] {nlines} lines exceeds limit of 65 lines"
+                f"src/standard_library.cpp: [bundle-purity] {nlines} lines exceeds limit of 65 lines"
             )
 
-    engine_src_dirs = ("frontend", "compiler", "vm", "engine", "lang", "debug", "reactive")
+    for f in iter_source_files(ROOT):
+        if "modules" in f.relative_to(ROOT).parts:
+            continue
+        scanned += 1
+        rel = f.relative_to(ROOT).as_posix()
+        txt = f.read_text(encoding="utf-8", errors="replace")
+        for lineno, line in enumerate(txt.splitlines(), 1):
+            m = INCLUDE_RE.search(line)
+            if m and m.group(1) not in CORE_ALLOWED_PREFIXES:
+                violations.append(f"{rel}:{lineno}: [bundle] forbidden include <numkit/{m.group(1)}/...>")
+        nlines = len(txt.splitlines())
+        lim = 420 if f.suffix in {".hpp", ".h"} else 650
+        if nlines > lim:
+            violations.append(f"{rel}: [bundle-size-budget] {nlines} lines exceeds limit of {lim} lines")
+    apps_dir = ROOT / "apps"
+    if apps_dir.is_dir():
+        for f in sorted(apps_dir.rglob("*")):
+            if f.is_file() and f.suffix in SRC_SUFFIXES:
+                scanned += 1
+                rel = f.relative_to(ROOT).as_posix()
+                nlines = len(f.read_text(encoding="utf-8", errors="replace").splitlines())
+                if nlines > 650:
+                    violations.append(f"{rel}: [bundle-size-budget] {nlines} lines exceeds limit of 650 lines")
+
     for mod_name in ("numkit", "codegen"):
         for f in iter_source_files(MODULES / mod_name):
             scanned += 1
             rel = f.relative_to(ROOT).as_posix()
             txt = f.read_text(encoding="utf-8", errors="replace")
-            is_pure_engine_tu = (
-                mod_name == "numkit"
-                and any(rel.startswith(f"modules/numkit/src/{d}/") for d in engine_src_dirs)
-            )
+            is_pure_engine_tu = (mod_name == "numkit")
             for lineno, line in enumerate(txt.splitlines(), 1):
                 m = INCLUDE_RE.search(line)
                 if m:
@@ -464,13 +512,13 @@ def main(argv: list[str] | None = None) -> int:
                     if is_pure_engine_tu:
                         if prefix not in ENGINE_ALLOWED_PREFIXES:
                             violations.append(
-                                f"{rel}:{lineno}: [numkit-engine-purity] numkit_engine TU must not include <numkit/{prefix}/...>"
+                                f"{rel}:{lineno}: [numkit-engine-purity] numkit_engine file must not include <numkit/{prefix}/...>"
                             )
                     elif prefix not in CORE_ALLOWED_PREFIXES:
                         violations.append(f"{rel}:{lineno}: [{mod_name}] forbidden include <numkit/{prefix}/...>")
                 if is_pure_engine_tu and RX_ENGINE_FORBIDDEN_KEEL.search(line):
                     violations.append(
-                        f"{rel}:{lineno}: [numkit-engine-purity] forbidden heavy keel IO/linalg/random include in numkit_engine TU"
+                        f"{rel}:{lineno}: [numkit-engine-purity] forbidden heavy keel IO/linalg/crypto/random include in numkit_engine"
                     )
             if mod_name == "numkit" and f.is_relative_to(nk_src_dir):
                 if f.name.endswith("_reg.cpp"):

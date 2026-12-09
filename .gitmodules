@@ -89,3 +89,7 @@
 	path = modules/pkg
 	url = git@github.com:numkit/pkg.git
 	branch = main
+[submodule "modules/crypto"]
+	path = modules/crypto
+	url = git@github.com:numkit/crypto.git
+	branch = main

@@ -13,13 +13,28 @@ Unified C++20 CMake superbuild for the NumKit scientific computing runtime, AOT 
 ```text
 numkit/bundle/
 ├── CMakeLists.txt          # Unified C++20 superbuild (compiles foundation once, stages all plugins)
-├── modules/                # Git submodules for all 14 NumKit repositories
+├── include/                # Bundle public C++ & C-ABI headers (`numkit/bundle/*`)
+├── src/                    # Bundle composition (`standard_library.cpp`, `c_api.cpp`, fusion passes)
+├── apps/                   # CLI entry point (`numkit`)
+├── tests/                  # Bundle integration, C++ API, and C-ABI test suites
+├── modules/                # Git submodules for all 27 NumKit repositories
 │   ├── value/              # L0: Value, ValueType, Dims, Span, ScratchArena, argcheck
 │   ├── sys/                # L0: OS/FS abstractions and C ABI plugin interface (PluginContext)
-│   ├── ops/                # L1: Highway SIMD kernels, BLAS, FFT/conv/filter, linalg, ode, optim, builtin math
-│   ├── numkit/             # L2: Core runtime (Lexer, Parser, AST, TreeWalker, Bytecode VM, CLI, NKIP IDE server)
-│   ├── codegen/            # L2: M-language-to-C++20 AOT transpiler and bundler (`numkit-codegen`)
-│   ├── ide/                # L4: Desktop IDE (`numkit_ide`, pure GuiKit + NKIP binary IPC client)
+│   ├── math/               # L1: Builtin scalar/array math, specfun, poly, interp, quad, random
+│   ├── linalg/             # L1: BLAS/LAPACK linear algebra, decompositions, sparse solvers
+│   ├── ode/                # L1: Ordinary differential equation solvers
+│   ├── optim/              # L1: Optimization & root-finding solvers
+│   ├── dsp/                # L1: Core FFT, convolution, filtering, and window kernels
+│   ├── io/                 # L1: File, CSV, JSON, XLS, MAT, HTTP, and compression I/O
+│   ├── hdf5/               # L1: HDF5 dataset and group I/O
+│   ├── str/                # L1: String, regex, and text processing
+│   ├── time/               # L1: Date, time, duration, and calendar primitives
+│   ├── table/              # L1: Tabular data structures and operations
+│   ├── crypto/             # L1: Cryptographic hashes, ciphers, and encoding
+│   ├── numkit/             # L2: Pure engine (`numkit_engine`: Lexer, Parser, AST, Bytecode VM, reactive)
+│   ├── pkg/                # L2: Package manager (`numkit_pkg`)
+│   ├── codegen/            # L3: M-language-to-C++20 AOT transpiler and bundler (`numkit_codegen`)
+│   ├── graphics/           # L3: Scene graph, figure model, and rendering primitives
 │   ├── cas/                # L3 plugin: Symbolic Math & Computer Algebra (`nkcas`)
 │   ├── signal/             # L3 plugin: Signal Processing
 │   ├── control/            # L3 plugin: Control Systems
@@ -27,7 +42,9 @@ numkit/bundle/
 │   ├── wavelet/            # L3 plugin: Wavelet Transforms & Multiresolution Analysis
 │   ├── audio/              # L3 plugin: Audio Processing & Feature Extraction
 │   ├── comm/               # L3 plugin: Digital Communications
-│   └── image/              # L3 plugin: Image Processing & Morphology
+│   ├── image/              # L3 plugin: Image Processing & Morphology
+│   ├── ide_worker/         # L4: NKIP IDE backend worker integrated into `numkit` CLI
+│   └── ide/                # L4: Desktop IDE (`numkit_ide`, pure GuiKit + NKIP binary IPC client)
 └── scripts/                # Ecosystem build/release utilities & architectural guards
     ├── linux/
     │   ├── build.sh        # Build / clean-rebuild the entire bundle on Linux/macOS
@@ -37,10 +54,10 @@ numkit/bundle/
     │   └── run_ide.cmd     # Launch `numkit_ide.exe` on Windows (auto-wires `numkit.exe` & builds if missing)
     ├── check_layering.py   # Enforces strict acyclic dependency DAG across modules/*
     ├── check_api.py        # Verifies public C++ headers & plugin manifest.json consistency
-    └── tag_release.py      # Synchronized annotated release tagger across all 14 submodules + bundle
+    └── tag_release.py      # Synchronized annotated release tagger across all 27 submodules + bundle
 ```
 
-External differential QA, specification-driven parity/benchmark suites, real-world corpus testing, and baseline migration audits live in the sibling repository [`numkit/qa`](https://github.com/numkit/qa).
+External differential QA, specification-driven parity/benchmark suites, real-world corpus testing, and baseline migration audits live in the sibling repositories [`numkit/conformance`](https://github.com/numkit/conformance) and [`numkit/qa`](https://github.com/numkit/qa).
 
 ## Quick Start
 

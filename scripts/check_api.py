@@ -14,7 +14,7 @@ Checks:
        * No `nargout` parameter in public C++ signatures — use `MutArrayRef<Value> outs.size()`
   2. Over every modules/<tb>/manifest.json:
      - Every function listed in `exports` is actually registered in `modules/<tb>/src/register/**`
-  3. Anti-STL purity across all 14 modules/*/{include,src,bridge,apps}/**/*.{h,hpp,cpp}:
+  3. Anti-STL purity across all 27 modules/*/{include,src,bridge,apps}/**/*.{h,hpp,cpp}:
      - Zero forbidden STL headers (<vector>, <string>, <string_view>, <map>,
        <unordered_map>, <set>, <unordered_set>, <memory>, <functional>,
        <optional>, <filesystem>, <sstream>, <iostream>, <fstream>)

@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Synchronized release tagger for the 14-module NumKit ecosystem.
+"""Synchronized release tagger for the 27-module NumKit ecosystem.
 
 Usage:
     python scripts/tag_release.py v1.0.0 [--push] [--dry-run]
 
-Verifies that `numkit/bundle` and all 14 submodules under `modules/*` have
+Verifies that `numkit/bundle` and all 27 submodules under `modules/*` have
 clean working trees, creates annotated tag `vX.Y.Z` across every submodule
 and the bundle repository, and optionally pushes the tag to `origin`.
 """
@@ -21,20 +21,38 @@ ROOT = Path(__file__).resolve().parent.parent
 MODULES = ROOT / "modules"
 
 SUBMODULES = (
+    # L0 foundation
     "value",
     "sys",
-    "ops",
+    # L1 domain & data libraries
+    "math",
+    "linalg",
+    "ode",
+    "optim",
+    "dsp",
+    "io",
+    "hdf5",
+    "str",
+    "time",
+    "table",
+    "crypto",
+    # L2 engine & package manager
     "numkit",
+    "pkg",
+    # L3 transpiler, graphics & domain plugin toolboxes
     "codegen",
-    "ide",
+    "graphics",
     "cas",
     "signal",
-    "wavelet",
-    "stats",
     "control",
+    "stats",
+    "wavelet",
     "audio",
     "comm",
     "image",
+    # L4 IDE worker & desktop IDE
+    "ide_worker",
+    "ide",
 )
 
 SEMVER_RE = re.compile(r"^v\d+\.\d+\.\d+$")

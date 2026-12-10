@@ -1,42 +1,55 @@
 [submodule "modules/value"]
 	path = modules/value
 	url = git@github.com:numkit/value.git
+	branch = main
 [submodule "modules/sys"]
 	path = modules/sys
 	url = git@github.com:numkit/sys.git
+	branch = main
 [submodule "modules/numkit"]
 	path = modules/numkit
 	url = git@github.com:numkit/numkit.git
+	branch = main
 [submodule "modules/signal"]
 	path = modules/signal
 	url = git@github.com:numkit/signal.git
+	branch = main
 [submodule "modules/control"]
 	path = modules/control
 	url = git@github.com:numkit/control.git
+	branch = main
 [submodule "modules/stats"]
 	path = modules/stats
 	url = git@github.com:numkit/stats.git
+	branch = main
 [submodule "modules/wavelet"]
 	path = modules/wavelet
 	url = git@github.com:numkit/wavelet.git
+	branch = main
 [submodule "modules/audio"]
 	path = modules/audio
 	url = git@github.com:numkit/audio.git
+	branch = main
 [submodule "modules/comm"]
 	path = modules/comm
 	url = git@github.com:numkit/comm.git
+	branch = main
 [submodule "modules/image"]
 	path = modules/image
 	url = git@github.com:numkit/image.git
+	branch = main
 [submodule "modules/codegen"]
 	path = modules/codegen
 	url = git@github.com:numkit/codegen.git
+	branch = main
 [submodule "modules/cas"]
 	path = modules/cas
 	url = git@github.com:numkit/cas.git
+	branch = main
 [submodule "modules/ide"]
 	path = modules/ide
 	url = git@github.com:numkit/ide.git
+	branch = main
 [submodule "modules/linalg"]
 	path = modules/linalg
 	url = git@github.com:numkit/linalg.git

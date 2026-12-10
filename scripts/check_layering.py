@@ -116,6 +116,7 @@ RX_MANUAL_IS_TEXT = re.compile(
 )
 RX_RAW_BUFFER_SCRAPE = re.compile(r'(?:\.\s*rawData(?:Mut)?\s*\(|\belementSize\s*\()')
 RX_INT_TYPE_LADDER = re.compile(r'\bcase\s+ValueType::(?:INT16|UINT16)\s*:')
+RX_EMBEDDED_M_SOURCE = re.compile(r'\bregisterBuiltin(?:M|Class)Source\s*\(')
 
 # Maximum allowed lines per `.cpp` file on refactored modules
 CPP_LINE_BUDGETS = {
@@ -124,8 +125,8 @@ CPP_LINE_BUDGETS = {
     "crypto": 450,
     "math": 550,
     "linalg": 750,
-    "ode": 250,
-    "optim": 150,
+    "ode": 600,
+    "optim": 260,
     "dsp": 400,
     "io": 700,
     "hdf5": 700,
@@ -156,8 +157,8 @@ PUBLIC_HPP_LINE_BUDGETS = {
     "crypto": 300,
     "math": 1600,
     "linalg": 900,
-    "ode": 250,
-    "optim": 150,
+    "ode": 600,
+    "optim": 260,
     "dsp": 300,
     "io": 350,
     "hdf5": 250,
@@ -180,8 +181,8 @@ SRC_HPP_LINE_BUDGETS = {
     "crypto": 250,
     "math": 400,
     "linalg": 300,
-    "ode": 250,
-    "optim": 150,
+    "ode": 600,
+    "optim": 260,
     "dsp": 300,
     "io": 250,
     "hdf5": 600,
@@ -316,6 +317,12 @@ def _check_flat_module(mod_name: str, violations: list[str], *, check_loops: boo
                     f"{mod_name} — use toScalar()/viewDouble()/copyAs*/fromBuffer()",
                 ))
             if f.is_relative_to(src_mod) and "register" not in f.parts and not f.name.endswith("_reg.cpp"):
+                if RX_EMBEDDED_M_SOURCE.search(code_only):
+                    hits.append((
+                        "embedded-m",
+                        f"{rel}: [embedded-m] registerBuiltinMSource/registerBuiltinClassSource forbidden in "
+                        f"{mod_name}/src — implement in C++",
+                    ))
                 for m_dup in RX_LOCAL_ARGCHECK_DUP.finditer(code_only):
                     lineno = code_only.count("\n", 0, m_dup.start()) + 1
                     hits.append((
@@ -827,7 +834,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"  VIOLATION: {v}")
 
     if args.audit_all:
-        cols = ("flat-layout", "cpp-api-test", "subdir/reg", "loops", "elemAs", "raw-parse", "argcheck-dup", "raw-buf/switch")
+        cols = ("flat-layout", "cpp-api-test", "subdir/reg", "loops", "elemAs", "raw-parse", "argcheck-dup", "raw-buf/switch", "embedded-m")
         print("\n=== check_layering --audit-all summary ===")
         hdr = f"{'module':10s} {'total':6s} " + " ".join(f"{c:>14s}" for c in cols)
         print(hdr)

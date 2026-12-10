@@ -44,6 +44,7 @@ foreach(_keel_pair
     "KEEL_IPC:ipc"
     "KEEL_JSON:json"
     "KEEL_CSV:csv"
+    "KEEL_SPARSE:sparse"
     "KEEL_XLS:xls"
 )
     string(REPLACE ":" ";" _keel_parts "${_keel_pair}")

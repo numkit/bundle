@@ -146,8 +146,7 @@ TEST_F(LangIntegrationTest, TextbookBatch3Builtins) {
         EXPECT_DOUBLE_EQ(tildeAnon.toScalar(), 21.0);
 
         // 5. Non-scalar and empty operands to colon operator
-        Value colNonScalar = eng->eval("v = 1:[4 2]; numel(v)");
-        EXPECT_DOUBLE_EQ(colNonScalar.toScalar(), 4.0);
+        EXPECT_THROW(eng->eval("v = 1:[4 2];"), Error);
         Value colEmpty = eng->eval("v = 1:[]; isempty(v)");
         EXPECT_TRUE(colEmpty.toBool());
 

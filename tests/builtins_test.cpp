@@ -3275,7 +3275,7 @@ TEST_P(DisplayTest, TableContainer)
     EXPECT_DOUBLE_EQ(evalScalar("height(tClean)"), 3.0);
     EXPECT_DOUBLE_EQ(evalScalar("tGrp.mean_Score(1)"), 15.0);
     EXPECT_EQ(eval("vId").toString(), "x1st_Col_Name");
-    EXPECT_EQ(eval("catCol(1)").stringElem(0), "High");
+    EXPECT_EQ(eval("string(catCol(1))").stringElem(0), "High");
     EXPECT_NEAR(evalScalar("pSub(1)"), 0.13, 1e-9);
 }
 

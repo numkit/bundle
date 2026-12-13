@@ -109,7 +109,7 @@ bool execEulerExpProd(const Value *ops, keel::usize n, Value &out,
             return true;
     }
 
-    (void)isStar;
+    keel::unused(isStar);
     return false;
 }
 
@@ -451,10 +451,10 @@ void registerFusionRulesStage2(Engine &engine) {
                     || out.rawData() == a1.rawData() || out.rawData() == b1.rawData()) {
                     out = numkit::createForDimsUninit(*shape, cxVt, mr);
                 }
-                (void)keel::vmath::fused_dot2_mixed_cx<C>(
+                keel::discard(keel::vmath::fused_dot2_mixed_cx<C>(
                     ca0, ra0, sc0, cb0, rb0, tc0,
                     ca1, ra1, sc1, cb1, rb1, tc1,
-                    isSub, out.dataMut<C>(), len);
+                    isSub, out.dataMut<C>(), len));
                 return true;
             };
             return anySgl ? runCx(keel::c32{}) : runCx(keel::c64{});

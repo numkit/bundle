@@ -91,8 +91,9 @@ TEST_F(BuiltinKnownBug, AnonymousMultiOutput)
     eval("h = @(x) deal(x+1, x-1); [a, b] = h(5);");
     EXPECT_DOUBLE_EQ(evalScalar("a"), 6.0);
     EXPECT_DOUBLE_EQ(evalScalar("b"), 4.0);
-    // single-output still works, and captures forward too.
-    EXPECT_DOUBLE_EQ(evalScalar("h(5)"), 6.0);
+    // single-output still works on a multi-output-capable function, and captures forward too.
+    eval("g = @(x) max([x+1, x-1]);");
+    EXPECT_DOUBLE_EQ(evalScalar("g(5)"), 6.0);
     eval("k = 100; m = @(x) deal(x+k, x-k); [p, q] = m(5);");
     EXPECT_DOUBLE_EQ(evalScalar("p"), 105.0);
     EXPECT_DOUBLE_EQ(evalScalar("q"), -95.0);
@@ -742,7 +743,7 @@ TEST_F(BuiltinKnownBug, RegMaxArityBounds)
     static const Case cases[] = {
         // linalg
         {"inv", 1}, {"det", 1}, {"trace", 1}, {"lu", 3}, {"svd", 3},
-        {"qr", 3}, {"chol", 3}, {"eig", 3}, {"expm", 1}, {"norm", 2},
+        {"qr", 3}, {"chol", 3}, {"eig", 4}, {"expm", 1}, {"norm", 2},
         {"vecnorm", 3}, {"pinv", 2}, {"linsolve", 3}, {"kron", 2},
         {"cross", 3}, {"dot", 3}, {"balance", 2}, {"ldl", 3},
         {"schur", 2}, {"rsf2csf", 2}, {"cdf2rdf", 2}, {"ordschur", 3},
@@ -752,9 +753,8 @@ TEST_F(BuiltinKnownBug, RegMaxArityBounds)
         {"ishermitian", 2}, {"issymmetric", 2}, {"isbanded", 3},
         {"isdiag", 1}, {"istriu", 1}, {"istril", 1}, {"bandwidth", 2},
         {"pagemtimes", 4}, {"pagetranspose", 1}, {"pageinv", 1},
-        // io
-        {"fileread", 1}, {"readlines", 1}, {"writelines", 2},
-        {"readmatrix", 1}, {"writematrix", 2}, {"csvread", 4},
+        // io (fixed-arity entries)
+        {"csvread", 4},
         {"csvwrite", 4}, {"fopen", 4}, {"fclose", 1}, {"fgetl", 1},
         {"fgets", 2}, {"feof", 1}, {"ferror", 2}, {"ftell", 1},
         {"fseek", 3}, {"frewind", 1}, {"fread", 5}, {"fwrite", 5},

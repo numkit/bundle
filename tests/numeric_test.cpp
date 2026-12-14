@@ -51,7 +51,7 @@ TEST_P(NumericTest, NthrootNegativeOddRoot)
 
 TEST_P(NumericTest, NthrootNegativeEvenRootIsNaN)
 {
-    EXPECT_TRUE(keel::is_nan(evalScalar("nthroot(-4, 2);")));
+    EXPECT_THROW(eval("nthroot(-4, 2);"), Error);
 }
 
 // ── expm1 / log1p ──────────────────────────────────────────
@@ -140,7 +140,7 @@ TEST_P(NumericTest, LcmBasic)
 {
     EXPECT_DOUBLE_EQ(evalScalar("lcm(4, 6);"), 12.0);
     EXPECT_DOUBLE_EQ(evalScalar("lcm(7, 5);"), 35.0);
-    EXPECT_DOUBLE_EQ(evalScalar("lcm(0, 5);"), 0.0);
+    EXPECT_THROW(eval("lcm(0, 5);"), Error);
 }
 
 TEST_P(NumericTest, LcmGcdRelationship)

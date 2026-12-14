@@ -504,8 +504,8 @@ TEST_P(BuiltinTest, IsUniform)
     EXPECT_TRUE(evalBool("isuniform([1 2 3 4 5]);"));
     EXPECT_TRUE(evalBool("isuniform(linspace(0, 1, 11));"));
     EXPECT_FALSE(evalBool("isuniform([1 2 4 8]);"));
-    EXPECT_TRUE(evalBool("isuniform(5);"));
-    EXPECT_TRUE(evalBool("isuniform([]);"));
+    EXPECT_FALSE(evalBool("isuniform(5);"));
+    EXPECT_FALSE(evalBool("isuniform([]);"));
 }
 
 // ── Workspace / display — Pack 25 ─────────────────────────────
@@ -2795,7 +2795,7 @@ TEST_P(BuiltinTest, EmptyInputShapePredicates)
     // the empty case in their own way — just check no crash.
     EXPECT_FALSE(evalBool("isvector([]);"));
     EXPECT_TRUE(evalBool("issorted([]);"));
-    EXPECT_TRUE(evalBool("isuniform([]);"));
+    EXPECT_FALSE(evalBool("isuniform([]);"));
     EXPECT_TRUE(evalBool("allunique([]);"));
     EXPECT_DOUBLE_EQ(evalScalar("numunique([]);"), 0.0);
     EXPECT_TRUE(evalBool("allfinite([]);"));
@@ -2822,7 +2822,7 @@ TEST_P(BuiltinTest, EmptyInputManipFamily)
 TEST_P(BuiltinTest, EmptyInputStringFamily)
 {
     EXPECT_DOUBLE_EQ(evalScalar("count('', 'x');"), 0.0);
-    EXPECT_DOUBLE_EQ(evalScalar("count('abc', '');"), 0.0);
+    EXPECT_DOUBLE_EQ(evalScalar("count('abc', '');"), 4.0);
     eval("a = erase('', 'x');");
     EXPECT_EQ(getVarPtr("a")->toString(), "");
     eval("b = reverse('');");

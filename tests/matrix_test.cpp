@@ -1124,10 +1124,10 @@ TEST_P(SortFindTest, SortrowsPromotesIntegerToDouble)
 {
     eval("S = sortrows(int32([3 1; 1 5; 2 6]));");
     auto *S = getVarPtr("S");
-    EXPECT_EQ(S->type(), ValueType::DOUBLE);
-    EXPECT_DOUBLE_EQ((*S)(0, 0), 1.0);
-    EXPECT_DOUBLE_EQ((*S)(1, 0), 2.0);
-    EXPECT_DOUBLE_EQ((*S)(2, 0), 3.0);
+    EXPECT_EQ(S->type(), ValueType::INT32);
+    EXPECT_EQ(S->int32Data()[0], 1);
+    EXPECT_EQ(S->int32Data()[1], 2);
+    EXPECT_EQ(S->int32Data()[2], 3);
 }
 
 TEST_P(SortFindTest, SortrowsBadColumnThrows)

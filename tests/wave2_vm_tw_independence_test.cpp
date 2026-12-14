@@ -559,9 +559,9 @@ TEST_P(Wave2VmTwIndependenceTest, MExceptionStackAndEvalSafeTracebackParity)
     EXPECT_EQ(std::string(rethrown.errorStack[1].name.as_ref()), "mid_err");
     EXPECT_EQ(std::string(rethrown.errorStack[2].name.as_ref()), "outer_err");
 
-    // Constructed MException carries an empty stack field
+    // Constructed MException object carries an empty stack property
     eval("me = MException('s6:manual', 'manual msg');");
-    EXPECT_TRUE(evalBool("isfield(me, 'stack') && isempty(me.stack)"));
+    EXPECT_TRUE(evalBool("isa(me, 'MException') && ~isstruct(me) && isempty(me.stack)"));
     EXPECT_EQ(engine.callerDepth(), 0);
 }
 

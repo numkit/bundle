@@ -64,15 +64,89 @@ private:
     keel::OsSignalGuard guard_;
 };
 
+bool lineHasMatlabContinuation(keel::StringRef line) noexcept
+{
+    bool inDQuote = false;
+    bool inSQuote = false;
+    for (keel::usize i = 0; i < line.size(); ++i) {
+        const char c = line[i];
+        if (inDQuote) {
+            if (c == '"') {
+                if (i + 1 < line.size() && line[i + 1] == '"')
+                    ++i;
+                else
+                    inDQuote = false;
+            }
+            continue;
+        }
+        if (inSQuote) {
+            if (c == '\'') {
+                if (i + 1 < line.size() && line[i + 1] == '\'')
+                    ++i;
+                else
+                    inSQuote = false;
+            }
+            continue;
+        }
+        if (c == '%')
+            return false;
+        if (c == '"') {
+            inDQuote = true;
+            continue;
+        }
+        if (c == '\'') {
+            const bool isTranspose = (i > 0) &&
+                (keel::is_ascii_alnum(line[i - 1]) || line[i - 1] == '_' ||
+                 line[i - 1] == ')' || line[i - 1] == ']' || line[i - 1] == '}' || line[i - 1] == '.');
+            if (!isTranspose)
+                inSQuote = true;
+            continue;
+        }
+        if (c == '.' && i + 2 < line.size() && line[i + 1] == '.' && line[i + 2] == '.')
+            return true;
+    }
+    return false;
+}
+
+bool hasUnclosedMatlabBlockComment(keel::StringRef src) noexcept
+{
+    keel::i32 depth = 0;
+    keel::usize start = 0;
+    auto checkLine = [&](keel::StringRef line) noexcept {
+        while (!line.empty() && (line.back() == '\r' || line.back() == ' ' || line.back() == '\t'))
+            line.remove_suffix(1);
+        while (!line.empty() && (line.front() == ' ' || line.front() == '\t'))
+            line.remove_prefix(1);
+        if (line == "%{")
+            ++depth;
+        else if (line == "%}" && depth > 0)
+            --depth;
+    };
+    for (keel::usize i = 0; i < src.size(); ++i) {
+        if (src[i] == '\n') {
+            checkLine(src.substr(start, i - start));
+            start = i + 1;
+        }
+    }
+    checkLine(src.substr(start));
+    return depth > 0;
+}
+
 // Decide whether the accumulated buffer is still waiting for more input.
 bool isIncompleteInput(keel::StringRef src)
 {
+    if (hasUnclosedMatlabBlockComment(src))
+        return true;
+
     keel::i32 bracket = 0;
     keel::i32 blockOpen = 0;
     try {
         Lexer lex(src);
         const auto toks = lex.tokenize();
+        bool prevWasDot = false;
         for (const auto &t : toks) {
+            if (t.type == TokenType::COMMENT)
+                continue;
             switch (t.type) {
             case TokenType::LPAREN:
             case TokenType::LBRACKET:
@@ -82,7 +156,8 @@ bool isIncompleteInput(keel::StringRef src)
             case TokenType::RPAREN:
             case TokenType::RBRACKET:
             case TokenType::RBRACE:
-                --bracket;
+                if (bracket > 0)
+                    --bracket;
                 break;
             case TokenType::KW_IF:
             case TokenType::KW_FOR:
@@ -91,15 +166,28 @@ bool isIncompleteInput(keel::StringRef src)
             case TokenType::KW_SWITCH:
             case TokenType::KW_TRY:
             case TokenType::KW_CLASSDEF:
-                ++blockOpen;
+                if (bracket == 0 && !prevWasDot)
+                    ++blockOpen;
                 break;
             case TokenType::KW_END:
-                if (blockOpen > 0)
+                if (bracket == 0 && !prevWasDot && blockOpen > 0)
                     --blockOpen;
+                break;
+            case TokenType::IDENTIFIER:
+                if (bracket == 0 && !prevWasDot) {
+                    if (t.value == "spmd") {
+                        ++blockOpen;
+                    } else if (blockOpen > 0 &&
+                               (t.value == "arguments" || t.value == "properties" ||
+                                t.value == "methods" || t.value == "events" || t.value == "enumeration")) {
+                        ++blockOpen;
+                    }
+                }
                 break;
             default:
                 break;
             }
+            prevWasDot = (t.type == TokenType::DOT);
         }
     } catch (...) {
         return false;
@@ -108,14 +196,12 @@ bool isIncompleteInput(keel::StringRef src)
     if (bracket > 0 || blockOpen > 0)
         return true;
 
-    keel::usize i = src.size();
-    while (i > 0 && (src[i - 1] == ' ' || src[i - 1] == '\t' ||
-                     src[i - 1] == '\r' || src[i - 1] == '\n'))
-        --i;
-    if (i >= 3 && src.substr(i - 3, 3) == "...")
-        return true;
-
-    return false;
+    keel::StringRef trimmed = src;
+    while (!trimmed.empty() && (trimmed.back() == '\n' || trimmed.back() == '\r'))
+        trimmed.remove_suffix(1);
+    const keel::usize lastNl = trimmed.rfind('\n');
+    const keel::StringRef lastLine = (lastNl == keel::StringRef::npos) ? trimmed : trimmed.substr(lastNl + 1);
+    return lineHasMatlabContinuation(lastLine);
 }
 
 void reportError(const Engine::EvalResult &r, keel::StringRef prefix)

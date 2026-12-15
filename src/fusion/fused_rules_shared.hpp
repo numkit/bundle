@@ -19,6 +19,7 @@
 #include <numkit/core/engine.hpp>
 #include <numkit/core/fusion_rule.hpp>
 #include <numkit/value/value.hpp>
+#include <numkit/value/vm_fast.hpp>
 #include <numkit/value/value_factory.hpp> // numkit::createLikeUninit
 
 #include "fusion/fused_rules_expr.hpp"
@@ -52,9 +53,9 @@ inline bool isFusibleSingleArray(const Value &v) {
 
 inline void allocOrStealFused(Value &out, const Value &src, ValueType vt,
                               keel::Allocator *mr, const Value *src2 = nullptr) {
-    if (out.isHeapType(vt) && out.heapRefCount() == 1 && out.dims() == src.dims()
-        && (!src.hasHeap() || out.rawData() != src.rawData())
-        && (!src2 || !src2->hasHeap() || out.rawData() != src2->rawData())) {
+    if (vm::isHeapType(out, vt) && vm::heapRefCount(out) == 1 && out.dims() == src.dims()
+        && (!vm::hasHeap(src) || out.rawData() != src.rawData())
+        && (!src2 || !vm::hasHeap(*src2) || out.rawData() != src2->rawData())) {
         return;
     }
     out = numkit::createLikeUninit(src, vt, mr);

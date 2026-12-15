@@ -818,11 +818,11 @@ T *prepareOutputBuffer(const TreePlan &plan, const Value *operands, const Value 
         return nullptr;
 
     const Dims &targetDims = primaryVal.dims();
-    if (!(out.isHeapType(vt) && out.heapRefCount() == 1 && out.dims() == targetDims)) {
+    if (!(vm::isHeapType(out, vt) && vm::heapRefCount(out) == 1 && out.dims() == targetDims)) {
         out = numkit::createLikeUninit(primaryVal, vt, mr);
     } else {
         for (keel::usize k = 0u; k < plan.nOperands; ++k) {
-            if (operands[k].hasHeap() && operands[k].rawData() == out.rawData()) {
+            if (vm::hasHeap(operands[k]) && operands[k].rawData() == out.rawData()) {
                 aliasesInput = true;
                 break;
             }

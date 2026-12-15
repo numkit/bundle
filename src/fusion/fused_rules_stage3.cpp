@@ -506,8 +506,8 @@ void registerFusionRulesStage3(Engine &engine) {
                 if (n != 2) return false;
                 const Value &xVal = ops[0];
                 const Value &cVal = ops[1];
-                const bool isDbl = xVal.isHeapDouble() && isRealDoubleScalar(cVal);
-                const bool isSgl = xVal.isHeapType(ValueType::SINGLE)
+                const bool isDbl = vm::isHeapDouble(xVal) && isRealDoubleScalar(cVal);
+                const bool isSgl = vm::isHeapType(xVal, ValueType::SINGLE)
                                    && cVal.isScalar() && !cVal.isComplex()
                                    && (cVal.type() == ValueType::DOUBLE || cVal.type() == ValueType::SINGLE);
                 if (!isDbl && !isSgl)
@@ -567,7 +567,7 @@ void registerFusionRulesStage3(Engine &engine) {
                 };
 
                 if (isDbl)
-                    return runFilterTyped(xVal.doubleDataFast(), ValueType::DOUBLE);
+                    return runFilterTyped(vm::doubleDataFast(xVal), ValueType::DOUBLE);
                 return runFilterTyped(xVal.singleData(), ValueType::SINGLE);
             };
             engine.addFusionRule(keel::move(r));

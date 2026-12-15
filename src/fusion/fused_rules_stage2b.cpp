@@ -89,8 +89,8 @@ bool execEulerExpProd(const Value *ops, keel::usize n, Value &out,
             if (!aOk || !bOk) return false;
             if (A.type() != cxVt && B.type() != cxVt) return false;
 
-            if (out.isHeapType(cxVt)
-                && out.heapRefCount() == 1 && out.dims().ndim() == 2
+            if (vm::isHeapType(out, cxVt)
+                && vm::heapRefCount(out) == 1 && out.dims().ndim() == 2
                 && out.dims().rows() == M && out.dims().cols() == N
                 && out.rawData() != A.rawData() && out.rawData() != B.rawData()) {
                 // reuse out
@@ -330,8 +330,8 @@ void registerFusionRulesStage2(Engine &engine) {
                 out = Value::complexScalar(0.0, 0.0, mr);
                 return true;
             }
-            if (out.isHeapType(ValueType::COMPLEX)
-                && out.heapRefCount() == 1 && out.dims() == targetD) {
+            if (vm::isHeapType(out, ValueType::COMPLEX)
+                && vm::heapRefCount(out) == 1 && out.dims() == targetD) {
                 keel::mem_zero(out.complexDataMut(), targetD.numel() * sizeof(keel::c64));
                 return true;
             }
@@ -403,7 +403,7 @@ void registerFusionRulesStage2(Engine &engine) {
                     const R *pb0 = b0.isScalar() ? nullptr : b0.data<R>();
                     const R *pa1 = a1.isScalar() ? nullptr : a1.data<R>();
                     const R *pb1 = b1.isScalar() ? nullptr : b1.data<R>();
-                    if (!out.isHeapType(reVt) || out.heapRefCount() != 1 || out.dims() != *shape
+                    if (!vm::isHeapType(out, reVt) || vm::heapRefCount(out) != 1 || out.dims() != *shape
                         || out.rawData() == pa0 || out.rawData() == pb0
                         || out.rawData() == pa1 || out.rawData() == pb1) {
                         out = numkit::createForDimsUninit(*shape, reVt, mr);
@@ -445,8 +445,8 @@ void registerFusionRulesStage2(Engine &engine) {
                 const C *cb1 = (!b1.isScalar() && b1.type() == cxVt) ? b1.data<C>() : nullptr;
                 const R *rb1 = (!b1.isScalar() && b1.type() == reVt) ? b1.data<R>() : nullptr;
 
-                if (!out.isHeapType(cxVt)
-                    || out.heapRefCount() != 1 || out.dims() != *shape
+                if (!vm::isHeapType(out, cxVt)
+                    || vm::heapRefCount(out) != 1 || out.dims() != *shape
                     || out.rawData() == a0.rawData() || out.rawData() == b0.rawData()
                     || out.rawData() == a1.rawData() || out.rawData() == b1.rawData()) {
                     out = numkit::createForDimsUninit(*shape, cxVt, mr);

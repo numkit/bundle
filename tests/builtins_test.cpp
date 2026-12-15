@@ -9,6 +9,7 @@
 #include <numkit/value/object.hpp>
 #include <numkit/value/cell_ops.hpp>
 #include <numkit/value/string_ops.hpp>
+#include <numkit/value/coercions.hpp>
 #include <keel/math.h>
 #include <cstring>
 #include <fstream>
@@ -27,7 +28,7 @@ TEST_P(BuiltinTest, Zeros)
     EXPECT_EQ(rows(*A), 2u);
     EXPECT_EQ(cols(*A), 3u);
     for (keel::usize i = 0; i < A->numel(); ++i)
-        EXPECT_DOUBLE_EQ(A->doubleData()[i], 0.0);
+        EXPECT_DOUBLE_EQ(A->data<keel::f64>()[i], 0.0);
 }
 
 TEST_P(BuiltinTest, Ones)
@@ -35,7 +36,7 @@ TEST_P(BuiltinTest, Ones)
     eval("A = ones(2, 2);");
     auto *A = getVarPtr("A");
     for (keel::usize i = 0; i < A->numel(); ++i)
-        EXPECT_DOUBLE_EQ(A->doubleData()[i], 1.0);
+        EXPECT_DOUBLE_EQ(A->data<keel::f64>()[i], 1.0);
 }
 
 TEST_P(BuiltinTest, Eye)
@@ -63,7 +64,7 @@ TEST_P(BuiltinTest, OnesVectorArg)
     auto *A = getVarPtr("A");
     EXPECT_EQ(rows(*A), 3u);
     EXPECT_EQ(cols(*A), 4u);
-    EXPECT_DOUBLE_EQ(A->doubleData()[0], 1.0);
+    EXPECT_DOUBLE_EQ(A->data<keel::f64>()[0], 1.0);
 }
 
 TEST_P(BuiltinTest, RandVectorArg)
@@ -162,8 +163,8 @@ TEST_P(BuiltinTest, SizeReturnsRowVector)
     auto *s = getVarPtr("s");
     EXPECT_EQ(rows(*s), 1u);
     EXPECT_EQ(cols(*s), 2u);
-    EXPECT_DOUBLE_EQ(s->doubleData()[0], 3.0);
-    EXPECT_DOUBLE_EQ(s->doubleData()[1], 5.0);
+    EXPECT_DOUBLE_EQ(s->data<keel::f64>()[0], 3.0);
+    EXPECT_DOUBLE_EQ(s->data<keel::f64>()[1], 5.0);
 }
 
 TEST_P(BuiltinTest, SizeScalar)
@@ -173,32 +174,32 @@ TEST_P(BuiltinTest, SizeScalar)
     auto *s = getVarPtr("s");
     EXPECT_EQ(rows(*s), 1u);
     EXPECT_EQ(cols(*s), 2u);
-    EXPECT_DOUBLE_EQ(s->doubleData()[0], 1.0);
-    EXPECT_DOUBLE_EQ(s->doubleData()[1], 1.0);
+    EXPECT_DOUBLE_EQ(s->data<keel::f64>()[0], 1.0);
+    EXPECT_DOUBLE_EQ(s->data<keel::f64>()[1], 1.0);
 }
 
 TEST_P(BuiltinTest, SizeRowVector)
 {
     eval("s = size([1 2 3 4]);");
     auto *s = getVarPtr("s");
-    EXPECT_DOUBLE_EQ(s->doubleData()[0], 1.0);
-    EXPECT_DOUBLE_EQ(s->doubleData()[1], 4.0);
+    EXPECT_DOUBLE_EQ(s->data<keel::f64>()[0], 1.0);
+    EXPECT_DOUBLE_EQ(s->data<keel::f64>()[1], 4.0);
 }
 
 TEST_P(BuiltinTest, SizeColumnVector)
 {
     eval("s = size([1; 2; 3]);");
     auto *s = getVarPtr("s");
-    EXPECT_DOUBLE_EQ(s->doubleData()[0], 3.0);
-    EXPECT_DOUBLE_EQ(s->doubleData()[1], 1.0);
+    EXPECT_DOUBLE_EQ(s->data<keel::f64>()[0], 3.0);
+    EXPECT_DOUBLE_EQ(s->data<keel::f64>()[1], 1.0);
 }
 
 TEST_P(BuiltinTest, SizeEmptyMatrix)
 {
     eval("s = size([]);");
     auto *s = getVarPtr("s");
-    EXPECT_DOUBLE_EQ(s->doubleData()[0], 0.0);
-    EXPECT_DOUBLE_EQ(s->doubleData()[1], 0.0);
+    EXPECT_DOUBLE_EQ(s->data<keel::f64>()[0], 0.0);
+    EXPECT_DOUBLE_EQ(s->data<keel::f64>()[1], 0.0);
 }
 
 TEST_P(BuiltinTest, SizeDimBeyondNdims)
@@ -221,8 +222,8 @@ TEST_P(BuiltinTest, SizeString)
     // size of a string → [1, length]
     eval("s = size('hello');");
     auto *s = getVarPtr("s");
-    EXPECT_DOUBLE_EQ(s->doubleData()[0], 1.0);
-    EXPECT_DOUBLE_EQ(s->doubleData()[1], 5.0);
+    EXPECT_DOUBLE_EQ(s->data<keel::f64>()[0], 1.0);
+    EXPECT_DOUBLE_EQ(s->data<keel::f64>()[1], 5.0);
 }
 
 TEST_P(BuiltinTest, Length)
@@ -292,9 +293,9 @@ TEST_P(BuiltinTest, HyperbolicVector)
     auto *v = getVarPtr("v");
     ASSERT_NE(v, nullptr);
     EXPECT_EQ(v->numel(), 3u);
-    EXPECT_NEAR(v->doubleData()[0], 0.0, 1e-12);
-    EXPECT_NEAR(v->doubleData()[1],  1.1752011936438014, 1e-12);
-    EXPECT_NEAR(v->doubleData()[2], -1.1752011936438014, 1e-12);
+    EXPECT_NEAR(v->data<keel::f64>()[0], 0.0, 1e-12);
+    EXPECT_NEAR(v->data<keel::f64>()[1],  1.1752011936438014, 1e-12);
+    EXPECT_NEAR(v->data<keel::f64>()[2], -1.1752011936438014, 1e-12);
 }
 
 // ── Degree-input trig ───────────────────────────────────────
@@ -727,30 +728,30 @@ TEST_P(BuiltinTest, IsstrpropAndFamily)
     eval("a = isstrprop('aB1!', 'alpha');");
     auto *a = getVarPtr("a");
     ASSERT_EQ(a->numel(), 4u);
-    EXPECT_EQ(a->logicalData()[0], 1);   // a
-    EXPECT_EQ(a->logicalData()[1], 1);   // B
-    EXPECT_EQ(a->logicalData()[2], 0);   // 1
-    EXPECT_EQ(a->logicalData()[3], 0);   // !
+    EXPECT_EQ(a->logicalSpan().data()[0], 1);   // a
+    EXPECT_EQ(a->logicalSpan().data()[1], 1);   // B
+    EXPECT_EQ(a->logicalSpan().data()[2], 0);   // 1
+    EXPECT_EQ(a->logicalSpan().data()[3], 0);   // !
 
     eval("d = isstrprop('a1B2', 'digit');");
     auto *d = getVarPtr("d");
-    EXPECT_EQ(d->logicalData()[0], 0);
-    EXPECT_EQ(d->logicalData()[1], 1);
-    EXPECT_EQ(d->logicalData()[2], 0);
-    EXPECT_EQ(d->logicalData()[3], 1);
+    EXPECT_EQ(d->logicalSpan().data()[0], 0);
+    EXPECT_EQ(d->logicalSpan().data()[1], 1);
+    EXPECT_EQ(d->logicalSpan().data()[2], 0);
+    EXPECT_EQ(d->logicalSpan().data()[3], 1);
 
     // isletter / isspace shortcuts.
     eval("L = isletter('a B 1');");
     auto *L = getVarPtr("L");
-    EXPECT_EQ(L->logicalData()[0], 1);
-    EXPECT_EQ(L->logicalData()[1], 0);   // space
-    EXPECT_EQ(L->logicalData()[2], 1);
+    EXPECT_EQ(L->logicalSpan().data()[0], 1);
+    EXPECT_EQ(L->logicalSpan().data()[1], 0);   // space
+    EXPECT_EQ(L->logicalSpan().data()[2], 1);
 
     eval("S = isspace('a b\tc');");
     auto *S = getVarPtr("S");
-    EXPECT_EQ(S->logicalData()[0], 0);   // a
-    EXPECT_EQ(S->logicalData()[1], 1);   // space
-    EXPECT_EQ(S->logicalData()[3], 1);   // tab
+    EXPECT_EQ(S->logicalSpan().data()[0], 0);   // a
+    EXPECT_EQ(S->logicalSpan().data()[1], 1);   // space
+    EXPECT_EQ(S->logicalSpan().data()[3], 1);   // tab
 }
 
 // ── Optimization — Pack 20 ────────────────────────────────────────────────
@@ -772,8 +773,8 @@ TEST_P(BuiltinTest, FminsearchVector)
     eval("y = fminsearch(@(v) (v(1)-1)^2 + 10*(v(2)-2)^2, [0 0]);");
     auto *y = getVarPtr("y");
     ASSERT_EQ(y->numel(), 2u);
-    EXPECT_NEAR(y->doubleData()[0], 1.0, 1e-3);
-    EXPECT_NEAR(y->doubleData()[1], 2.0, 1e-3);
+    EXPECT_NEAR(y->data<keel::f64>()[0], 1.0, 1e-3);
+    EXPECT_NEAR(y->data<keel::f64>()[1], 2.0, 1e-3);
 }
 
 // fminsearch convergence accuracy: enforcing TolX (simplex size) as well as
@@ -784,18 +785,18 @@ TEST_P(BuiltinTest, FminsearchConvergenceAccuracy)
     eval("r = fminsearch(@(v) 100*(v(2)-v(1)^2)^2 + (1-v(1))^2, [-1.2 1]);");
     auto *r = getVarPtr("r");
     ASSERT_EQ(r->numel(), 2u);
-    EXPECT_NEAR(r->doubleData()[0], 1.0, 1e-3);
-    EXPECT_NEAR(r->doubleData()[1], 1.0, 1e-3);
+    EXPECT_NEAR(r->data<keel::f64>()[0], 1.0, 1e-3);
+    EXPECT_NEAR(r->data<keel::f64>()[1], 1.0, 1e-3);
     // a simple quadratic reaches ~1e-4 now (was ~1e-2)
     eval("q = fminsearch(@(v) (v(1)-1)^2 + (v(2)-2)^2, [0 0]);");
     auto *q = getVarPtr("q");
-    EXPECT_NEAR(q->doubleData()[0], 1.0, 1e-3);
-    EXPECT_NEAR(q->doubleData()[1], 2.0, 1e-3);
+    EXPECT_NEAR(q->data<keel::f64>()[0], 1.0, 1e-3);
+    EXPECT_NEAR(q->data<keel::f64>()[1], 2.0, 1e-3);
     // a tighter explicit tol is still honoured
     eval("t = fminsearch(@(v) (v(1)-3)^2 + (v(2)+1)^2, [0 0], 1e-8);");
     auto *t = getVarPtr("t");
-    EXPECT_NEAR(t->doubleData()[0],  3.0, 1e-5);
-    EXPECT_NEAR(t->doubleData()[1], -1.0, 1e-5);
+    EXPECT_NEAR(t->data<keel::f64>()[0],  3.0, 1e-5);
+    EXPECT_NEAR(t->data<keel::f64>()[1], -1.0, 1e-5);
 }
 
 // [x, fval, exitflag] multi-output for fzero / fminbnd / fminsearch.
@@ -823,8 +824,8 @@ TEST_P(BuiltinTest, FminsearchFvalExitflag)
     eval("[x, fval, ef] = fs(@(v) (v(1)-1)^2 + (v(2)-2)^2, [0 0]);");
     auto *x = getVarPtr("x");
     ASSERT_EQ(x->numel(), 2u);
-    EXPECT_NEAR(x->doubleData()[0], 1.0, 1e-2);
-    EXPECT_NEAR(x->doubleData()[1], 2.0, 1e-2);
+    EXPECT_NEAR(x->data<keel::f64>()[0], 1.0, 1e-2);
+    EXPECT_NEAR(x->data<keel::f64>()[1], 2.0, 1e-2);
     EXPECT_NEAR(getVar("fval"), 0.0, 1e-3);
     EXPECT_DOUBLE_EQ(getVar("ef"), 1.0);
 }
@@ -1024,9 +1025,9 @@ TEST_P(BuiltinTest, Idivide)
     auto *v = getVarPtr("v");
     ASSERT_EQ(v->numel(), 3u);
     EXPECT_EQ(v->type(), ValueType::INT32);
-    EXPECT_EQ(v->int32Data()[0], 2);   // fix(2.5) = 2
-    EXPECT_EQ(v->int32Data()[1], 5);
-    EXPECT_EQ(v->int32Data()[2], 7);   // fix(7.5) = 7
+    EXPECT_EQ(v->data<keel::i32>()[0], 2);   // fix(2.5) = 2
+    EXPECT_EQ(v->data<keel::i32>()[1], 5);
+    EXPECT_EQ(v->data<keel::i32>()[2], 7);   // fix(7.5) = 7
 }
 
 TEST_P(BuiltinTest, IdivideRejectsDoubleDouble)
@@ -1060,10 +1061,10 @@ TEST_P(BuiltinTest, PaddataTrimdata)
     eval("p = paddata([1 2 3], 6);");
     auto *p = getVarPtr("p");
     ASSERT_EQ(p->numel(), 6u);
-    EXPECT_DOUBLE_EQ(p->doubleData()[0], 1.0);
-    EXPECT_DOUBLE_EQ(p->doubleData()[2], 3.0);
-    EXPECT_DOUBLE_EQ(p->doubleData()[3], 0.0);
-    EXPECT_DOUBLE_EQ(p->doubleData()[5], 0.0);
+    EXPECT_DOUBLE_EQ(p->data<keel::f64>()[0], 1.0);
+    EXPECT_DOUBLE_EQ(p->data<keel::f64>()[2], 3.0);
+    EXPECT_DOUBLE_EQ(p->data<keel::f64>()[3], 0.0);
+    EXPECT_DOUBLE_EQ(p->data<keel::f64>()[5], 0.0);
     // Already long enough: pass-through.
     eval("p2 = paddata([1 2 3 4 5], 3);");
     EXPECT_EQ(getVarPtr("p2")->numel(), 5u);
@@ -1071,8 +1072,8 @@ TEST_P(BuiltinTest, PaddataTrimdata)
     eval("t = trimdata([1 2 3 4 5], 3);");
     auto *t = getVarPtr("t");
     EXPECT_EQ(t->numel(), 3u);
-    EXPECT_DOUBLE_EQ(t->doubleData()[0], 1.0);
-    EXPECT_DOUBLE_EQ(t->doubleData()[2], 3.0);
+    EXPECT_DOUBLE_EQ(t->data<keel::f64>()[0], 1.0);
+    EXPECT_DOUBLE_EQ(t->data<keel::f64>()[2], 3.0);
 
     // resize covers both: pad to 6, trim to 2.
     eval("r = resize([1 2 3], 6);");
@@ -1098,15 +1099,15 @@ TEST_P(BuiltinTest, Freqspace)
     eval("f = freqspace(4);");
     auto *f = getVarPtr("f");
     ASSERT_EQ(f->numel(), 3u);
-    EXPECT_NEAR(f->doubleData()[0], 0.0, 1e-12);
-    EXPECT_NEAR(f->doubleData()[1], 0.5, 1e-12);
-    EXPECT_NEAR(f->doubleData()[2], 1.0, 1e-12);
+    EXPECT_NEAR(f->data<keel::f64>()[0], 0.0, 1e-12);
+    EXPECT_NEAR(f->data<keel::f64>()[1], 0.5, 1e-12);
+    EXPECT_NEAR(f->data<keel::f64>()[2], 1.0, 1e-12);
     // 'whole' returns n elements on [0, 2-2/n].
     eval("g = freqspace(4, 'whole');");
     auto *g = getVarPtr("g");
     ASSERT_EQ(g->numel(), 4u);
-    EXPECT_NEAR(g->doubleData()[0], 0.0, 1e-12);
-    EXPECT_NEAR(g->doubleData()[3], 1.5, 1e-12);
+    EXPECT_NEAR(g->data<keel::f64>()[0], 0.0, 1e-12);
+    EXPECT_NEAR(g->data<keel::f64>()[3], 1.5, 1e-12);
 }
 
 TEST_P(BuiltinTest, HeadTail)
@@ -1115,14 +1116,14 @@ TEST_P(BuiltinTest, HeadTail)
     eval("h = head(A);");  // default n = min(8, 10) = 8
     auto *h = getVarPtr("h");
     EXPECT_EQ(h->numel(), 8u);
-    EXPECT_DOUBLE_EQ(h->doubleData()[0], 1.0);
-    EXPECT_DOUBLE_EQ(h->doubleData()[7], 8.0);
+    EXPECT_DOUBLE_EQ(h->data<keel::f64>()[0], 1.0);
+    EXPECT_DOUBLE_EQ(h->data<keel::f64>()[7], 8.0);
 
     eval("t = tail(A, 3);");
     auto *t = getVarPtr("t");
     EXPECT_EQ(t->numel(), 3u);
-    EXPECT_DOUBLE_EQ(t->doubleData()[0], 8.0);
-    EXPECT_DOUBLE_EQ(t->doubleData()[2], 10.0);
+    EXPECT_DOUBLE_EQ(t->data<keel::f64>()[0], 8.0);
+    EXPECT_DOUBLE_EQ(t->data<keel::f64>()[2], 10.0);
 }
 
 TEST_P(BuiltinTest, Iskeyword)
@@ -1168,14 +1169,14 @@ TEST_P(BuiltinTest, PolyFromRoots)
     eval("p = poly([1 2]);");
     auto *p = getVarPtr("p");
     ASSERT_EQ(p->numel(), 3u);
-    EXPECT_DOUBLE_EQ(p->doubleData()[0],  1.0);
-    EXPECT_DOUBLE_EQ(p->doubleData()[1], -3.0);
-    EXPECT_DOUBLE_EQ(p->doubleData()[2],  2.0);
+    EXPECT_DOUBLE_EQ(p->data<keel::f64>()[0],  1.0);
+    EXPECT_DOUBLE_EQ(p->data<keel::f64>()[1], -3.0);
+    EXPECT_DOUBLE_EQ(p->data<keel::f64>()[2],  2.0);
     // poly([0]) = [1 0].
     eval("p2 = poly([0]);");
     auto *p2 = getVarPtr("p2");
-    EXPECT_DOUBLE_EQ(p2->doubleData()[0], 1.0);
-    EXPECT_DOUBLE_EQ(p2->doubleData()[1], 0.0);
+    EXPECT_DOUBLE_EQ(p2->data<keel::f64>()[0], 1.0);
+    EXPECT_DOUBLE_EQ(p2->data<keel::f64>()[1], 0.0);
 }
 
 TEST_P(BuiltinTest, Polyvalm)
@@ -1201,15 +1202,15 @@ TEST_P(BuiltinTest, Polydiv)
     auto *q = getVarPtr("q");
     auto *r = getVarPtr("r");
     ASSERT_EQ(q->numel(), 3u);
-    EXPECT_DOUBLE_EQ(q->doubleData()[0], 1.0);
-    EXPECT_DOUBLE_EQ(q->doubleData()[1], 1.0);
-    EXPECT_DOUBLE_EQ(q->doubleData()[2], 1.0);
-    EXPECT_DOUBLE_EQ(r->doubleData()[0], 0.0);
+    EXPECT_DOUBLE_EQ(q->data<keel::f64>()[0], 1.0);
+    EXPECT_DOUBLE_EQ(q->data<keel::f64>()[1], 1.0);
+    EXPECT_DOUBLE_EQ(q->data<keel::f64>()[2], 1.0);
+    EXPECT_DOUBLE_EQ(r->data<keel::f64>()[0], 0.0);
     // (x² + 3x + 2) / (x + 1) = x + 2, remainder 0.
     eval("[q2, r2] = polydiv([1 3 2], [1 1]);");
     auto *q2 = getVarPtr("q2");
-    EXPECT_DOUBLE_EQ(q2->doubleData()[0], 1.0);
-    EXPECT_DOUBLE_EQ(q2->doubleData()[1], 2.0);
+    EXPECT_DOUBLE_EQ(q2->data<keel::f64>()[0], 1.0);
+    EXPECT_DOUBLE_EQ(q2->data<keel::f64>()[1], 2.0);
 }
 
 // ── Hankel + elliptic — Pack 28 ───────────────────────────────
@@ -1219,14 +1220,14 @@ TEST_P(BuiltinTest, Besselh)
     eval("h = besselh(0, 1, 1);");
     auto *h = getVarPtr("h");
     ASSERT_TRUE(h->isComplex());
-    const auto c = h->toComplex();
+    const auto c = numkit::coerce::toComplex(*h);
     EXPECT_NEAR(c.real(), 0.7651976865579666, 1e-10);  // J_0(1)
     EXPECT_NEAR(c.imag(), 0.0882569642156769, 1e-10);  // Y_0(1)
 
     // H_0^(2)(1) flips Y sign.
     eval("h2 = besselh(0, 2, 1);");
     auto *h2 = getVarPtr("h2");
-    const auto c2 = h2->toComplex();
+    const auto c2 = numkit::coerce::toComplex(*h2);
     EXPECT_NEAR(c2.imag(), -0.0882569642156769, 1e-10);
 }
 
@@ -1292,18 +1293,18 @@ TEST_P(BuiltinTest, Legendre)
     // P_0(x) = 1.
     eval("p = legendre(0, 0.5);");
     auto *p = getVarPtr("p");
-    EXPECT_DOUBLE_EQ(p->doubleData()[0], 1.0);
+    EXPECT_DOUBLE_EQ(p->data<keel::f64>()[0], 1.0);
     // P_1(0.5) = 0.5 (P_1^0); P_1^1(0.5) = -sqrt(1-0.25) ≈ -0.8660254.
     eval("p1 = legendre(1, 0.5);");
     auto *p1 = getVarPtr("p1");
-    EXPECT_NEAR(p1->doubleData()[0],  0.5, 1e-12);
-    EXPECT_NEAR(p1->doubleData()[1], -keel::sqrt(0.75), 1e-12);
+    EXPECT_NEAR(p1->data<keel::f64>()[0],  0.5, 1e-12);
+    EXPECT_NEAR(p1->data<keel::f64>()[1], -keel::sqrt(0.75), 1e-12);
     // P_2(1) = 1 for all m, except P_2^m(1) = 0 for m > 0.
     eval("p2 = legendre(2, 1);");
     auto *p2 = getVarPtr("p2");
-    EXPECT_NEAR(p2->doubleData()[0], 1.0, 1e-12);
-    EXPECT_NEAR(p2->doubleData()[1], 0.0, 1e-12);
-    EXPECT_NEAR(p2->doubleData()[2], 0.0, 1e-12);
+    EXPECT_NEAR(p2->data<keel::f64>()[0], 1.0, 1e-12);
+    EXPECT_NEAR(p2->data<keel::f64>()[1], 0.0, 1e-12);
+    EXPECT_NEAR(p2->data<keel::f64>()[2], 0.0, 1e-12);
 }
 
 // ── Special funcs — Pack 19 ───────────────────────────────────
@@ -1460,9 +1461,9 @@ TEST_P(BuiltinTest, BitSetBitGet)
     eval("v = bitget(15, [1 2 3 4 5]);");
     auto *v = getVarPtr("v");
     ASSERT_EQ(v->numel(), 5u);
-    EXPECT_DOUBLE_EQ(v->doubleData()[0], 1.0);
-    EXPECT_DOUBLE_EQ(v->doubleData()[3], 1.0);
-    EXPECT_DOUBLE_EQ(v->doubleData()[4], 0.0);
+    EXPECT_DOUBLE_EQ(v->data<keel::f64>()[0], 1.0);
+    EXPECT_DOUBLE_EQ(v->data<keel::f64>()[3], 1.0);
+    EXPECT_DOUBLE_EQ(v->data<keel::f64>()[4], 0.0);
 }
 
 // ── Set ops — Pack 16 ─────────────────────────────────────────
@@ -1471,10 +1472,10 @@ TEST_P(BuiltinTest, SetXor)
     eval("v = setxor([1 2 3 4], [3 4 5 6]);");
     auto *v = getVarPtr("v");
     ASSERT_EQ(v->numel(), 4u);
-    EXPECT_DOUBLE_EQ(v->doubleData()[0], 1.0);
-    EXPECT_DOUBLE_EQ(v->doubleData()[1], 2.0);
-    EXPECT_DOUBLE_EQ(v->doubleData()[2], 5.0);
-    EXPECT_DOUBLE_EQ(v->doubleData()[3], 6.0);
+    EXPECT_DOUBLE_EQ(v->data<keel::f64>()[0], 1.0);
+    EXPECT_DOUBLE_EQ(v->data<keel::f64>()[1], 2.0);
+    EXPECT_DOUBLE_EQ(v->data<keel::f64>()[2], 5.0);
+    EXPECT_DOUBLE_EQ(v->data<keel::f64>()[3], 6.0);
     // Disjoint sets → union.
     eval("u = setxor([1 2], [3 4]);");
     EXPECT_EQ(getVarPtr("u")->numel(), 4u);
@@ -1501,17 +1502,17 @@ TEST_P(BuiltinTest, IsmemberTolUniquetol)
     eval("tf = ismembertol([1.0 2.000001 3.0], [1 2 4], 1e-4);");
     auto *tf = getVarPtr("tf");
     ASSERT_EQ(tf->numel(), 3u);
-    EXPECT_EQ(tf->logicalData()[0], 1);   // 1.0 ∈ {1,2,4}
-    EXPECT_EQ(tf->logicalData()[1], 1);   // 2.000001 ≈ 2
-    EXPECT_EQ(tf->logicalData()[2], 0);   // 3.0 not present
+    EXPECT_EQ(tf->logicalSpan().data()[0], 1);   // 1.0 ∈ {1,2,4}
+    EXPECT_EQ(tf->logicalSpan().data()[1], 1);   // 2.000001 ≈ 2
+    EXPECT_EQ(tf->logicalSpan().data()[2], 0);   // 3.0 not present
 
     // Tolerant uniqueness.
     eval("u = uniquetol([1.0 1.0000001 2.0 2.0000001 3.0], 1e-4);");
     auto *u = getVarPtr("u");
     ASSERT_EQ(u->numel(), 3u);
-    EXPECT_NEAR(u->doubleData()[0], 1.0, 1e-3);
-    EXPECT_NEAR(u->doubleData()[1], 2.0, 1e-3);
-    EXPECT_NEAR(u->doubleData()[2], 3.0, 1e-3);
+    EXPECT_NEAR(u->data<keel::f64>()[0], 1.0, 1e-3);
+    EXPECT_NEAR(u->data<keel::f64>()[1], 2.0, 1e-3);
+    EXPECT_NEAR(u->data<keel::f64>()[2], 3.0, 1e-3);
 }
 
 // ── Cell idioms — Pack 15 ─────────────────────────────────────
@@ -1811,9 +1812,9 @@ TEST_P(BuiltinTest, ShiftDimPositive)
     // 3-D: shiftdim(ones(2,3,4), 1) should yield 3×4×2.
     eval("S = size(shiftdim(ones(2,3,4), 1));");
     auto *S = getVarPtr("S");
-    EXPECT_DOUBLE_EQ(S->doubleData()[0], 3.0);
-    EXPECT_DOUBLE_EQ(S->doubleData()[1], 4.0);
-    EXPECT_DOUBLE_EQ(S->doubleData()[2], 2.0);
+    EXPECT_DOUBLE_EQ(S->data<keel::f64>()[0], 3.0);
+    EXPECT_DOUBLE_EQ(S->data<keel::f64>()[1], 4.0);
+    EXPECT_DOUBLE_EQ(S->data<keel::f64>()[2], 2.0);
 }
 
 TEST_P(BuiltinTest, ShiftDimNegativePrepends)
@@ -1822,9 +1823,9 @@ TEST_P(BuiltinTest, ShiftDimNegativePrepends)
     eval("S = size(shiftdim(ones(3,4), -1));");
     auto *S = getVarPtr("S");
     ASSERT_GE(S->numel(), 3u);
-    EXPECT_DOUBLE_EQ(S->doubleData()[0], 1.0);
-    EXPECT_DOUBLE_EQ(S->doubleData()[1], 3.0);
-    EXPECT_DOUBLE_EQ(S->doubleData()[2], 4.0);
+    EXPECT_DOUBLE_EQ(S->data<keel::f64>()[0], 1.0);
+    EXPECT_DOUBLE_EQ(S->data<keel::f64>()[1], 3.0);
+    EXPECT_DOUBLE_EQ(S->data<keel::f64>()[2], 4.0);
 }
 
 TEST_P(BuiltinTest, ShiftDimAuto)
@@ -1862,8 +1863,8 @@ TEST_P(BuiltinTest, OperatorNamedArith)
     eval("v = plus([1 2 3], [10 20 30]);");
     auto *v = getVarPtr("v");
     ASSERT_EQ(v->numel(), 3u);
-    EXPECT_DOUBLE_EQ(v->doubleData()[0], 11.0);
-    EXPECT_DOUBLE_EQ(v->doubleData()[2], 33.0);
+    EXPECT_DOUBLE_EQ(v->data<keel::f64>()[0], 11.0);
+    EXPECT_DOUBLE_EQ(v->data<keel::f64>()[2], 33.0);
 }
 
 TEST_P(BuiltinTest, OperatorNamedCompare)
@@ -1949,8 +1950,8 @@ TEST_P(BuiltinTest, Strfind)
     eval("p = strfind('abcabc', 'b');");
     auto *p = getVarPtr("p");
     ASSERT_EQ(p->numel(), 2u);
-    EXPECT_DOUBLE_EQ(p->doubleData()[0], 2.0);
-    EXPECT_DOUBLE_EQ(p->doubleData()[1], 5.0);
+    EXPECT_DOUBLE_EQ(p->data<keel::f64>()[0], 2.0);
+    EXPECT_DOUBLE_EQ(p->data<keel::f64>()[1], 5.0);
     eval("e = strfind('hello', 'xyz');");
     auto *e = getVarPtr("e");
     EXPECT_TRUE(e->isEmpty());
@@ -1958,8 +1959,8 @@ TEST_P(BuiltinTest, Strfind)
     auto *a = getVarPtr("a");
     // Overlapping matches: positions 1, 2, 3.
     ASSERT_EQ(a->numel(), 3u);
-    EXPECT_DOUBLE_EQ(a->doubleData()[0], 1.0);
-    EXPECT_DOUBLE_EQ(a->doubleData()[2], 3.0);
+    EXPECT_DOUBLE_EQ(a->data<keel::f64>()[0], 1.0);
+    EXPECT_DOUBLE_EQ(a->data<keel::f64>()[2], 3.0);
 }
 
 TEST_P(BuiltinTest, BlanksAndDeblank)
@@ -2147,14 +2148,14 @@ TEST_P(BuiltinTest, Flip)
     auto *v = getVarPtr("v");
     ASSERT_NE(v, nullptr);
     EXPECT_EQ(v->numel(), 4u);
-    EXPECT_DOUBLE_EQ(v->doubleData()[0], 4.0);
-    EXPECT_DOUBLE_EQ(v->doubleData()[3], 1.0);
+    EXPECT_DOUBLE_EQ(v->data<keel::f64>()[0], 4.0);
+    EXPECT_DOUBLE_EQ(v->data<keel::f64>()[3], 1.0);
 
     // Column vector flips along its single non-singleton dim.
     eval("u = flip([10; 20; 30]);");
     auto *u = getVarPtr("u");
-    EXPECT_DOUBLE_EQ(u->doubleData()[0], 30.0);
-    EXPECT_DOUBLE_EQ(u->doubleData()[2], 10.0);
+    EXPECT_DOUBLE_EQ(u->data<keel::f64>()[0], 30.0);
+    EXPECT_DOUBLE_EQ(u->data<keel::f64>()[2], 10.0);
 
     // flip(A, 1) = flipud, flip(A, 2) = fliplr.
     eval("A = [1 2 3; 4 5 6]; B1 = flip(A, 1); B2 = flip(A, 2);");
@@ -2172,12 +2173,12 @@ TEST_P(BuiltinTest, RepelemVector)
     auto *v = getVarPtr("v");
     ASSERT_NE(v, nullptr);
     EXPECT_EQ(v->numel(), 6u);
-    EXPECT_DOUBLE_EQ(v->doubleData()[0], 1.0);
-    EXPECT_DOUBLE_EQ(v->doubleData()[1], 1.0);
-    EXPECT_DOUBLE_EQ(v->doubleData()[2], 2.0);
-    EXPECT_DOUBLE_EQ(v->doubleData()[3], 2.0);
-    EXPECT_DOUBLE_EQ(v->doubleData()[4], 3.0);
-    EXPECT_DOUBLE_EQ(v->doubleData()[5], 3.0);
+    EXPECT_DOUBLE_EQ(v->data<keel::f64>()[0], 1.0);
+    EXPECT_DOUBLE_EQ(v->data<keel::f64>()[1], 1.0);
+    EXPECT_DOUBLE_EQ(v->data<keel::f64>()[2], 2.0);
+    EXPECT_DOUBLE_EQ(v->data<keel::f64>()[3], 2.0);
+    EXPECT_DOUBLE_EQ(v->data<keel::f64>()[4], 3.0);
+    EXPECT_DOUBLE_EQ(v->data<keel::f64>()[5], 3.0);
 }
 
 TEST_P(BuiltinTest, RepelemMatrixBlocks)
@@ -2208,12 +2209,12 @@ TEST_P(BuiltinTest, RepelemCountVector)
     auto *v = getVarPtr("v");
     ASSERT_NE(v, nullptr);
     EXPECT_EQ(v->numel(), 6u);
-    EXPECT_DOUBLE_EQ(v->doubleData()[0], 1.0);
-    EXPECT_DOUBLE_EQ(v->doubleData()[1], 2.0);
-    EXPECT_DOUBLE_EQ(v->doubleData()[2], 2.0);
-    EXPECT_DOUBLE_EQ(v->doubleData()[3], 3.0);
-    EXPECT_DOUBLE_EQ(v->doubleData()[4], 3.0);
-    EXPECT_DOUBLE_EQ(v->doubleData()[5], 3.0);
+    EXPECT_DOUBLE_EQ(v->data<keel::f64>()[0], 1.0);
+    EXPECT_DOUBLE_EQ(v->data<keel::f64>()[1], 2.0);
+    EXPECT_DOUBLE_EQ(v->data<keel::f64>()[2], 2.0);
+    EXPECT_DOUBLE_EQ(v->data<keel::f64>()[3], 3.0);
+    EXPECT_DOUBLE_EQ(v->data<keel::f64>()[4], 3.0);
+    EXPECT_DOUBLE_EQ(v->data<keel::f64>()[5], 3.0);
 }
 
 TEST_P(BuiltinTest, RepelemCountVectorZeroDropsElement)
@@ -2224,9 +2225,9 @@ TEST_P(BuiltinTest, RepelemCountVectorZeroDropsElement)
     ASSERT_NE(c, nullptr);
     EXPECT_EQ(rows(*c), 3u);
     EXPECT_EQ(cols(*c), 1u);
-    EXPECT_DOUBLE_EQ(c->doubleData()[0], 1.0);
-    EXPECT_DOUBLE_EQ(c->doubleData()[1], 1.0);
-    EXPECT_DOUBLE_EQ(c->doubleData()[2], 3.0);
+    EXPECT_DOUBLE_EQ(c->data<keel::f64>()[0], 1.0);
+    EXPECT_DOUBLE_EQ(c->data<keel::f64>()[1], 1.0);
+    EXPECT_DOUBLE_EQ(c->data<keel::f64>()[2], 3.0);
 }
 
 TEST_P(BuiltinTest, RepelemMatrixScalarRowVectorCol)
@@ -2283,12 +2284,12 @@ TEST_P(BuiltinTest, Sub2IndIndSub)
     eval("[r2, c2] = ind2sub([3 4], [1 8 12]);");
     auto *r2 = getVarPtr("r2");
     auto *c2 = getVarPtr("c2");
-    EXPECT_DOUBLE_EQ(r2->doubleData()[0], 1.0);
-    EXPECT_DOUBLE_EQ(c2->doubleData()[0], 1.0);
-    EXPECT_DOUBLE_EQ(r2->doubleData()[1], 2.0);
-    EXPECT_DOUBLE_EQ(c2->doubleData()[1], 3.0);
-    EXPECT_DOUBLE_EQ(r2->doubleData()[2], 3.0);
-    EXPECT_DOUBLE_EQ(c2->doubleData()[2], 4.0);
+    EXPECT_DOUBLE_EQ(r2->data<keel::f64>()[0], 1.0);
+    EXPECT_DOUBLE_EQ(c2->data<keel::f64>()[0], 1.0);
+    EXPECT_DOUBLE_EQ(r2->data<keel::f64>()[1], 2.0);
+    EXPECT_DOUBLE_EQ(c2->data<keel::f64>()[1], 3.0);
+    EXPECT_DOUBLE_EQ(r2->data<keel::f64>()[2], 3.0);
+    EXPECT_DOUBLE_EQ(c2->data<keel::f64>()[2], 4.0);
 
     // 3-D: siz=[2 3 4], (2, 1, 3) → ind = (3-1)*6 + (1-1)*2 + 2 = 14.
     EXPECT_DOUBLE_EQ(evalScalar("sub2ind([2 3 4], 2, 1, 3);"), 14.0);
@@ -2326,12 +2327,12 @@ TEST_P(BuiltinTest, CartPolVectorized)
     auto *r = getVarPtr("r");
     ASSERT_EQ(t->numel(), 3u);
     ASSERT_EQ(r->numel(), 3u);
-    EXPECT_NEAR(t->doubleData()[0], keel::atan2(4.0, 3.0), 1e-12);
-    EXPECT_NEAR(t->doubleData()[1], keel::kPi / 2,             1e-12);
-    EXPECT_NEAR(t->doubleData()[2], keel::kPi,                 1e-12);
-    EXPECT_NEAR(r->doubleData()[0], 5.0, 1e-12);
-    EXPECT_NEAR(r->doubleData()[1], 1.0, 1e-12);
-    EXPECT_NEAR(r->doubleData()[2], 1.0, 1e-12);
+    EXPECT_NEAR(t->data<keel::f64>()[0], keel::atan2(4.0, 3.0), 1e-12);
+    EXPECT_NEAR(t->data<keel::f64>()[1], keel::kPi / 2,             1e-12);
+    EXPECT_NEAR(t->data<keel::f64>()[2], keel::kPi,                 1e-12);
+    EXPECT_NEAR(r->data<keel::f64>()[0], 5.0, 1e-12);
+    EXPECT_NEAR(r->data<keel::f64>()[1], 1.0, 1e-12);
+    EXPECT_NEAR(r->data<keel::f64>()[2], 1.0, 1e-12);
 }
 
 TEST_P(BuiltinTest, Floor)
@@ -2428,18 +2429,18 @@ TEST_P(BuiltinTest, BasicLogspace)
     auto *x = getVarPtr("x");
     ASSERT_NE(x, nullptr);
     EXPECT_EQ(x->numel(), 4u);
-    EXPECT_NEAR(x->doubleData()[0], 1.0, 1e-10);
-    EXPECT_NEAR(x->doubleData()[1], 10.0, 1e-10);
-    EXPECT_NEAR(x->doubleData()[2], 100.0, 1e-10);
-    EXPECT_NEAR(x->doubleData()[3], 1000.0, 1e-10);
+    EXPECT_NEAR(x->data<keel::f64>()[0], 1.0, 1e-10);
+    EXPECT_NEAR(x->data<keel::f64>()[1], 10.0, 1e-10);
+    EXPECT_NEAR(x->data<keel::f64>()[2], 100.0, 1e-10);
+    EXPECT_NEAR(x->data<keel::f64>()[3], 1000.0, 1e-10);
 }
 
 TEST_P(BuiltinTest, LogspaceTwoPoints)
 {
     eval("x = logspace(1, 2, 2);");
     auto *x = getVarPtr("x");
-    EXPECT_NEAR(x->doubleData()[0], 10.0, 1e-10);
-    EXPECT_NEAR(x->doubleData()[1], 100.0, 1e-10);
+    EXPECT_NEAR(x->data<keel::f64>()[0], 10.0, 1e-10);
+    EXPECT_NEAR(x->data<keel::f64>()[1], 100.0, 1e-10);
 }
 
 TEST_P(BuiltinTest, LogspaceDefaultN)
@@ -2447,8 +2448,8 @@ TEST_P(BuiltinTest, LogspaceDefaultN)
     eval("x = logspace(0, 1);");
     auto *x = getVarPtr("x");
     EXPECT_EQ(x->numel(), 50u);
-    EXPECT_NEAR(x->doubleData()[0], 1.0, 1e-10);
-    EXPECT_NEAR(x->doubleData()[49], 10.0, 1e-10);
+    EXPECT_NEAR(x->data<keel::f64>()[0], 1.0, 1e-10);
+    EXPECT_NEAR(x->data<keel::f64>()[49], 10.0, 1e-10);
 }
 
 TEST_P(BuiltinTest, LogspaceSinglePoint)
@@ -2456,7 +2457,7 @@ TEST_P(BuiltinTest, LogspaceSinglePoint)
     eval("x = logspace(2, 2, 1);");
     auto *x = getVarPtr("x");
     EXPECT_EQ(x->numel(), 1u);
-    EXPECT_NEAR(x->doubleData()[0], 100.0, 1e-10);
+    EXPECT_NEAR(x->data<keel::f64>()[0], 100.0, 1e-10);
 }
 
 // ============================================================
@@ -2479,8 +2480,8 @@ TEST_P(BuiltinTest, FlipPreservesType)
     eval("L = logical([1 0 1 0]); rL = flip(L);");
     auto *rL = getVarPtr("rL");
     EXPECT_EQ(rL->type(), ValueType::LOGICAL);
-    EXPECT_EQ(rL->logicalData()[0], 0);
-    EXPECT_EQ(rL->logicalData()[3], 1);
+    EXPECT_EQ(rL->logicalSpan().data()[0], 0);
+    EXPECT_EQ(rL->logicalSpan().data()[3], 1);
 }
 
 TEST_P(BuiltinTest, Flip3DAlongDim)
@@ -2491,11 +2492,11 @@ TEST_P(BuiltinTest, Flip3DAlongDim)
     eval("F1 = flip(A, 1); F2 = flip(A, 2); F3 = flip(A, 3);");
     // F1 swaps rows within every 2-row column — A(1,1,1)=1 → F1(2,1,1)=1.
     auto *F1 = getVarPtr("F1");
-    EXPECT_DOUBLE_EQ(F1->doubleData()[1], 1.0);   // [r=1][c=0][p=0]
-    EXPECT_DOUBLE_EQ(F1->doubleData()[0], 2.0);   // [r=0][c=0][p=0]
+    EXPECT_DOUBLE_EQ(F1->data<keel::f64>()[1], 1.0);   // [r=1][c=0][p=0]
+    EXPECT_DOUBLE_EQ(F1->data<keel::f64>()[0], 2.0);   // [r=0][c=0][p=0]
     // F3 reverses page order — A(1,1,1)=1 → F3(1,1,4)=1; F3(1,1,1)=A(1,1,4)=19.
     auto *F3 = getVarPtr("F3");
-    EXPECT_DOUBLE_EQ(F3->doubleData()[0], 19.0);
+    EXPECT_DOUBLE_EQ(F3->data<keel::f64>()[0], 19.0);
 }
 
 TEST_P(BuiltinTest, RepelemColumnVector)
@@ -2505,8 +2506,8 @@ TEST_P(BuiltinTest, RepelemColumnVector)
     auto *c = getVarPtr("c");
     EXPECT_EQ(rows(*c), 6u);
     EXPECT_EQ(cols(*c), 1u);
-    EXPECT_DOUBLE_EQ(c->doubleData()[0], 1.0);
-    EXPECT_DOUBLE_EQ(c->doubleData()[5], 3.0);
+    EXPECT_DOUBLE_EQ(c->data<keel::f64>()[0], 1.0);
+    EXPECT_DOUBLE_EQ(c->data<keel::f64>()[5], 3.0);
 }
 
 TEST_P(BuiltinTest, Num2Cell3D)
@@ -2544,7 +2545,7 @@ TEST_P(BuiltinTest, PaddataColumnOrientation)
     auto *c = getVarPtr("c");
     EXPECT_EQ(rows(*c), 6u);
     EXPECT_EQ(cols(*c), 1u);
-    EXPECT_DOUBLE_EQ(c->doubleData()[5], 0.0);
+    EXPECT_DOUBLE_EQ(c->data<keel::f64>()[5], 0.0);
     // Trim also preserves orientation.
     eval("t = trimdata([1; 2; 3; 4; 5], 2);");
     auto *t = getVarPtr("t");
@@ -2568,10 +2569,10 @@ TEST_P(BuiltinTest, PolyRootsRoundtrip)
     auto *p2 = getVarPtr("p2");
     ASSERT_EQ(p2->numel(), 4u);
     // Reconstructed coefficients should be {1, -6, 11, -6}.
-    EXPECT_NEAR(p2->doubleData()[0],  1.0,  1e-10);
-    EXPECT_NEAR(p2->doubleData()[1], -6.0,  1e-10);
-    EXPECT_NEAR(p2->doubleData()[2], 11.0,  1e-10);
-    EXPECT_NEAR(p2->doubleData()[3], -6.0,  1e-10);
+    EXPECT_NEAR(p2->data<keel::f64>()[0],  1.0,  1e-10);
+    EXPECT_NEAR(p2->data<keel::f64>()[1], -6.0,  1e-10);
+    EXPECT_NEAR(p2->data<keel::f64>()[2], 11.0,  1e-10);
+    EXPECT_NEAR(p2->data<keel::f64>()[3], -6.0,  1e-10);
 }
 
 TEST_P(BuiltinTest, IdivideRemRelation)
@@ -2584,10 +2585,10 @@ TEST_P(BuiltinTest, IdivideRemRelation)
     eval("q = double(idivide(ai, bi, 'fix')); r = rem(ad, bd); recon = q .* bd + r;");
     auto *recon = getVarPtr("recon");
     ASSERT_EQ(recon->numel(), 4u);
-    EXPECT_DOUBLE_EQ(recon->doubleData()[0],  10.0);
-    EXPECT_DOUBLE_EQ(recon->doubleData()[1], -10.0);
-    EXPECT_DOUBLE_EQ(recon->doubleData()[2],   7.0);
-    EXPECT_DOUBLE_EQ(recon->doubleData()[3],  -7.0);
+    EXPECT_DOUBLE_EQ(recon->data<keel::f64>()[0],  10.0);
+    EXPECT_DOUBLE_EQ(recon->data<keel::f64>()[1], -10.0);
+    EXPECT_DOUBLE_EQ(recon->data<keel::f64>()[2],   7.0);
+    EXPECT_DOUBLE_EQ(recon->data<keel::f64>()[3],  -7.0);
 }
 
 TEST_P(BuiltinTest, BetaIncSymmetry)
@@ -2616,8 +2617,8 @@ TEST_P(BuiltinTest, MkppUnmkppRoundtrip)
     auto *b = getVarPtr("b");
     auto *c = getVarPtr("c");
     ASSERT_EQ(b->numel(), 4u);
-    EXPECT_DOUBLE_EQ(b->doubleData()[0], 0.0);
-    EXPECT_DOUBLE_EQ(b->doubleData()[3], 3.0);
+    EXPECT_DOUBLE_EQ(b->data<keel::f64>()[0], 0.0);
+    EXPECT_DOUBLE_EQ(b->data<keel::f64>()[3], 3.0);
     ASSERT_EQ(rows(*c), 3u);
     ASSERT_EQ(cols(*c), 2u);
     EXPECT_DOUBLE_EQ(numkit::doubleElem((*c), 0, 0), 1.0);
@@ -2635,10 +2636,10 @@ TEST_P(BuiltinTest, CartPolarRoundtripVector)
     auto *yb = getVarPtr("yb");
     ASSERT_EQ(xb->numel(), 4u);
     for (keel::usize i = 0; i < 4u; ++i) {
-        EXPECT_NEAR(xb->doubleData()[i],
+        EXPECT_NEAR(xb->data<keel::f64>()[i],
                     (i == 0 ? 3.0 : i == 1 ? -1.0 : i == 2 ? 0.0 : 5.0),
                     1e-12);
-        EXPECT_NEAR(yb->doubleData()[i],
+        EXPECT_NEAR(yb->data<keel::f64>()[i],
                     (i == 0 ? 4.0 : i == 1 ? 0.0 : i == 2 ? 7.0 : -12.0),
                     1e-12);
     }
@@ -2659,10 +2660,10 @@ TEST_P(BuiltinTest, Sub2IndInd2SubRoundtrip)
     eval("[r, c, p] = ind2sub(siz, ind); back = sub2ind(siz, r, c, p);");
     auto *back = getVarPtr("back");
     ASSERT_EQ(back->numel(), 4u);
-    EXPECT_DOUBLE_EQ(back->doubleData()[0],  1.0);
-    EXPECT_DOUBLE_EQ(back->doubleData()[1],  7.0);
-    EXPECT_DOUBLE_EQ(back->doubleData()[2], 12.0);
-    EXPECT_DOUBLE_EQ(back->doubleData()[3], 24.0);
+    EXPECT_DOUBLE_EQ(back->data<keel::f64>()[0],  1.0);
+    EXPECT_DOUBLE_EQ(back->data<keel::f64>()[1],  7.0);
+    EXPECT_DOUBLE_EQ(back->data<keel::f64>()[2], 12.0);
+    EXPECT_DOUBLE_EQ(back->data<keel::f64>()[3], 24.0);
 }
 
 // ============================================================
@@ -2684,79 +2685,79 @@ TEST_P(BuiltinTest, IsStrPropAllCategories)
     eval("a = isstrprop(s, 'alpha');");
     auto *a = getVarPtr("a");
     ASSERT_EQ(a->numel(), 6u);
-    EXPECT_EQ(a->logicalData()[0], 1);  // A
-    EXPECT_EQ(a->logicalData()[1], 1);  // a
-    EXPECT_EQ(a->logicalData()[2], 0);  // space
-    EXPECT_EQ(a->logicalData()[3], 0);  // 1
-    EXPECT_EQ(a->logicalData()[4], 0);  // !
-    EXPECT_EQ(a->logicalData()[5], 0);  // \t
+    EXPECT_EQ(a->logicalSpan().data()[0], 1);  // A
+    EXPECT_EQ(a->logicalSpan().data()[1], 1);  // a
+    EXPECT_EQ(a->logicalSpan().data()[2], 0);  // space
+    EXPECT_EQ(a->logicalSpan().data()[3], 0);  // 1
+    EXPECT_EQ(a->logicalSpan().data()[4], 0);  // !
+    EXPECT_EQ(a->logicalSpan().data()[5], 0);  // \t
 
     eval("d = isstrprop(s, 'digit');");
     auto *d = getVarPtr("d");
-    EXPECT_EQ(d->logicalData()[3], 1);  // 1
-    EXPECT_EQ(d->logicalData()[0], 0);
+    EXPECT_EQ(d->logicalSpan().data()[3], 1);  // 1
+    EXPECT_EQ(d->logicalSpan().data()[0], 0);
 
     eval("an = isstrprop(s, 'alphanum');");
     auto *an = getVarPtr("an");
-    EXPECT_EQ(an->logicalData()[0], 1);  // A
-    EXPECT_EQ(an->logicalData()[1], 1);  // a
-    EXPECT_EQ(an->logicalData()[3], 1);  // 1
-    EXPECT_EQ(an->logicalData()[2], 0);  // space
-    EXPECT_EQ(an->logicalData()[4], 0);  // !
+    EXPECT_EQ(an->logicalSpan().data()[0], 1);  // A
+    EXPECT_EQ(an->logicalSpan().data()[1], 1);  // a
+    EXPECT_EQ(an->logicalSpan().data()[3], 1);  // 1
+    EXPECT_EQ(an->logicalSpan().data()[2], 0);  // space
+    EXPECT_EQ(an->logicalSpan().data()[4], 0);  // !
 
     eval("lo = isstrprop(s, 'lower');");
     auto *lo = getVarPtr("lo");
-    EXPECT_EQ(lo->logicalData()[0], 0);  // A
-    EXPECT_EQ(lo->logicalData()[1], 1);  // a
+    EXPECT_EQ(lo->logicalSpan().data()[0], 0);  // A
+    EXPECT_EQ(lo->logicalSpan().data()[1], 1);  // a
 
     eval("up = isstrprop(s, 'upper');");
     auto *up = getVarPtr("up");
-    EXPECT_EQ(up->logicalData()[0], 1);  // A
-    EXPECT_EQ(up->logicalData()[1], 0);  // a
+    EXPECT_EQ(up->logicalSpan().data()[0], 1);  // A
+    EXPECT_EQ(up->logicalSpan().data()[1], 0);  // a
 
     eval("pn = isstrprop(s, 'punct');");
     auto *pn = getVarPtr("pn");
-    EXPECT_EQ(pn->logicalData()[4], 1);  // !
-    EXPECT_EQ(pn->logicalData()[0], 0);  // A
+    EXPECT_EQ(pn->logicalSpan().data()[4], 1);  // !
+    EXPECT_EQ(pn->logicalSpan().data()[0], 0);  // A
 
     eval("sp = isstrprop(s, 'space');");
     auto *sp = getVarPtr("sp");
-    EXPECT_EQ(sp->logicalData()[2], 1);  // ' '
-    EXPECT_EQ(sp->logicalData()[5], 1);  // \t
-    EXPECT_EQ(sp->logicalData()[0], 0);  // A
+    EXPECT_EQ(sp->logicalSpan().data()[2], 1);  // ' '
+    EXPECT_EQ(sp->logicalSpan().data()[5], 1);  // \t
+    EXPECT_EQ(sp->logicalSpan().data()[0], 0);  // A
 
     // 'wspace' is an alias for 'space'.
     eval("ws = isstrprop(s, 'wspace');");
     auto *ws = getVarPtr("ws");
-    EXPECT_EQ(ws->logicalData()[2], 1);
-    EXPECT_EQ(ws->logicalData()[5], 1);
+    EXPECT_EQ(ws->logicalSpan().data()[2], 1);
+    EXPECT_EQ(ws->logicalSpan().data()[5], 1);
 
     eval("xd = isstrprop(s, 'xdigit');");
     auto *xd = getVarPtr("xd");
-    EXPECT_EQ(xd->logicalData()[1], 1);  // 'a' is hex digit
-    EXPECT_EQ(xd->logicalData()[3], 1);  // '1' is hex digit
-    EXPECT_EQ(xd->logicalData()[0], 1);  // 'A' is hex digit
-    EXPECT_EQ(xd->logicalData()[2], 0);  // space
+    EXPECT_EQ(xd->logicalSpan().data()[1], 1);  // 'a' is hex digit
+    EXPECT_EQ(xd->logicalSpan().data()[3], 1);  // '1' is hex digit
+    EXPECT_EQ(xd->logicalSpan().data()[0], 1);  // 'A' is hex digit
+    EXPECT_EQ(xd->logicalSpan().data()[2], 0);  // space
 
     eval("ct = isstrprop(s, 'cntrl');");
     auto *ct = getVarPtr("ct");
-    EXPECT_EQ(ct->logicalData()[5], 1);  // \t
-    EXPECT_EQ(ct->logicalData()[0], 0);  // A
+    EXPECT_EQ(ct->logicalSpan().data()[5], 1);  // \t
+    EXPECT_EQ(ct->logicalSpan().data()[0], 0);  // A
 
     eval("gr = isstrprop(s, 'graphic');");
     auto *gr = getVarPtr("gr");
-    EXPECT_EQ(gr->logicalData()[0], 1);  // A
-    EXPECT_EQ(gr->logicalData()[3], 1);  // 1
-    EXPECT_EQ(gr->logicalData()[4], 1);  // !
-    EXPECT_EQ(gr->logicalData()[2], 0);  // space (printable but not "graphic")
-    EXPECT_EQ(gr->logicalData()[5], 0);  // \t
+    EXPECT_EQ(gr->logicalSpan().data()[0], 1);  // A
+    EXPECT_EQ(gr->logicalSpan().data()[3], 1);  // 1
+    EXPECT_EQ(gr->logicalSpan().data()[4], 1);  // !
+    EXPECT_EQ(gr->logicalSpan().data()[2], 0);  // space (printable but not "graphic")
+    EXPECT_EQ(gr->logicalSpan().data()[5], 0);  // \t
 
     eval("pr = isstrprop(s, 'print');");
     auto *pr = getVarPtr("pr");
-    EXPECT_EQ(pr->logicalData()[0], 1);  // A
-    EXPECT_EQ(pr->logicalData()[2], 1);  // space (print includes space)
-    EXPECT_EQ(pr->logicalData()[4], 1);  // !
-    EXPECT_EQ(pr->logicalData()[5], 0);  // \t (not printable)
+    EXPECT_EQ(pr->logicalSpan().data()[0], 1);  // A
+    EXPECT_EQ(pr->logicalSpan().data()[2], 1);  // space (print includes space)
+    EXPECT_EQ(pr->logicalSpan().data()[4], 1);  // !
+    EXPECT_EQ(pr->logicalSpan().data()[5], 0);  // \t (not printable)
 }
 
 TEST_P(BuiltinTest, IsStrPropUnknownCategoryThrows)
@@ -3059,17 +3060,17 @@ TEST_P(DisplayTest, GraphicsHandleSurfaceGaps)
     EXPECT_TRUE(evalBool("isgraphics(h);"));
     eval("xd = get(h, 'XData'); yd = get(h, 'YData');");
     ASSERT_EQ(getVarPtr("xd")->numel(), 2u);
-    EXPECT_DOUBLE_EQ(getVarPtr("xd")->doubleData()[0], 0.0);
-    EXPECT_DOUBLE_EQ(getVarPtr("xd")->doubleData()[1], 1.0);
+    EXPECT_DOUBLE_EQ(getVarPtr("xd")->data<keel::f64>()[0], 0.0);
+    EXPECT_DOUBLE_EQ(getVarPtr("xd")->data<keel::f64>()[1], 1.0);
     ASSERT_EQ(getVarPtr("yd")->numel(), 2u);
-    EXPECT_DOUBLE_EQ(getVarPtr("yd")->doubleData()[0], 0.0);
-    EXPECT_DOUBLE_EQ(getVarPtr("yd")->doubleData()[1], 1.0);
+    EXPECT_DOUBLE_EQ(getVarPtr("yd")->data<keel::f64>()[0], 0.0);
+    EXPECT_DOUBLE_EQ(getVarPtr("yd")->data<keel::f64>()[1], 1.0);
 
     // Constructor with Name-Value pairs.
     eval("h2 = matlab.graphics.chart.primitive.Line('XData', [10 20 30], 'YData', [1 2 3], 'LineWidth', 2.5);");
     eval("xd2 = h2.XData; lw2 = h2.LineWidth;");
     ASSERT_EQ(getVarPtr("xd2")->numel(), 3u);
-    EXPECT_DOUBLE_EQ(getVarPtr("xd2")->doubleData()[1], 20.0);
+    EXPECT_DOUBLE_EQ(getVarPtr("xd2")->data<keel::f64>()[1], 20.0);
     EXPECT_DOUBLE_EQ(getVar("lw2"), 2.5);
 
     // 2. set(h) 1-arg and 2-arg property catalog listing and struct/cell return.

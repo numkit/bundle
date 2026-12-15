@@ -97,10 +97,10 @@ TEST_F(OpsTest, DirectCppRelationalAPI) {
     Value gt4 = math::gt(mat, Value::scalar(4.0));
     EXPECT_EQ(gt4.dims().rows(), 2u);
     EXPECT_EQ(gt4.dims().cols(), 2u);
-    EXPECT_FALSE(gt4.logicalData()[0]); // 1 > 4 -> false
-    EXPECT_FALSE(gt4.logicalData()[1]); // 3 > 4 -> false
-    EXPECT_TRUE(gt4.logicalData()[2]);  // 5 > 4 -> true
-    EXPECT_TRUE(gt4.logicalData()[3]);  // 7 > 4 -> true
+    EXPECT_FALSE(gt4.logicalSpan().data()[0]); // 1 > 4 -> false
+    EXPECT_FALSE(gt4.logicalSpan().data()[1]); // 3 > 4 -> false
+    EXPECT_TRUE(gt4.logicalSpan().data()[2]);  // 5 > 4 -> true
+    EXPECT_TRUE(gt4.logicalSpan().data()[3]);  // 7 > 4 -> true
 }
 
 TEST_F(OpsTest, DirectCppLogicalAndTransposeAPI) {

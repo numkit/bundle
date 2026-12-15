@@ -98,9 +98,9 @@ TEST(NumkitCppApiTest, NargoutFreeFileIoAndSaveLoad)
     ASSERT_GE(fidOut[0].toScalar(), 0.0);
 
     Value payload = Value::matrix(1u, 3u, ValueType::UINT8, engine->allocator());
-    payload.uint8DataMut()[0] = 10u;
-    payload.uint8DataMut()[1] = 20u;
-    payload.uint8DataMut()[2] = 30u;
+    payload.dataMut<keel::u8>()[0] = 10u;
+    payload.dataMut<keel::u8>()[1] = 20u;
+    payload.dataMut<keel::u8>()[2] = 30u;
     Value wrOpts[1] = {Value::fromString("uint8")};
     Value wrCount = ni::fwrite(fidOut[0], payload, keel::ArrayRef<Value>(wrOpts, 1), &fs, engine->allocator());
     EXPECT_DOUBLE_EQ(wrCount.toScalar(), 3.0);

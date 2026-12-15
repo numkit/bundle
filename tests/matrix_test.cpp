@@ -178,17 +178,17 @@ TEST_P(MatrixTest, ElementWiseMul)
 {
     eval("r = [1 2 3] .* [4 5 6];");
     auto *r = getVarPtr("r");
-    EXPECT_DOUBLE_EQ(r->doubleData()[0], 4.0);
-    EXPECT_DOUBLE_EQ(r->doubleData()[1], 10.0);
-    EXPECT_DOUBLE_EQ(r->doubleData()[2], 18.0);
+    EXPECT_DOUBLE_EQ(r->data<keel::f64>()[0], 4.0);
+    EXPECT_DOUBLE_EQ(r->data<keel::f64>()[1], 10.0);
+    EXPECT_DOUBLE_EQ(r->data<keel::f64>()[2], 18.0);
 }
 
 TEST_P(MatrixTest, ElementWisePow)
 {
     eval("r = [2 3] .^ [3 2];");
     auto *r = getVarPtr("r");
-    EXPECT_DOUBLE_EQ(r->doubleData()[0], 8.0);
-    EXPECT_DOUBLE_EQ(r->doubleData()[1], 9.0);
+    EXPECT_DOUBLE_EQ(r->data<keel::f64>()[0], 8.0);
+    EXPECT_DOUBLE_EQ(r->data<keel::f64>()[1], 9.0);
 }
 
 TEST_P(MatrixTest, StringConcatInMatrix)
@@ -305,8 +305,8 @@ TEST_P(ReshapeTest, ReshapeVectorTo2DThreeScalars)
     EXPECT_EQ(A->dims().rows(), 2u);
     EXPECT_EQ(A->dims().cols(), 3u);
     EXPECT_FALSE(A->dims().is3D());
-    EXPECT_DOUBLE_EQ(A->doubleData()[0], 1.0);
-    EXPECT_DOUBLE_EQ(A->doubleData()[5], 6.0);
+    EXPECT_DOUBLE_EQ(A->data<keel::f64>()[0], 1.0);
+    EXPECT_DOUBLE_EQ(A->data<keel::f64>()[5], 6.0);
 }
 
 TEST_P(ReshapeTest, ReshapeVectorTo3DFourScalars)
@@ -319,8 +319,8 @@ TEST_P(ReshapeTest, ReshapeVectorTo3DFourScalars)
     EXPECT_EQ(A->dims().cols(), 3u);
     EXPECT_EQ(A->dims().pages(), 2u);
     EXPECT_EQ(A->numel(), 12u);
-    EXPECT_DOUBLE_EQ(A->doubleData()[0], 1.0);
-    EXPECT_DOUBLE_EQ(A->doubleData()[11], 12.0);
+    EXPECT_DOUBLE_EQ(A->data<keel::f64>()[0], 1.0);
+    EXPECT_DOUBLE_EQ(A->data<keel::f64>()[11], 12.0);
 }
 
 TEST_P(ReshapeTest, ReshapeVectorTo3DWithDimsVector)
@@ -332,7 +332,7 @@ TEST_P(ReshapeTest, ReshapeVectorTo3DWithDimsVector)
     EXPECT_EQ(A->dims().rows(), 2u);
     EXPECT_EQ(A->dims().cols(), 3u);
     EXPECT_EQ(A->dims().pages(), 2u);
-    EXPECT_DOUBLE_EQ(A->doubleData()[11], 12.0);
+    EXPECT_DOUBLE_EQ(A->data<keel::f64>()[11], 12.0);
 }
 
 TEST_P(ReshapeTest, ReshapeVectorTo2DWithDimsVector)
@@ -353,8 +353,8 @@ TEST_P(ReshapeTest, Reshape3DTo2D)
     EXPECT_FALSE(B->dims().is3D());
     EXPECT_EQ(B->dims().rows(), 4u);
     EXPECT_EQ(B->dims().cols(), 3u);
-    EXPECT_DOUBLE_EQ(B->doubleData()[0], 1.0);
-    EXPECT_DOUBLE_EQ(B->doubleData()[11], 12.0);
+    EXPECT_DOUBLE_EQ(B->data<keel::f64>()[0], 1.0);
+    EXPECT_DOUBLE_EQ(B->data<keel::f64>()[11], 12.0);
 }
 
 TEST_P(ReshapeTest, ReshapePreservesType)
@@ -364,7 +364,7 @@ TEST_P(ReshapeTest, ReshapePreservesType)
     ASSERT_NE(A, nullptr);
     EXPECT_EQ(A->type(), ValueType::INT32);
     EXPECT_TRUE(A->dims().is3D());
-    EXPECT_EQ(A->int32Data()[11], 12);
+    EXPECT_EQ(A->data<keel::i32>()[11], 12);
 }
 
 TEST_P(ReshapeTest, ReshapeMismatchedCountThrows)
@@ -382,8 +382,8 @@ TEST_P(ReshapeTest, Reshape2DTo3D)
     EXPECT_EQ(B->dims().rows(), 2u);
     EXPECT_EQ(B->dims().cols(), 3u);
     EXPECT_EQ(B->dims().pages(), 2u);
-    EXPECT_DOUBLE_EQ(B->doubleData()[0], 1.0);
-    EXPECT_DOUBLE_EQ(B->doubleData()[11], 12.0);
+    EXPECT_DOUBLE_EQ(B->data<keel::f64>()[0], 1.0);
+    EXPECT_DOUBLE_EQ(B->data<keel::f64>()[11], 12.0);
 }
 
 TEST_P(ReshapeTest, ReshapeInfersTrailingDim)
@@ -434,8 +434,8 @@ TEST_P(ReshapeTest, ReshapeInfersLeadingDim3D)
     EXPECT_EQ(A->dims().rows(), 2u);
     EXPECT_EQ(A->dims().cols(), 3u);
     EXPECT_EQ(A->dims().pages(), 4u);
-    EXPECT_DOUBLE_EQ(A->doubleData()[0], 1.0);
-    EXPECT_DOUBLE_EQ(A->doubleData()[23], 24.0);
+    EXPECT_DOUBLE_EQ(A->data<keel::f64>()[0], 1.0);
+    EXPECT_DOUBLE_EQ(A->data<keel::f64>()[23], 24.0);
 }
 
 TEST_P(ReshapeTest, ReshapeInferPreservesValuesAndType)
@@ -446,8 +446,8 @@ TEST_P(ReshapeTest, ReshapeInferPreservesValuesAndType)
     EXPECT_EQ(A->type(), ValueType::INT32);
     EXPECT_TRUE(A->dims().is3D());
     EXPECT_EQ(A->dims().cols(), 3u);
-    EXPECT_EQ(A->int32Data()[0], 1);
-    EXPECT_EQ(A->int32Data()[11], 12);
+    EXPECT_EQ(A->data<keel::i32>()[0], 1);
+    EXPECT_EQ(A->data<keel::i32>()[11], 12);
 }
 
 TEST_P(ReshapeTest, ReshapeDimsVectorRejectsEmpty)
@@ -504,10 +504,10 @@ TEST_P(ReshapeTest, ReshapeComplexPreservesValues)
     EXPECT_TRUE(B->isComplex());
     EXPECT_TRUE(B->dims().is3D());
     EXPECT_EQ(B->numel(), 8u);
-    EXPECT_DOUBLE_EQ(B->complexData()[0].real(), 1.0);
-    EXPECT_DOUBLE_EQ(B->complexData()[0].imag(), 1.0);
-    EXPECT_DOUBLE_EQ(B->complexData()[7].real(), 8.0);
-    EXPECT_DOUBLE_EQ(B->complexData()[7].imag(), 8.0);
+    EXPECT_DOUBLE_EQ(B->data<keel::c64>()[0].real(), 1.0);
+    EXPECT_DOUBLE_EQ(B->data<keel::c64>()[0].imag(), 1.0);
+    EXPECT_DOUBLE_EQ(B->data<keel::c64>()[7].real(), 8.0);
+    EXPECT_DOUBLE_EQ(B->data<keel::c64>()[7].imag(), 8.0);
 }
 
 INSTANTIATE_DUAL(ReshapeTest);
@@ -557,12 +557,12 @@ TEST_P(Reductions3DTest, SumAlongRows3D)
     EXPECT_EQ(S->dims().cols(), 3u);
     EXPECT_EQ(S->dims().pages(), 2u);
     // Page 1 cols: 1+2=3, 3+4=7, 5+6=11.
-    EXPECT_DOUBLE_EQ(S->doubleData()[0], 3.0);
-    EXPECT_DOUBLE_EQ(S->doubleData()[1], 7.0);
-    EXPECT_DOUBLE_EQ(S->doubleData()[2], 11.0);
+    EXPECT_DOUBLE_EQ(S->data<keel::f64>()[0], 3.0);
+    EXPECT_DOUBLE_EQ(S->data<keel::f64>()[1], 7.0);
+    EXPECT_DOUBLE_EQ(S->data<keel::f64>()[2], 11.0);
     // Page 2 cols: 7+8=15, 9+10=19, 11+12=23.
-    EXPECT_DOUBLE_EQ(S->doubleData()[3], 15.0);
-    EXPECT_DOUBLE_EQ(S->doubleData()[5], 23.0);
+    EXPECT_DOUBLE_EQ(S->data<keel::f64>()[3], 15.0);
+    EXPECT_DOUBLE_EQ(S->data<keel::f64>()[5], 23.0);
 }
 
 TEST_P(Reductions3DTest, MaxAlongRows3D)
@@ -573,10 +573,10 @@ TEST_P(Reductions3DTest, MaxAlongRows3D)
     EXPECT_TRUE(M->dims().is3D());
     EXPECT_EQ(M->numel(), 6u);
     // per-column max on each page: page1 = [2 4 6], page2 = [8 10 12]
-    EXPECT_DOUBLE_EQ(M->doubleData()[0], 2.0);
-    EXPECT_DOUBLE_EQ(M->doubleData()[2], 6.0);
-    EXPECT_DOUBLE_EQ(M->doubleData()[3], 8.0);
-    EXPECT_DOUBLE_EQ(M->doubleData()[5], 12.0);
+    EXPECT_DOUBLE_EQ(M->data<keel::f64>()[0], 2.0);
+    EXPECT_DOUBLE_EQ(M->data<keel::f64>()[2], 6.0);
+    EXPECT_DOUBLE_EQ(M->data<keel::f64>()[3], 8.0);
+    EXPECT_DOUBLE_EQ(M->data<keel::f64>()[5], 12.0);
 }
 
 TEST_P(Reductions3DTest, MinAlongRows3D)
@@ -585,8 +585,8 @@ TEST_P(Reductions3DTest, MinAlongRows3D)
     auto *M = getVarPtr("M");
     ASSERT_NE(M, nullptr);
     EXPECT_TRUE(M->dims().is3D());
-    EXPECT_DOUBLE_EQ(M->doubleData()[0], 1.0);
-    EXPECT_DOUBLE_EQ(M->doubleData()[5], 11.0);
+    EXPECT_DOUBLE_EQ(M->data<keel::f64>()[0], 1.0);
+    EXPECT_DOUBLE_EQ(M->data<keel::f64>()[5], 11.0);
 }
 
 TEST_P(Reductions3DTest, ProdAlongRows3D)
@@ -596,10 +596,10 @@ TEST_P(Reductions3DTest, ProdAlongRows3D)
     ASSERT_NE(P, nullptr);
     EXPECT_TRUE(P->dims().is3D());
     // per-column prod: page1 = [1*2 3*4] = [2 12], page2 = [5*6 7*8] = [30 56]
-    EXPECT_DOUBLE_EQ(P->doubleData()[0], 2.0);
-    EXPECT_DOUBLE_EQ(P->doubleData()[1], 12.0);
-    EXPECT_DOUBLE_EQ(P->doubleData()[2], 30.0);
-    EXPECT_DOUBLE_EQ(P->doubleData()[3], 56.0);
+    EXPECT_DOUBLE_EQ(P->data<keel::f64>()[0], 2.0);
+    EXPECT_DOUBLE_EQ(P->data<keel::f64>()[1], 12.0);
+    EXPECT_DOUBLE_EQ(P->data<keel::f64>()[2], 30.0);
+    EXPECT_DOUBLE_EQ(P->data<keel::f64>()[3], 56.0);
 }
 
 TEST_P(Reductions3DTest, MeanAlongRows3D)
@@ -609,9 +609,9 @@ TEST_P(Reductions3DTest, MeanAlongRows3D)
     ASSERT_NE(M, nullptr);
     EXPECT_TRUE(M->dims().is3D());
     // per-column mean: page1 = [1.5 3.5 5.5], page2 = [7.5 9.5 11.5]
-    EXPECT_DOUBLE_EQ(M->doubleData()[0], 1.5);
-    EXPECT_DOUBLE_EQ(M->doubleData()[2], 5.5);
-    EXPECT_DOUBLE_EQ(M->doubleData()[5], 11.5);
+    EXPECT_DOUBLE_EQ(M->data<keel::f64>()[0], 1.5);
+    EXPECT_DOUBLE_EQ(M->data<keel::f64>()[2], 5.5);
+    EXPECT_DOUBLE_EQ(M->data<keel::f64>()[5], 11.5);
 }
 
 TEST_P(Reductions3DTest, SumAlongColsWhenRowsSingleton)
@@ -624,8 +624,8 @@ TEST_P(Reductions3DTest, SumAlongColsWhenRowsSingleton)
     EXPECT_EQ(S->dims().rows(), 1u);
     EXPECT_EQ(S->dims().cols(), 1u);
     EXPECT_EQ(S->dims().pages(), 2u);
-    EXPECT_DOUBLE_EQ(S->doubleData()[0], 6.0);
-    EXPECT_DOUBLE_EQ(S->doubleData()[1], 15.0);
+    EXPECT_DOUBLE_EQ(S->data<keel::f64>()[0], 6.0);
+    EXPECT_DOUBLE_EQ(S->data<keel::f64>()[1], 15.0);
 }
 
 TEST_P(Reductions3DTest, Max3DReturnsIndices)
@@ -639,7 +639,7 @@ TEST_P(Reductions3DTest, Max3DReturnsIndices)
     EXPECT_EQ(I->numel(), 6u);
     // max is always in row 2 → idx = 2 everywhere.
     for (keel::usize i = 0; i < 6; ++i)
-        EXPECT_DOUBLE_EQ(I->doubleData()[i], 2.0);
+        EXPECT_DOUBLE_EQ(I->data<keel::f64>()[i], 2.0);
 }
 
 TEST_P(Reductions3DTest, ExplicitDimOnVectorsAndTrailingSingleton)
@@ -678,7 +678,7 @@ TEST_P(Reductions3DTest, ExplicitDimOnVectorsAndTrailingSingleton)
     EXPECT_DOUBLE_EQ(numkit::doubleElem(*getVarPtr("s3"), 1, 1), 4.0);
     ASSERT_TRUE(getVarPtr("m4")->dims().is3D());
     EXPECT_EQ(getVarPtr("m4")->numel(), 8u);
-    EXPECT_DOUBLE_EQ(getVarPtr("m4")->doubleData()[7], 8.0);
+    EXPECT_DOUBLE_EQ(getVarPtr("m4")->data<keel::f64>()[7], 8.0);
 }
 
 INSTANTIATE_DUAL(Reductions3DTest);
@@ -696,8 +696,8 @@ TEST_P(SortFindTest, SortRowVectorKeepsShape)
     ASSERT_NE(y, nullptr);
     EXPECT_EQ(y->dims().rows(), 1u);
     EXPECT_EQ(y->dims().cols(), 3u);
-    EXPECT_DOUBLE_EQ(y->doubleData()[0], 1.0);
-    EXPECT_DOUBLE_EQ(y->doubleData()[2], 3.0);
+    EXPECT_DOUBLE_EQ(y->data<keel::f64>()[0], 1.0);
+    EXPECT_DOUBLE_EQ(y->data<keel::f64>()[2], 3.0);
 }
 
 TEST_P(SortFindTest, SortColVectorKeepsShape)
@@ -707,8 +707,8 @@ TEST_P(SortFindTest, SortColVectorKeepsShape)
     ASSERT_NE(y, nullptr);
     EXPECT_EQ(y->dims().rows(), 3u);
     EXPECT_EQ(y->dims().cols(), 1u);
-    EXPECT_DOUBLE_EQ(y->doubleData()[0], 1.0);
-    EXPECT_DOUBLE_EQ(y->doubleData()[2], 3.0);
+    EXPECT_DOUBLE_EQ(y->data<keel::f64>()[0], 1.0);
+    EXPECT_DOUBLE_EQ(y->data<keel::f64>()[2], 3.0);
 }
 
 TEST_P(SortFindTest, SortMatrixPerColumn)
@@ -720,11 +720,11 @@ TEST_P(SortFindTest, SortMatrixPerColumn)
     EXPECT_EQ(y->dims().rows(), 3u);
     EXPECT_EQ(y->dims().cols(), 2u);
     // Col 1 sorted: 1, 2, 3; col 2 sorted: 2, 4, 5.
-    EXPECT_DOUBLE_EQ(y->doubleData()[0], 1.0);
-    EXPECT_DOUBLE_EQ(y->doubleData()[1], 2.0);
-    EXPECT_DOUBLE_EQ(y->doubleData()[2], 3.0);
-    EXPECT_DOUBLE_EQ(y->doubleData()[3], 2.0);
-    EXPECT_DOUBLE_EQ(y->doubleData()[5], 5.0);
+    EXPECT_DOUBLE_EQ(y->data<keel::f64>()[0], 1.0);
+    EXPECT_DOUBLE_EQ(y->data<keel::f64>()[1], 2.0);
+    EXPECT_DOUBLE_EQ(y->data<keel::f64>()[2], 3.0);
+    EXPECT_DOUBLE_EQ(y->data<keel::f64>()[3], 2.0);
+    EXPECT_DOUBLE_EQ(y->data<keel::f64>()[5], 5.0);
 }
 
 TEST_P(SortFindTest, Sort3DPerColumnPerPage)
@@ -736,12 +736,12 @@ TEST_P(SortFindTest, Sort3DPerColumnPerPage)
     EXPECT_EQ(B->numel(), 8u);
     // page 1 cols: [3,1] -> [1,3]; [5,2] -> [2,5]
     // page 2 cols: [7,4] -> [4,7]; [8,6] -> [6,8]
-    EXPECT_DOUBLE_EQ(B->doubleData()[0], 1.0);
-    EXPECT_DOUBLE_EQ(B->doubleData()[1], 3.0);
-    EXPECT_DOUBLE_EQ(B->doubleData()[2], 2.0);
-    EXPECT_DOUBLE_EQ(B->doubleData()[3], 5.0);
-    EXPECT_DOUBLE_EQ(B->doubleData()[4], 4.0);
-    EXPECT_DOUBLE_EQ(B->doubleData()[7], 8.0);
+    EXPECT_DOUBLE_EQ(B->data<keel::f64>()[0], 1.0);
+    EXPECT_DOUBLE_EQ(B->data<keel::f64>()[1], 3.0);
+    EXPECT_DOUBLE_EQ(B->data<keel::f64>()[2], 2.0);
+    EXPECT_DOUBLE_EQ(B->data<keel::f64>()[3], 5.0);
+    EXPECT_DOUBLE_EQ(B->data<keel::f64>()[4], 4.0);
+    EXPECT_DOUBLE_EQ(B->data<keel::f64>()[7], 8.0);
 }
 
 TEST_P(SortFindTest, SortReturnsIndices)
@@ -750,9 +750,9 @@ TEST_P(SortFindTest, SortReturnsIndices)
     auto *i = getVarPtr("i");
     ASSERT_NE(i, nullptr);
     EXPECT_EQ(i->numel(), 3u);
-    EXPECT_DOUBLE_EQ(i->doubleData()[0], 2.0);
-    EXPECT_DOUBLE_EQ(i->doubleData()[1], 3.0);
-    EXPECT_DOUBLE_EQ(i->doubleData()[2], 1.0);
+    EXPECT_DOUBLE_EQ(i->data<keel::f64>()[0], 2.0);
+    EXPECT_DOUBLE_EQ(i->data<keel::f64>()[1], 3.0);
+    EXPECT_DOUBLE_EQ(i->data<keel::f64>()[2], 1.0);
 }
 
 // 'descend' direction (was ignored -> always ascending) and NaN placement
@@ -764,25 +764,25 @@ TEST_P(SortFindTest, SortDescendAndNaNPlacement)
     auto *y = getVarPtr("y");
     auto *ii = getVarPtr("i");
     ASSERT_NE(y, nullptr); ASSERT_NE(ii, nullptr);
-    EXPECT_TRUE(keel::is_nan(y->doubleData()[0]));   // NaN first (descend)
-    EXPECT_DOUBLE_EQ(y->doubleData()[1], 3.0);
-    EXPECT_DOUBLE_EQ(y->doubleData()[2], 2.0);
-    EXPECT_DOUBLE_EQ(y->doubleData()[3], 1.0);
-    EXPECT_DOUBLE_EQ(ii->doubleData()[0], 3.0);    // NaN was at index 3
-    EXPECT_DOUBLE_EQ(ii->doubleData()[1], 1.0);
+    EXPECT_TRUE(keel::is_nan(y->data<keel::f64>()[0]));   // NaN first (descend)
+    EXPECT_DOUBLE_EQ(y->data<keel::f64>()[1], 3.0);
+    EXPECT_DOUBLE_EQ(y->data<keel::f64>()[2], 2.0);
+    EXPECT_DOUBLE_EQ(y->data<keel::f64>()[3], 1.0);
+    EXPECT_DOUBLE_EQ(ii->data<keel::f64>()[0], 3.0);    // NaN was at index 3
+    EXPECT_DOUBLE_EQ(ii->data<keel::f64>()[1], 1.0);
     // ascend: NaN sorts LAST.
     eval("ya = sort([3 1 NaN 2]);");
     auto *ya = getVarPtr("ya");
     ASSERT_NE(ya, nullptr);
-    EXPECT_DOUBLE_EQ(ya->doubleData()[0], 1.0);
-    EXPECT_DOUBLE_EQ(ya->doubleData()[2], 3.0);
-    EXPECT_TRUE(keel::is_nan(ya->doubleData()[3]));
+    EXPECT_DOUBLE_EQ(ya->data<keel::f64>()[0], 1.0);
+    EXPECT_DOUBLE_EQ(ya->data<keel::f64>()[2], 3.0);
+    EXPECT_TRUE(keel::is_nan(ya->data<keel::f64>()[3]));
     // dim + direction: sort(X, 2, 'descend') along rows.
     eval("yd = sort([3 1 4 1 5], 2, 'descend');");
     auto *yd = getVarPtr("yd");
     ASSERT_NE(yd, nullptr);
-    EXPECT_DOUBLE_EQ(yd->doubleData()[0], 5.0);
-    EXPECT_DOUBLE_EQ(yd->doubleData()[4], 1.0);
+    EXPECT_DOUBLE_EQ(yd->data<keel::f64>()[0], 5.0);
+    EXPECT_DOUBLE_EQ(yd->data<keel::f64>()[4], 1.0);
 }
 
 // 'MissingPlacement' forces the NaN side regardless of direction (was
@@ -793,27 +793,27 @@ TEST_P(SortFindTest, SortMissingPlacement)
     eval("yf = sort([3 NaN 1 2], 'MissingPlacement', 'first');");
     auto *yf = getVarPtr("yf");
     ASSERT_NE(yf, nullptr);
-    EXPECT_TRUE(keel::is_nan(yf->doubleData()[0]));
-    EXPECT_DOUBLE_EQ(yf->doubleData()[1], 1.0);
-    EXPECT_DOUBLE_EQ(yf->doubleData()[3], 3.0);
+    EXPECT_TRUE(keel::is_nan(yf->data<keel::f64>()[0]));
+    EXPECT_DOUBLE_EQ(yf->data<keel::f64>()[1], 1.0);
+    EXPECT_DOUBLE_EQ(yf->data<keel::f64>()[3], 3.0);
     // descending + 'last' -> NaN at the end.
     eval("yl = sort([3 NaN 1 2], 'descend', 'MissingPlacement', 'last');");
     auto *yl = getVarPtr("yl");
     ASSERT_NE(yl, nullptr);
-    EXPECT_DOUBLE_EQ(yl->doubleData()[0], 3.0);
-    EXPECT_TRUE(keel::is_nan(yl->doubleData()[3]));
+    EXPECT_DOUBLE_EQ(yl->data<keel::f64>()[0], 3.0);
+    EXPECT_TRUE(keel::is_nan(yl->data<keel::f64>()[3]));
     // index output follows the NaN placement: [5 NaN 1] first -> idx [2 3 1].
     eval("[s, i] = sort([5 NaN 1], 'MissingPlacement', 'first');");
     auto *ii = getVarPtr("i");
     ASSERT_NE(ii, nullptr);
-    EXPECT_DOUBLE_EQ(ii->doubleData()[0], 2.0);
-    EXPECT_DOUBLE_EQ(ii->doubleData()[1], 3.0);
-    EXPECT_DOUBLE_EQ(ii->doubleData()[2], 1.0);
+    EXPECT_DOUBLE_EQ(ii->data<keel::f64>()[0], 2.0);
+    EXPECT_DOUBLE_EQ(ii->data<keel::f64>()[1], 3.0);
+    EXPECT_DOUBLE_EQ(ii->data<keel::f64>()[2], 1.0);
     // 'auto' / unspecified is unchanged (regression guard).
     eval("ya = sort([3 NaN 1 2], 'MissingPlacement', 'auto');");
     auto *ya = getVarPtr("ya");
     ASSERT_NE(ya, nullptr);
-    EXPECT_TRUE(keel::is_nan(ya->doubleData()[3]));   // ascending auto -> NaN last
+    EXPECT_TRUE(keel::is_nan(ya->data<keel::f64>()[3]));   // ascending auto -> NaN last
 }
 
 // Complex sort: MATLAB orders by magnitude |z|, ties by phase angle arg(z)
@@ -827,36 +827,36 @@ TEST_P(SortFindTest, SortComplexByMagnitudeThenAngle)
     ASSERT_NE(y, nullptr); ASSERT_NE(ii, nullptr);
     ASSERT_EQ(y->numel(), 3u);
     // [1, 3+4i, 5i]
-    EXPECT_DOUBLE_EQ(y->complexData()[0].real(), 1.0);
-    EXPECT_DOUBLE_EQ(y->complexData()[0].imag(), 0.0);
-    EXPECT_DOUBLE_EQ(y->complexData()[1].real(), 3.0);
-    EXPECT_DOUBLE_EQ(y->complexData()[1].imag(), 4.0);
-    EXPECT_DOUBLE_EQ(y->complexData()[2].real(), 0.0);
-    EXPECT_DOUBLE_EQ(y->complexData()[2].imag(), 5.0);
-    EXPECT_DOUBLE_EQ(ii->doubleData()[0], 2.0);
-    EXPECT_DOUBLE_EQ(ii->doubleData()[1], 1.0);
-    EXPECT_DOUBLE_EQ(ii->doubleData()[2], 3.0);
+    EXPECT_DOUBLE_EQ(y->data<keel::c64>()[0].real(), 1.0);
+    EXPECT_DOUBLE_EQ(y->data<keel::c64>()[0].imag(), 0.0);
+    EXPECT_DOUBLE_EQ(y->data<keel::c64>()[1].real(), 3.0);
+    EXPECT_DOUBLE_EQ(y->data<keel::c64>()[1].imag(), 4.0);
+    EXPECT_DOUBLE_EQ(y->data<keel::c64>()[2].real(), 0.0);
+    EXPECT_DOUBLE_EQ(y->data<keel::c64>()[2].imag(), 5.0);
+    EXPECT_DOUBLE_EQ(ii->data<keel::f64>()[0], 2.0);
+    EXPECT_DOUBLE_EQ(ii->data<keel::f64>()[1], 1.0);
+    EXPECT_DOUBLE_EQ(ii->data<keel::f64>()[2], 3.0);
 
     // descend reverses; ties broken by angle (|1i|=|-1i|=1 < |2|=|-2|=2).
     eval("d = sort([3+4i 1 5i], 'descend');");
     auto *d = getVarPtr("d");
     ASSERT_NE(d, nullptr);
-    EXPECT_DOUBLE_EQ(d->complexData()[0].imag(), 5.0);   // 5i first
-    EXPECT_DOUBLE_EQ(d->complexData()[2].real(), 1.0);   // 1 last
+    EXPECT_DOUBLE_EQ(d->data<keel::c64>()[0].imag(), 5.0);   // 5i first
+    EXPECT_DOUBLE_EQ(d->data<keel::c64>()[2].real(), 1.0);   // 1 last
 
     eval("t = sort([2+0i, -2, 1i, -1i]);");
     auto *t = getVarPtr("t");
     ASSERT_NE(t, nullptr);
-    EXPECT_DOUBLE_EQ(t->complexData()[0].imag(), -1.0);  // -1i (mag 1, angle -pi/2)
-    EXPECT_DOUBLE_EQ(t->complexData()[1].imag(),  1.0);  //  1i (mag 1, angle  pi/2)
-    EXPECT_DOUBLE_EQ(t->complexData()[2].real(),  2.0);  //  2  (mag 2, angle 0)
-    EXPECT_DOUBLE_EQ(t->complexData()[3].real(), -2.0);  // -2  (mag 2, angle pi)
+    EXPECT_DOUBLE_EQ(t->data<keel::c64>()[0].imag(), -1.0);  // -1i (mag 1, angle -pi/2)
+    EXPECT_DOUBLE_EQ(t->data<keel::c64>()[1].imag(),  1.0);  //  1i (mag 1, angle  pi/2)
+    EXPECT_DOUBLE_EQ(t->data<keel::c64>()[2].real(),  2.0);  //  2  (mag 2, angle 0)
+    EXPECT_DOUBLE_EQ(t->data<keel::c64>()[3].real(), -2.0);  // -2  (mag 2, angle pi)
 
     // NaN component sorts last for ascend.
     eval("n = sort([1+1i, NaN, 2]);");
     auto *n = getVarPtr("n");
     ASSERT_NE(n, nullptr);
-    EXPECT_TRUE(keel::is_nan(n->complexData()[2].real()));
+    EXPECT_TRUE(keel::is_nan(n->data<keel::c64>()[2].real()));
 }
 
 TEST_P(SortFindTest, FindRowVectorReturnsRow)
@@ -866,8 +866,8 @@ TEST_P(SortFindTest, FindRowVectorReturnsRow)
     ASSERT_NE(ix, nullptr);
     EXPECT_EQ(ix->dims().rows(), 1u);
     EXPECT_EQ(ix->dims().cols(), 2u);
-    EXPECT_DOUBLE_EQ(ix->doubleData()[0], 2.0);
-    EXPECT_DOUBLE_EQ(ix->doubleData()[1], 4.0);
+    EXPECT_DOUBLE_EQ(ix->data<keel::f64>()[0], 2.0);
+    EXPECT_DOUBLE_EQ(ix->data<keel::f64>()[1], 4.0);
 }
 
 TEST_P(SortFindTest, FindColVectorReturnsCol)
@@ -877,8 +877,8 @@ TEST_P(SortFindTest, FindColVectorReturnsCol)
     ASSERT_NE(ix, nullptr);
     EXPECT_EQ(ix->dims().rows(), 2u);
     EXPECT_EQ(ix->dims().cols(), 1u);
-    EXPECT_DOUBLE_EQ(ix->doubleData()[0], 2.0);
-    EXPECT_DOUBLE_EQ(ix->doubleData()[1], 4.0);
+    EXPECT_DOUBLE_EQ(ix->data<keel::f64>()[0], 2.0);
+    EXPECT_DOUBLE_EQ(ix->data<keel::f64>()[1], 4.0);
 }
 
 TEST_P(SortFindTest, FindMatrixReturnsCol)
@@ -898,8 +898,8 @@ TEST_P(SortFindTest, Find3DReturnsCol)
     ASSERT_NE(ix, nullptr);
     EXPECT_EQ(ix->dims().rows(), 2u);
     EXPECT_EQ(ix->dims().cols(), 1u);
-    EXPECT_DOUBLE_EQ(ix->doubleData()[0], 3.0);
-    EXPECT_DOUBLE_EQ(ix->doubleData()[1], 7.0);
+    EXPECT_DOUBLE_EQ(ix->data<keel::f64>()[0], 3.0);
+    EXPECT_DOUBLE_EQ(ix->data<keel::f64>()[1], 7.0);
 }
 
 // ── sortrows ────────────────────────────────────────────────────
@@ -925,10 +925,10 @@ TEST_P(SortFindTest, SortrowsReturnsIndices)
     EXPECT_EQ(ix->numel(), 4u);
     // Original order: row1=[3 1], row2=[1 5], row3=[2 6], row4=[1 3].
     // Sorted: row4 [1 3], row2 [1 5], row3 [2 6], row1 [3 1] → idx [4 2 3 1].
-    EXPECT_DOUBLE_EQ(ix->doubleData()[0], 4.0);
-    EXPECT_DOUBLE_EQ(ix->doubleData()[1], 2.0);
-    EXPECT_DOUBLE_EQ(ix->doubleData()[2], 3.0);
-    EXPECT_DOUBLE_EQ(ix->doubleData()[3], 1.0);
+    EXPECT_DOUBLE_EQ(ix->data<keel::f64>()[0], 4.0);
+    EXPECT_DOUBLE_EQ(ix->data<keel::f64>()[1], 2.0);
+    EXPECT_DOUBLE_EQ(ix->data<keel::f64>()[2], 3.0);
+    EXPECT_DOUBLE_EQ(ix->data<keel::f64>()[3], 1.0);
 }
 
 TEST_P(SortFindTest, SortrowsByExplicitColumn)
@@ -1001,10 +1001,10 @@ TEST_P(SortFindTest, SortrowsColumnsWithSingleDirectionAndIndex)
     EXPECT_DOUBLE_EQ(numkit::doubleElem(*B, 1, 0), 3.0); EXPECT_DOUBLE_EQ(numkit::doubleElem(*B, 1, 1), 0.0);
     EXPECT_DOUBLE_EQ(numkit::doubleElem(*B, 2, 0), 1.0); EXPECT_DOUBLE_EQ(numkit::doubleElem(*B, 2, 1), 5.0);
     EXPECT_DOUBLE_EQ(numkit::doubleElem(*B, 3, 0), 1.0); EXPECT_DOUBLE_EQ(numkit::doubleElem(*B, 3, 1), 2.0);
-    EXPECT_DOUBLE_EQ(ix->doubleData()[0], 1.0);
-    EXPECT_DOUBLE_EQ(ix->doubleData()[1], 3.0);
-    EXPECT_DOUBLE_EQ(ix->doubleData()[2], 4.0);
-    EXPECT_DOUBLE_EQ(ix->doubleData()[3], 2.0);
+    EXPECT_DOUBLE_EQ(ix->data<keel::f64>()[0], 1.0);
+    EXPECT_DOUBLE_EQ(ix->data<keel::f64>()[1], 3.0);
+    EXPECT_DOUBLE_EQ(ix->data<keel::f64>()[2], 4.0);
+    EXPECT_DOUBLE_EQ(ix->data<keel::f64>()[3], 2.0);
 }
 
 TEST_P(SortFindTest, SortrowsDirectionCellStandalone)
@@ -1028,10 +1028,10 @@ TEST_P(SortFindTest, SortrowsStableForTies)
     // All rows equal except for col2; tie on col1 should preserve original order.
     eval("[S, ix] = sortrows([1 5; 1 3; 1 9; 1 1], 1);");
     auto *ix = getVarPtr("ix");
-    EXPECT_DOUBLE_EQ(ix->doubleData()[0], 1.0);
-    EXPECT_DOUBLE_EQ(ix->doubleData()[1], 2.0);
-    EXPECT_DOUBLE_EQ(ix->doubleData()[2], 3.0);
-    EXPECT_DOUBLE_EQ(ix->doubleData()[3], 4.0);
+    EXPECT_DOUBLE_EQ(ix->data<keel::f64>()[0], 1.0);
+    EXPECT_DOUBLE_EQ(ix->data<keel::f64>()[1], 2.0);
+    EXPECT_DOUBLE_EQ(ix->data<keel::f64>()[2], 3.0);
+    EXPECT_DOUBLE_EQ(ix->data<keel::f64>()[3], 4.0);
 }
 
 TEST_P(SortFindTest, SortrowsColumnVector)
@@ -1042,13 +1042,13 @@ TEST_P(SortFindTest, SortrowsColumnVector)
     auto *ix = getVarPtr("ix");
     EXPECT_EQ(rows(*S), 4u);
     EXPECT_EQ(cols(*S), 1u);
-    EXPECT_DOUBLE_EQ(S->doubleData()[0], 1.0);
-    EXPECT_DOUBLE_EQ(S->doubleData()[1], 1.0);
-    EXPECT_DOUBLE_EQ(S->doubleData()[2], 2.0);
-    EXPECT_DOUBLE_EQ(S->doubleData()[3], 3.0);
+    EXPECT_DOUBLE_EQ(S->data<keel::f64>()[0], 1.0);
+    EXPECT_DOUBLE_EQ(S->data<keel::f64>()[1], 1.0);
+    EXPECT_DOUBLE_EQ(S->data<keel::f64>()[2], 2.0);
+    EXPECT_DOUBLE_EQ(S->data<keel::f64>()[3], 3.0);
     // Stable: original [3 1 2 1] → sorted [1(2), 1(4), 2(3), 3(1)].
-    EXPECT_DOUBLE_EQ(ix->doubleData()[0], 2.0);
-    EXPECT_DOUBLE_EQ(ix->doubleData()[1], 4.0);
+    EXPECT_DOUBLE_EQ(ix->data<keel::f64>()[0], 2.0);
+    EXPECT_DOUBLE_EQ(ix->data<keel::f64>()[1], 4.0);
 }
 
 TEST_P(SortFindTest, SortrowsRowVectorPassThrough)
@@ -1062,7 +1062,7 @@ TEST_P(SortFindTest, SortrowsRowVectorPassThrough)
     EXPECT_DOUBLE_EQ(numkit::doubleElem((*S), 0, 0), 7.0);
     EXPECT_DOUBLE_EQ(numkit::doubleElem((*S), 0, 3), 1.0);
     EXPECT_EQ(ix->numel(), 1u);
-    EXPECT_DOUBLE_EQ(ix->doubleData()[0], 1.0);
+    EXPECT_DOUBLE_EQ(ix->data<keel::f64>()[0], 1.0);
 }
 
 TEST_P(SortFindTest, SortrowsEmptyMatrixReturnsEmpty)
@@ -1097,30 +1097,30 @@ TEST_P(SortFindTest, SortrowsComplex)
     ASSERT_NE(S, nullptr); ASSERT_NE(ix, nullptr);
     ASSERT_EQ(S->type(), ValueType::COMPLEX);
     // rows order [2 4 3 1]: col1 [1 1 3+4i 3+4i], col2 [1 5i 0 2]
-    EXPECT_DOUBLE_EQ(ix->doubleData()[0], 2.0);
-    EXPECT_DOUBLE_EQ(ix->doubleData()[1], 4.0);
-    EXPECT_DOUBLE_EQ(ix->doubleData()[2], 3.0);
-    EXPECT_DOUBLE_EQ(ix->doubleData()[3], 1.0);
+    EXPECT_DOUBLE_EQ(ix->data<keel::f64>()[0], 2.0);
+    EXPECT_DOUBLE_EQ(ix->data<keel::f64>()[1], 4.0);
+    EXPECT_DOUBLE_EQ(ix->data<keel::f64>()[2], 3.0);
+    EXPECT_DOUBLE_EQ(ix->data<keel::f64>()[3], 1.0);
     // column-major: col1 = elements [0..3]
-    EXPECT_DOUBLE_EQ(S->complexData()[0].real(), 1.0);  // (1,1)=1
-    EXPECT_DOUBLE_EQ(S->complexData()[2].real(), 3.0);  // (3,1)=3+4i
-    EXPECT_DOUBLE_EQ(S->complexData()[2].imag(), 4.0);
-    EXPECT_DOUBLE_EQ(S->complexData()[5].imag(), 5.0);  // (2,2)=5i
+    EXPECT_DOUBLE_EQ(S->data<keel::c64>()[0].real(), 1.0);  // (1,1)=1
+    EXPECT_DOUBLE_EQ(S->data<keel::c64>()[2].real(), 3.0);  // (3,1)=3+4i
+    EXPECT_DOUBLE_EQ(S->data<keel::c64>()[2].imag(), 4.0);
+    EXPECT_DOUBLE_EQ(S->data<keel::c64>()[5].imag(), 5.0);  // (2,2)=5i
 
     // negative column -> descending on that column.
     eval("D = sortrows([3+4i 2; 1 1; 3+4i 0; 1 5i], -1);");
     auto *D = getVarPtr("D");
     ASSERT_NE(D, nullptr);
-    EXPECT_DOUBLE_EQ(D->complexData()[0].real(), 3.0);  // 3+4i rows first
-    EXPECT_DOUBLE_EQ(D->complexData()[3].real(), 1.0);
+    EXPECT_DOUBLE_EQ(D->data<keel::c64>()[0].real(), 3.0);  // 3+4i rows first
+    EXPECT_DOUBLE_EQ(D->data<keel::c64>()[3].real(), 1.0);
 
     // column vector by |z| then angle.
     eval("v = sortrows([3+4i; 1; 5i]);");
     auto *v = getVarPtr("v");
     ASSERT_NE(v, nullptr);
-    EXPECT_DOUBLE_EQ(v->complexData()[0].real(), 1.0);
-    EXPECT_DOUBLE_EQ(v->complexData()[1].imag(), 4.0);
-    EXPECT_DOUBLE_EQ(v->complexData()[2].imag(), 5.0);
+    EXPECT_DOUBLE_EQ(v->data<keel::c64>()[0].real(), 1.0);
+    EXPECT_DOUBLE_EQ(v->data<keel::c64>()[1].imag(), 4.0);
+    EXPECT_DOUBLE_EQ(v->data<keel::c64>()[2].imag(), 5.0);
 }
 
 TEST_P(SortFindTest, SortrowsPromotesIntegerToDouble)
@@ -1128,9 +1128,9 @@ TEST_P(SortFindTest, SortrowsPromotesIntegerToDouble)
     eval("S = sortrows(int32([3 1; 1 5; 2 6]));");
     auto *S = getVarPtr("S");
     EXPECT_EQ(S->type(), ValueType::INT32);
-    EXPECT_EQ(S->int32Data()[0], 1);
-    EXPECT_EQ(S->int32Data()[1], 2);
-    EXPECT_EQ(S->int32Data()[2], 3);
+    EXPECT_EQ(S->data<keel::i32>()[0], 1);
+    EXPECT_EQ(S->data<keel::i32>()[1], 2);
+    EXPECT_EQ(S->data<keel::i32>()[2], 3);
 }
 
 TEST_P(SortFindTest, SortrowsBadColumnThrows)
@@ -1221,9 +1221,9 @@ TEST_P(SortFindTest, NonzerosRowVectorReturnsCol)
     auto *v = getVarPtr("v");
     EXPECT_EQ(rows(*v), 3u);
     EXPECT_EQ(cols(*v), 1u);
-    EXPECT_DOUBLE_EQ(v->doubleData()[0], 1.0);
-    EXPECT_DOUBLE_EQ(v->doubleData()[1], 2.0);
-    EXPECT_DOUBLE_EQ(v->doubleData()[2], 3.0);
+    EXPECT_DOUBLE_EQ(v->data<keel::f64>()[0], 1.0);
+    EXPECT_DOUBLE_EQ(v->data<keel::f64>()[1], 2.0);
+    EXPECT_DOUBLE_EQ(v->data<keel::f64>()[2], 3.0);
 }
 
 TEST_P(SortFindTest, NonzerosMatrixColumnMajorOrder)
@@ -1234,11 +1234,11 @@ TEST_P(SortFindTest, NonzerosMatrixColumnMajorOrder)
     auto *v = getVarPtr("v");
     EXPECT_EQ(v->numel(), 5u);
     EXPECT_EQ(cols(*v), 1u);
-    EXPECT_DOUBLE_EQ(v->doubleData()[0], 1.0);
-    EXPECT_DOUBLE_EQ(v->doubleData()[1], 2.0);
-    EXPECT_DOUBLE_EQ(v->doubleData()[2], 3.0);
-    EXPECT_DOUBLE_EQ(v->doubleData()[3], 5.0);
-    EXPECT_DOUBLE_EQ(v->doubleData()[4], 6.0);
+    EXPECT_DOUBLE_EQ(v->data<keel::f64>()[0], 1.0);
+    EXPECT_DOUBLE_EQ(v->data<keel::f64>()[1], 2.0);
+    EXPECT_DOUBLE_EQ(v->data<keel::f64>()[2], 3.0);
+    EXPECT_DOUBLE_EQ(v->data<keel::f64>()[3], 5.0);
+    EXPECT_DOUBLE_EQ(v->data<keel::f64>()[4], 6.0);
 }
 
 TEST_P(SortFindTest, NonzerosNoneReturnsEmpty)
@@ -1256,9 +1256,9 @@ TEST_P(SortFindTest, NonzerosPreservesIntegerType)
     auto *v = getVarPtr("v");
     EXPECT_EQ(v->type(), ValueType::INT32);
     EXPECT_EQ(v->numel(), 3u);
-    EXPECT_EQ(v->int32Data()[0], -1);
-    EXPECT_EQ(v->int32Data()[1], 5);
-    EXPECT_EQ(v->int32Data()[2], 7);
+    EXPECT_EQ(v->data<keel::i32>()[0], -1);
+    EXPECT_EQ(v->data<keel::i32>()[1], 5);
+    EXPECT_EQ(v->data<keel::i32>()[2], 7);
 }
 
 TEST_P(SortFindTest, NonzerosPreservesSingleType)
@@ -1267,8 +1267,8 @@ TEST_P(SortFindTest, NonzerosPreservesSingleType)
     auto *v = getVarPtr("v");
     EXPECT_EQ(v->type(), ValueType::SINGLE);
     EXPECT_EQ(v->numel(), 2u);
-    EXPECT_FLOAT_EQ(v->singleData()[0], 1.5f);
-    EXPECT_FLOAT_EQ(v->singleData()[1], -2.5f);
+    EXPECT_FLOAT_EQ(v->data<keel::f32>()[0], 1.5f);
+    EXPECT_FLOAT_EQ(v->data<keel::f32>()[1], -2.5f);
 }
 
 TEST_P(SortFindTest, NonzerosPreservesLogicalType)
@@ -1277,9 +1277,9 @@ TEST_P(SortFindTest, NonzerosPreservesLogicalType)
     auto *v = getVarPtr("v");
     EXPECT_EQ(v->type(), ValueType::LOGICAL);
     EXPECT_EQ(v->numel(), 3u);
-    EXPECT_NE(v->logicalData()[0], 0);
-    EXPECT_NE(v->logicalData()[1], 0);
-    EXPECT_NE(v->logicalData()[2], 0);
+    EXPECT_NE(v->logicalSpan().data()[0], 0);
+    EXPECT_NE(v->logicalSpan().data()[1], 0);
+    EXPECT_NE(v->logicalSpan().data()[2], 0);
 }
 
 TEST_P(SortFindTest, NonzerosComplex)
@@ -1289,12 +1289,12 @@ TEST_P(SortFindTest, NonzerosComplex)
     auto *v = getVarPtr("v");
     EXPECT_EQ(v->type(), ValueType::COMPLEX);
     EXPECT_EQ(v->numel(), 3u);
-    EXPECT_DOUBLE_EQ(v->complexData()[0].real(), 1.0);
-    EXPECT_DOUBLE_EQ(v->complexData()[0].imag(), 0.0);
-    EXPECT_DOUBLE_EQ(v->complexData()[1].real(), 0.0);
-    EXPECT_DOUBLE_EQ(v->complexData()[1].imag(), 2.0);
-    EXPECT_DOUBLE_EQ(v->complexData()[2].real(), 3.0);
-    EXPECT_DOUBLE_EQ(v->complexData()[2].imag(), 4.0);
+    EXPECT_DOUBLE_EQ(v->data<keel::c64>()[0].real(), 1.0);
+    EXPECT_DOUBLE_EQ(v->data<keel::c64>()[0].imag(), 0.0);
+    EXPECT_DOUBLE_EQ(v->data<keel::c64>()[1].real(), 0.0);
+    EXPECT_DOUBLE_EQ(v->data<keel::c64>()[1].imag(), 2.0);
+    EXPECT_DOUBLE_EQ(v->data<keel::c64>()[2].real(), 3.0);
+    EXPECT_DOUBLE_EQ(v->data<keel::c64>()[2].imag(), 4.0);
 }
 
 TEST_P(SortFindTest, NonzerosNanCountsAsNonzero)
@@ -1302,9 +1302,9 @@ TEST_P(SortFindTest, NonzerosNanCountsAsNonzero)
     eval("v = nonzeros([0 NaN 0 1 NaN]);");
     auto *v = getVarPtr("v");
     EXPECT_EQ(v->numel(), 3u);
-    EXPECT_TRUE(keel::is_nan(v->doubleData()[0]));
-    EXPECT_DOUBLE_EQ(v->doubleData()[1], 1.0);
-    EXPECT_TRUE(keel::is_nan(v->doubleData()[2]));
+    EXPECT_TRUE(keel::is_nan(v->data<keel::f64>()[0]));
+    EXPECT_DOUBLE_EQ(v->data<keel::f64>()[1], 1.0);
+    EXPECT_TRUE(keel::is_nan(v->data<keel::f64>()[2]));
 }
 
 TEST_P(SortFindTest, Nonzeros3DColumnMajor)
@@ -1313,9 +1313,9 @@ TEST_P(SortFindTest, Nonzeros3DColumnMajor)
          "v = nonzeros(A);");
     auto *v = getVarPtr("v");
     EXPECT_EQ(v->numel(), 3u);
-    EXPECT_DOUBLE_EQ(v->doubleData()[0], 10.0);
-    EXPECT_DOUBLE_EQ(v->doubleData()[1], 20.0);
-    EXPECT_DOUBLE_EQ(v->doubleData()[2], 30.0);
+    EXPECT_DOUBLE_EQ(v->data<keel::f64>()[0], 10.0);
+    EXPECT_DOUBLE_EQ(v->data<keel::f64>()[1], 20.0);
+    EXPECT_DOUBLE_EQ(v->data<keel::f64>()[2], 30.0);
 }
 
 // sort() on integer types keeps the class on the sorted VALUES (the index
@@ -1370,10 +1370,10 @@ TEST_P(NDFoundationTest, Ones4DSize)
     auto *s = getVarPtr("s");
     ASSERT_NE(s, nullptr);
     EXPECT_EQ(cols(*s), 4u);
-    EXPECT_DOUBLE_EQ(s->doubleData()[0], 2.0);
-    EXPECT_DOUBLE_EQ(s->doubleData()[1], 3.0);
-    EXPECT_DOUBLE_EQ(s->doubleData()[2], 4.0);
-    EXPECT_DOUBLE_EQ(s->doubleData()[3], 5.0);
+    EXPECT_DOUBLE_EQ(s->data<keel::f64>()[0], 2.0);
+    EXPECT_DOUBLE_EQ(s->data<keel::f64>()[1], 3.0);
+    EXPECT_DOUBLE_EQ(s->data<keel::f64>()[2], 4.0);
+    EXPECT_DOUBLE_EQ(s->data<keel::f64>()[3], 5.0);
 }
 
 TEST_P(NDFoundationTest, Ones4DNumel)
@@ -1393,8 +1393,8 @@ TEST_P(NDFoundationTest, Zeros5DSize)
     auto *s = getVarPtr("s");
     ASSERT_NE(s, nullptr);
     EXPECT_EQ(cols(*s), 5u);
-    EXPECT_DOUBLE_EQ(s->doubleData()[0], 2.0);
-    EXPECT_DOUBLE_EQ(s->doubleData()[4], 6.0);
+    EXPECT_DOUBLE_EQ(s->data<keel::f64>()[0], 2.0);
+    EXPECT_DOUBLE_EQ(s->data<keel::f64>()[4], 6.0);
 }
 
 TEST_P(NDFoundationTest, Zeros5DNumel)
@@ -1408,8 +1408,8 @@ TEST_P(NDFoundationTest, ReshapeTo4DRoundTrip)
     auto *s = getVarPtr("s");
     ASSERT_NE(s, nullptr);
     EXPECT_EQ(cols(*s), 4u);
-    EXPECT_DOUBLE_EQ(s->doubleData()[0], 2.0);
-    EXPECT_DOUBLE_EQ(s->doubleData()[3], 5.0);
+    EXPECT_DOUBLE_EQ(s->data<keel::f64>()[0], 2.0);
+    EXPECT_DOUBLE_EQ(s->data<keel::f64>()[3], 5.0);
     EXPECT_DOUBLE_EQ(evalScalar("numel(A);"), 120.0);
 }
 
@@ -1794,9 +1794,9 @@ TEST_P(GridKronTest, NdgridThreeArgsShape)
          "sx = size(X);");
     auto *sx = getVarPtr("sx");
     EXPECT_EQ(sx->numel(), 3u);
-    EXPECT_DOUBLE_EQ(sx->doubleData()[0], 2.0);
-    EXPECT_DOUBLE_EQ(sx->doubleData()[1], 3.0);
-    EXPECT_DOUBLE_EQ(sx->doubleData()[2], 4.0);
+    EXPECT_DOUBLE_EQ(sx->data<keel::f64>()[0], 2.0);
+    EXPECT_DOUBLE_EQ(sx->data<keel::f64>()[1], 3.0);
+    EXPECT_DOUBLE_EQ(sx->data<keel::f64>()[2], 4.0);
     // Spot-check Z (varies along page dim).
     auto *Z = getVarPtr("Z");
     EXPECT_DOUBLE_EQ(numkit::doubleElem(*Z, 0, 0, 0), 1.0);
@@ -1845,7 +1845,7 @@ TEST_P(GridKronTest, KronOnesShape)
     EXPECT_EQ(rows(*K), 8u);
     EXPECT_EQ(cols(*K), 15u);
     for (keel::usize i = 0; i < K->numel(); ++i)
-        EXPECT_DOUBLE_EQ(K->doubleData()[i], 1.0);
+        EXPECT_DOUBLE_EQ(K->data<keel::f64>()[i], 1.0);
 }
 
 TEST_P(GridKronTest, KronIdentityWithMatrix)
@@ -1875,7 +1875,7 @@ TEST_P(GridKronTest, KronVectorVector)
     EXPECT_EQ(cols(*K), 6u);
     const double expected[] = {10, 20, 20, 40, 30, 60};
     for (keel::usize i = 0; i < 6; ++i)
-        EXPECT_DOUBLE_EQ(K->doubleData()[i], expected[i]);
+        EXPECT_DOUBLE_EQ(K->data<keel::f64>()[i], expected[i]);
 }
 
 TEST_P(GridKronTest, KronKnownSmallExample)
@@ -1929,18 +1929,18 @@ TEST_P(GridKronTest, KronComplex)
     auto *K = getVarPtr("K");
     ASSERT_NE(K, nullptr);
     EXPECT_EQ(K->numel(), 4u);
-    EXPECT_DOUBLE_EQ(K->complexData()[0].real(), 3.0);
-    EXPECT_DOUBLE_EQ(K->complexData()[0].imag(), 4.0);
-    EXPECT_DOUBLE_EQ(K->complexData()[1].real(), 5.0);
-    EXPECT_DOUBLE_EQ(K->complexData()[2].real(), 6.0);
-    EXPECT_DOUBLE_EQ(K->complexData()[2].imag(), 8.0);
-    EXPECT_DOUBLE_EQ(K->complexData()[3].real(), 10.0);
+    EXPECT_DOUBLE_EQ(K->data<keel::c64>()[0].real(), 3.0);
+    EXPECT_DOUBLE_EQ(K->data<keel::c64>()[0].imag(), 4.0);
+    EXPECT_DOUBLE_EQ(K->data<keel::c64>()[1].real(), 5.0);
+    EXPECT_DOUBLE_EQ(K->data<keel::c64>()[2].real(), 6.0);
+    EXPECT_DOUBLE_EQ(K->data<keel::c64>()[2].imag(), 8.0);
+    EXPECT_DOUBLE_EQ(K->data<keel::c64>()[3].real(), 10.0);
     // column-vector kron with a complex row: kron([1+1i;2],[1 1i]) = [1+1i -1+1i; 2 2i]
     eval("K2 = kron([1+1i; 2], [1 1i]);");
     auto *K2 = getVarPtr("K2");
     ASSERT_NE(K2, nullptr);
-    EXPECT_DOUBLE_EQ(K2->complexData()[0].real(), 1.0);   // (1,1)=1+1i
-    EXPECT_DOUBLE_EQ(K2->complexData()[0].imag(), 1.0);
+    EXPECT_DOUBLE_EQ(K2->data<keel::c64>()[0].real(), 1.0);   // (1,1)=1+1i
+    EXPECT_DOUBLE_EQ(K2->data<keel::c64>()[0].imag(), 1.0);
 }
 
 // Complex cross: ordinary cross product with complex arithmetic (no conj).
@@ -1950,16 +1950,16 @@ TEST_P(GridKronTest, CrossComplex)
     auto *c = getVarPtr("c");
     ASSERT_NE(c, nullptr);
     EXPECT_EQ(c->numel(), 3u);
-    EXPECT_DOUBLE_EQ(c->complexData()[2].real(), 1.0);
-    EXPECT_DOUBLE_EQ(c->complexData()[2].imag(), 1.0);
+    EXPECT_DOUBLE_EQ(c->data<keel::c64>()[2].real(), 1.0);
+    EXPECT_DOUBLE_EQ(c->data<keel::c64>()[2].imag(), 1.0);
     // column 3-vectors: cross([1i;2;3],[4;5i;6]) = [12-15i; 12-6i; -13]
     eval("cc = cross([1i; 2; 3], [4; 5i; 6]);");
     auto *cc = getVarPtr("cc");
     ASSERT_NE(cc, nullptr);
-    EXPECT_DOUBLE_EQ(cc->complexData()[0].real(), 12.0);
-    EXPECT_DOUBLE_EQ(cc->complexData()[0].imag(), -15.0);
-    EXPECT_DOUBLE_EQ(cc->complexData()[2].real(), -13.0);
-    EXPECT_DOUBLE_EQ(cc->complexData()[2].imag(), 0.0);
+    EXPECT_DOUBLE_EQ(cc->data<keel::c64>()[0].real(), 12.0);
+    EXPECT_DOUBLE_EQ(cc->data<keel::c64>()[0].imag(), -15.0);
+    EXPECT_DOUBLE_EQ(cc->data<keel::c64>()[2].real(), -13.0);
+    EXPECT_DOUBLE_EQ(cc->data<keel::c64>()[2].imag(), 0.0);
 }
 
 // cross(A,B,dim): the dim argument was IGNORED (always crossed along the
@@ -2003,24 +2003,24 @@ TEST_P(GridKronTest, DotComplexConjugatesFirstArg)
     eval("z = dot([1+2i 3], [4 5i]);");   // conj([1+2i 3]).*[4 5i] = [4-8i,15i] -> 4+7i
     auto *z = getVarPtr("z");
     ASSERT_NE(z, nullptr);
-    EXPECT_DOUBLE_EQ(z->complexData()[0].real(), 4.0);
-    EXPECT_DOUBLE_EQ(z->complexData()[0].imag(), 7.0);
+    EXPECT_DOUBLE_EQ(z->data<keel::c64>()[0].real(), 4.0);
+    EXPECT_DOUBLE_EQ(z->data<keel::c64>()[0].imag(), 7.0);
 
     // per-column on matrices: dot([1+1i 2;3 4i],[1 1i;1 1]) = [4-1i, -2i]
     eval("m = dot([1+1i 2; 3 4i], [1 1i; 1 1]);");
     auto *m = getVarPtr("m");
     ASSERT_NE(m, nullptr);
     EXPECT_EQ(m->numel(), 2u);
-    EXPECT_DOUBLE_EQ(m->complexData()[0].real(), 4.0);
-    EXPECT_DOUBLE_EQ(m->complexData()[0].imag(), -1.0);
-    EXPECT_DOUBLE_EQ(m->complexData()[1].real(), 0.0);
-    EXPECT_DOUBLE_EQ(m->complexData()[1].imag(), -2.0);
+    EXPECT_DOUBLE_EQ(m->data<keel::c64>()[0].real(), 4.0);
+    EXPECT_DOUBLE_EQ(m->data<keel::c64>()[0].imag(), -1.0);
+    EXPECT_DOUBLE_EQ(m->data<keel::c64>()[1].real(), 0.0);
+    EXPECT_DOUBLE_EQ(m->data<keel::c64>()[1].imag(), -2.0);
 
     // real-vs-complex (a real): conj([1 2])=[1 2] -> [1i,4i] -> 5i
     eval("rc = dot([1 2], [1i 2i]);");
     auto *rc = getVarPtr("rc");
     ASSERT_NE(rc, nullptr);
-    EXPECT_DOUBLE_EQ(rc->complexData()[0].imag(), 5.0);
+    EXPECT_DOUBLE_EQ(rc->data<keel::c64>()[0].imag(), 5.0);
 
     // real path unchanged.
     EXPECT_DOUBLE_EQ(evalScalar("dot([1 2 3],[4 5 6]);"), 32.0);
@@ -2051,9 +2051,9 @@ TEST_P(GridKronTest, DotAlongDim)
     eval("dc = dot([1+1i 2;3 4],[1 1;1 1],2);");
     auto *dc = getVarPtr("dc");
     ASSERT_NE(dc, nullptr);
-    EXPECT_DOUBLE_EQ(dc->complexData()[0].real(), 3.0);
-    EXPECT_DOUBLE_EQ(dc->complexData()[0].imag(), -1.0);
-    EXPECT_DOUBLE_EQ(dc->complexData()[1].real(), 7.0);
+    EXPECT_DOUBLE_EQ(dc->data<keel::c64>()[0].real(), 3.0);
+    EXPECT_DOUBLE_EQ(dc->data<keel::c64>()[0].imag(), -1.0);
+    EXPECT_DOUBLE_EQ(dc->data<keel::c64>()[1].real(), 7.0);
     // default (no dim) unchanged: per-column [9 12 15].
     eval("dd = dot([1 2 3;4 5 6],[1 1 1;2 2 2]);");
     EXPECT_DOUBLE_EQ(evalScalar("dd(2)"), 12.0);

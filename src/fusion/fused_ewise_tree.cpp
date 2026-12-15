@@ -8,6 +8,8 @@
 #include <keel/atomic.h>
 #include <keel/thread_pool.h>
 #include <keel/vmath/tensor_ops.h>
+#include <keel/arena.h>
+#include <keel/array.h>
 
 namespace numkit {
 namespace {
@@ -734,7 +736,7 @@ bool checkSpecialOpsAndBindBroadcast(const TreePlan &plan, const Value *operands
             if (v.isScalar()) {
                 binds[k].kind = MixedBinding::Kind::Scalar;
                 if (isSgl) {
-                    binds[k].scalar32 = v.singleData()[0];
+                    binds[k].scalar32 = v.data<keel::f32>()[0];
                     binds[k].scalar64 = keel::as<keel::f64>(binds[k].scalar32);
                 } else {
                     binds[k].scalar64 = v.toScalar();
@@ -744,8 +746,8 @@ bool checkSpecialOpsAndBindBroadcast(const TreePlan &plan, const Value *operands
             }
             if (v.dims() == targetDims) {
                 binds[k].kind = MixedBinding::Kind::Contig;
-                if (isSgl) binds[k].ptr32 = v.singleData();
-                else binds[k].ptr64 = v.doubleData();
+                if (isSgl) binds[k].ptr32 = v.data<keel::f32>();
+                else binds[k].ptr64 = v.data<keel::f64>();
                 continue;
             }
             bool allRestOnes = true;
@@ -755,8 +757,8 @@ bool checkSpecialOpsAndBindBroadcast(const TreePlan &plan, const Value *operands
             if (allRestOnes && leadDim >= 2u && leadDim <= 256u && v.dims().dim(0) == leadDim) {
                 binds[k].kind = MixedBinding::Kind::Lead1DBroad;
                 binds[k].broadLen = leadDim;
-                if (isSgl) binds[k].ptr32 = v.singleData();
-                else binds[k].ptr64 = v.doubleData();
+                if (isSgl) binds[k].ptr32 = v.data<keel::f32>();
+                else binds[k].ptr64 = v.data<keel::f64>();
                 bLead = leadDim;
                 continue;
             }
@@ -770,8 +772,8 @@ bool checkSpecialOpsAndBindBroadcast(const TreePlan &plan, const Value *operands
             }
             if (v.dims() == targetDims) {
                 binds[k].kind = BindT::Kind::Contig;
-                if constexpr (keel::IsSame<T, keel::f32>) binds[k].ptr = v.singleData();
-                else binds[k].ptr = v.doubleData();
+                if constexpr (keel::IsSame<T, keel::f32>) binds[k].ptr = v.data<keel::f32>();
+                else binds[k].ptr = v.data<keel::f64>();
                 continue;
             }
             bool allRestOnes = true;
@@ -781,8 +783,8 @@ bool checkSpecialOpsAndBindBroadcast(const TreePlan &plan, const Value *operands
             if (allRestOnes && leadDim >= 2u && leadDim <= 256u && v.dims().dim(0) == leadDim) {
                 binds[k].kind = BindT::Kind::Lead1DBroad;
                 binds[k].broadLen = leadDim;
-                if constexpr (keel::IsSame<T, keel::f32>) binds[k].ptr = v.singleData();
-                else binds[k].ptr = v.doubleData();
+                if constexpr (keel::IsSame<T, keel::f32>) binds[k].ptr = v.data<keel::f32>();
+                else binds[k].ptr = v.data<keel::f64>();
                 bLead = leadDim;
                 continue;
             }
@@ -1005,7 +1007,7 @@ bool executeTreeTyped(const TreePlan &plan, const Value *operands, Value &out,
 
         if (wantSingle) {
             out = Value::matrix(1u, 1u, ValueType::SINGLE, mr);
-            out.singleDataMut()[0] = keel::as<keel::f32>(val);
+            out.dataMut<keel::f32>()[0] = keel::as<keel::f32>(val);
         } else {
             out = Value::scalar(val, mr);
         }
@@ -1313,7 +1315,7 @@ bool executeTreeMixed(const TreePlan &plan, const Value *operands, Value &out,
 
         if (wantSingle) {
             out = Value::matrix(1u, 1u, ValueType::SINGLE, mr);
-            out.singleDataMut()[0] = keel::as<keel::f32>(val);
+            out.dataMut<keel::f32>()[0] = keel::as<keel::f32>(val);
         } else {
             out = Value::scalar(val, mr);
         }

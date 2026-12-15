@@ -21,6 +21,7 @@
 #include <numkit/value/value.hpp>
 #include <numkit/value/vm_fast.hpp>
 #include <numkit/value/value_factory.hpp> // numkit::createLikeUninit
+#include <numkit/value/coercions.hpp>
 
 #include "fusion/fused_rules_expr.hpp"
 
@@ -39,7 +40,7 @@ inline bool isRealDoubleScalar(const Value &v) {
 inline bool asRealSingleScalar(const Value &v, keel::f32 &out) {
     if (!v.isScalar() || v.isComplex()) return false;
     if (v.type() == ValueType::DOUBLE) { out = keel::as<keel::f32>(v.toScalar()); return true; }
-    if (v.type() == ValueType::SINGLE) { out = v.singleData()[0]; return true; }
+    if (v.type() == ValueType::SINGLE) { out = v.data<keel::f32>()[0]; return true; }
     return false;
 }
 
@@ -98,7 +99,7 @@ inline bool isFusibleCxArrayT(const Value &v) {
 
 inline bool asComplexScalar(const Value &v, keel::c64 &out) {
     if (!v.isScalar()) return false;
-    if (v.type() == ValueType::COMPLEX) { out = v.toComplex(); return true; }
+    if (v.type() == ValueType::COMPLEX) { out = coerce::toComplex(v); return true; }
     if (v.type() == ValueType::DOUBLE) { out = keel::c64(v.toScalar(), 0.0); return true; }
     return false;
 }
@@ -106,10 +107,10 @@ inline bool asComplexScalar(const Value &v, keel::c64 &out) {
 inline bool asComplexSingleScalar(const Value &v, keel::c32 &out) {
     if (!v.isScalar()) return false;
     if (v.type() == ValueType::COMPLEX_SINGLE || v.type() == ValueType::COMPLEX) {
-        out = v.toComplexSingle();
+        out = coerce::toComplexSingle(v);
         return true;
     }
-    if (v.type() == ValueType::SINGLE) { out = keel::c32(v.singleData()[0], 0.0f); return true; }
+    if (v.type() == ValueType::SINGLE) { out = keel::c32(v.data<keel::f32>()[0], 0.0f); return true; }
     if (v.type() == ValueType::DOUBLE) { out = keel::c32(keel::as<keel::f32>(v.toScalar()), 0.0f); return true; }
     return false;
 }
@@ -328,7 +329,7 @@ inline void addNarrowing(Engine &engine, FusionRule rule) {
     rule.execute = [inner = keel::move(inner)](const Value *ops, keel::usize n, Value &out,
                                                keel::Allocator *mr) -> bool {
         if (!inner(ops, n, out, mr)) return false;
-        out = numkit::narrowComplex(keel::move(out), mr);
+        out = numkit::coerce::narrowComplex(keel::move(out), mr);
         return true;
     };
     engine.addFusionRule(keel::move(rule));

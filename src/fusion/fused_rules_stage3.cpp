@@ -1,4 +1,5 @@
 #include "fusion/fused_rules_shared.hpp"
+#include <keel/array.h>
 
 namespace numkit {
 using namespace fusion_detail;
@@ -111,26 +112,26 @@ bool execMulSumDim(const Value *ops, keel::usize n, Value &out,
     if (dim == 1) {
         if (C == 1) {
             keel::f64 s = 0.0;
-            if (squareA) keel::vmath::fused_sq_mul_sum_dim1(a.doubleData(), b.doubleData(), &s, R, 1);
-            else         keel::vmath::fused_mul_sum_dim1   (a.doubleData(), b.doubleData(), &s, R, 1);
+            if (squareA) keel::vmath::fused_sq_mul_sum_dim1(a.data<keel::f64>(), b.data<keel::f64>(), &s, R, 1);
+            else         keel::vmath::fused_mul_sum_dim1   (a.data<keel::f64>(), b.data<keel::f64>(), &s, R, 1);
             out = Value::scalar(s, mr);
         } else {
             out = Value::matrixUninit(1, C, ValueType::DOUBLE, mr);
-            if (squareA) keel::vmath::fused_sq_mul_sum_dim1(a.doubleData(), b.doubleData(), out.doubleDataMut(), R, C);
-            else         keel::vmath::fused_mul_sum_dim1   (a.doubleData(), b.doubleData(), out.doubleDataMut(), R, C);
+            if (squareA) keel::vmath::fused_sq_mul_sum_dim1(a.data<keel::f64>(), b.data<keel::f64>(), out.dataMut<keel::f64>(), R, C);
+            else         keel::vmath::fused_mul_sum_dim1   (a.data<keel::f64>(), b.data<keel::f64>(), out.dataMut<keel::f64>(), R, C);
         }
         return true;
     }
 
     if (R == 1) {
         keel::f64 s = 0.0;
-        if (squareA) keel::vmath::fused_sq_mul_sum_dim2(a.doubleData(), b.doubleData(), &s, 1, C);
-        else         keel::vmath::fused_mul_sum_dim2   (a.doubleData(), b.doubleData(), &s, 1, C);
+        if (squareA) keel::vmath::fused_sq_mul_sum_dim2(a.data<keel::f64>(), b.data<keel::f64>(), &s, 1, C);
+        else         keel::vmath::fused_mul_sum_dim2   (a.data<keel::f64>(), b.data<keel::f64>(), &s, 1, C);
         out = Value::scalar(s, mr);
     } else {
         out = Value::matrixUninit(R, 1, ValueType::DOUBLE, mr);
-        if (squareA) keel::vmath::fused_sq_mul_sum_dim2(a.doubleData(), b.doubleData(), out.doubleDataMut(), R, C);
-        else         keel::vmath::fused_mul_sum_dim2   (a.doubleData(), b.doubleData(), out.doubleDataMut(), R, C);
+        if (squareA) keel::vmath::fused_sq_mul_sum_dim2(a.data<keel::f64>(), b.data<keel::f64>(), out.dataMut<keel::f64>(), R, C);
+        else         keel::vmath::fused_mul_sum_dim2   (a.data<keel::f64>(), b.data<keel::f64>(), out.dataMut<keel::f64>(), R, C);
     }
     return true;
 }
@@ -190,9 +191,9 @@ bool execRatioSubClampScale(const Value *ops, keel::usize n, Value &out,
         scale = ops[5].toScalar();
     }
     allocOrStealFused(out, x, ValueType::DOUBLE, mr, &y);
-    keel::vmath::fused_ratio_shift_clamp_scale(x.doubleData(), y.doubleData(),
+    keel::vmath::fused_ratio_shift_clamp_scale(x.data<keel::f64>(), y.data<keel::f64>(),
                                                -sh.toScalar(), lo.toScalar(), hi.toScalar(),
-                                               scale, minOuter, out.doubleDataMut(), x.numel());
+                                               scale, minOuter, out.dataMut<keel::f64>(), x.numel());
     return true;
 }
 
@@ -227,12 +228,12 @@ bool execBlend2DDiv(const Value *ops, keel::usize n, Value &out,
 
     out = Value::matrixUninit(outR, outC, ValueType::DOUBLE, mr);
     keel::vmath::fused_blend_2d(
-        ops[0].doubleData(), ops[0].dims().rows(), ops[0].dims().cols(),
-        ops[1].doubleData(), ops[1].dims().rows(), ops[1].dims().cols(),
-        ops[2].doubleData(), ops[2].dims().rows(), ops[2].dims().cols(),
-        ops[3].doubleData(), ops[3].dims().rows(), ops[3].dims().cols(),
-        ops[4].doubleData(), ops[4].dims().rows(), ops[4].dims().cols(),
-        sign2, out.doubleDataMut(), outR, outC);
+        ops[0].data<keel::f64>(), ops[0].dims().rows(), ops[0].dims().cols(),
+        ops[1].data<keel::f64>(), ops[1].dims().rows(), ops[1].dims().cols(),
+        ops[2].data<keel::f64>(), ops[2].dims().rows(), ops[2].dims().cols(),
+        ops[3].data<keel::f64>(), ops[3].dims().rows(), ops[3].dims().cols(),
+        ops[4].data<keel::f64>(), ops[4].dims().rows(), ops[4].dims().cols(),
+        sign2, out.dataMut<keel::f64>(), outR, outC);
     return true;
 }
 
@@ -248,14 +249,14 @@ bool execUInt8ShiftScale(const Value *ops, keel::usize n, Value &out, keel::Allo
     if (!isRealDoubleScalar(s)) return false;
     if (isFusibleArray(A) && isRealDoubleScalar(B)) {
         out = numkit::createLikeUninit(A, ValueType::UINT8, mr);
-        keel::vmath::fused_rev_shift_scale_to_u8(A.doubleData(), B.toScalar(), -s.toScalar(),
-                                                 out.uint8DataMut(), A.numel());
+        keel::vmath::fused_rev_shift_scale_to_u8(A.data<keel::f64>(), B.toScalar(), -s.toScalar(),
+                                                 out.dataMut<keel::u8>(), A.numel());
         return true;
     }
     if (isRealDoubleScalar(A) && isFusibleArray(B)) {
         out = numkit::createLikeUninit(B, ValueType::UINT8, mr);
-        keel::vmath::fused_rev_shift_scale_to_u8(B.doubleData(), A.toScalar(), s.toScalar(),
-                                                 out.uint8DataMut(), B.numel());
+        keel::vmath::fused_rev_shift_scale_to_u8(B.data<keel::f64>(), A.toScalar(), s.toScalar(),
+                                                 out.dataMut<keel::u8>(), B.numel());
         return true;
     }
     return false;
@@ -273,7 +274,7 @@ bool execUInt8Affine(const Value *ops, keel::usize n, Value &out,
     const Value *x = nullptr;
     if (!bindInner(ops, n, kind, scale, offset, x)) return false;
     out = numkit::createLikeUninit(*x, ValueType::UINT8, mr);
-    keel::vmath::fused_affine_to_u8(x->doubleData(), scale, offset, out.uint8DataMut(), x->numel());
+    keel::vmath::fused_affine_to_u8(x->data<keel::f64>(), scale, offset, out.dataMut<keel::u8>(), x->numel());
     return true;
 }
 
@@ -300,8 +301,8 @@ bool execUInt16FloorClamp(const Value *ops, keel::usize n, Value &out,
         return false;
     }
     out = numkit::createLikeUninit(*xPtr, ValueType::UINT16, mr);
-    keel::vmath::fused_clamp_floor_to_u16(xPtr->doubleData(), loPtr->toScalar(), hiPtr->toScalar(),
-                                          minOuter, out.uint16DataMut(), xPtr->numel());
+    keel::vmath::fused_clamp_floor_to_u16(xPtr->data<keel::f64>(), loPtr->toScalar(), hiPtr->toScalar(),
+                                          minOuter, out.dataMut<keel::u16>(), xPtr->numel());
     return true;
 }
 
@@ -326,14 +327,14 @@ bool execUInt16FloorShift(const Value *ops, keel::usize n, Value &out,
     const Value &l = ops[0], &r = ops[1];
     if (isFusibleArray(l) && isRealDoubleScalar(r)) {
         out = numkit::createLikeUninit(l, ValueType::UINT16, mr);
-        keel::vmath::fused_affine_floor_to_u16(l.doubleData(), 1.0, rSign * r.toScalar(),
-                                               out.uint16DataMut(), l.numel());
+        keel::vmath::fused_affine_floor_to_u16(l.data<keel::f64>(), 1.0, rSign * r.toScalar(),
+                                               out.dataMut<keel::u16>(), l.numel());
         return true;
     }
     if (isRealDoubleScalar(l) && isFusibleArray(r)) {
         out = numkit::createLikeUninit(r, ValueType::UINT16, mr);
-        keel::vmath::fused_affine_floor_to_u16(r.doubleData(), rSign, l.toScalar(),
-                                               out.uint16DataMut(), r.numel());
+        keel::vmath::fused_affine_floor_to_u16(r.data<keel::f64>(), rSign, l.toScalar(),
+                                               out.dataMut<keel::u16>(), r.numel());
         return true;
     }
     return false;
@@ -516,7 +517,7 @@ void registerFusionRulesStage3(Engine &engine) {
                 if (len < kFusionMinElems)
                     return false;
                 const keel::f64 thr = (cVal.type() == ValueType::SINGLE)
-                                          ? keel::as<keel::f64>(cVal.singleData()[0])
+                                          ? keel::as<keel::f64>(cVal.data<keel::f32>()[0])
                                           : cVal.toScalar();
 
                 const bool colResult =
@@ -568,7 +569,7 @@ void registerFusionRulesStage3(Engine &engine) {
 
                 if (isDbl)
                     return runFilterTyped(vm::doubleDataFast(xVal), ValueType::DOUBLE);
-                return runFilterTyped(xVal.singleData(), ValueType::SINGLE);
+                return runFilterTyped(xVal.data<keel::f32>(), ValueType::SINGLE);
             };
             engine.addFusionRule(keel::move(r));
         }

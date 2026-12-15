@@ -6,6 +6,7 @@
 #include "fusion/fusion.hpp"
 #include "fusion/fused_rules_shared.hpp"
 #include <keel/linalg/blas3.h>
+#include <keel/array.h>
 
 namespace numkit::fusion {
 
@@ -95,7 +96,7 @@ bool execMatmulMulSumDim(const Value *ops, keel::usize n, Value &out, keel::Allo
             if ((dim == 2 && M == 1u) || (dim == 1 && N == 1u)) {
                 keel::f64 s = 0.0;
                 keel::linalg::blas::matmul_mul_sum_dim<keel::f64>(
-                    A.doubleData(), B.doubleData(), C.doubleData(), &s, M, K1, N, dim);
+                    A.data<keel::f64>(), B.data<keel::f64>(), C.data<keel::f64>(), &s, M, K1, N, dim);
                 out = Value::scalar(s, mr);
                 return true;
             }

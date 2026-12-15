@@ -1,4 +1,5 @@
 #include "fusion/fused_rules_shared.hpp"
+#include <numkit/value/coercions.hpp>
 
 namespace numkit {
 using namespace fusion_detail;
@@ -33,14 +34,14 @@ bool execEulerExpProd(const Value *ops, keel::usize n, Value &out,
             if (sc.type() != ValueType::COMPLEX) return false;
             allocOrStealFused(out, arr, ValueType::COMPLEX, mr);
             keel::vmath::fused_exp_complex_affine_real<keel::f64>(
-                arr.doubleData(), sc.toComplex(), keel::c64{}, out.complexDataMut(), arr.numel());
+                arr.data<keel::f64>(), coerce::toComplex(sc), keel::c64{}, out.dataMut<keel::c64>(), arr.numel());
             return true;
         }
         if (arr.type() == ValueType::SINGLE) {
             if (!sc.isComplex()) return false;
             allocOrStealFused(out, arr, ValueType::COMPLEX_SINGLE, mr);
             keel::vmath::fused_exp_complex_affine_real<keel::f32>(
-                arr.singleData(), sc.toComplexSingle(), keel::c32{}, out.complexSingleDataMut(), arr.numel());
+                arr.data<keel::f32>(), coerce::toComplexSingle(sc), keel::c32{}, out.dataMut<keel::c32>(), arr.numel());
             return true;
         }
         if (arr.type() == ValueType::COMPLEX) {
@@ -48,8 +49,8 @@ bool execEulerExpProd(const Value *ops, keel::usize n, Value &out,
             if (!asComplexScalar(sc, csc)) return false;
             allocOrStealFused(out, arr, ValueType::COMPLEX, mr);
             keel::vmath::fused_trans_affine_cx(
-                arr.complexData(), csc, keel::c64{}, /*affine=*/true,
-                keel::vmath::UnaryOp::Exp, out.complexDataMut(), arr.numel());
+                arr.data<keel::c64>(), csc, keel::c64{}, /*affine=*/true,
+                keel::vmath::UnaryOp::Exp, out.dataMut<keel::c64>(), arr.numel());
             return true;
         }
         if (arr.type() == ValueType::COMPLEX_SINGLE) {
@@ -57,8 +58,8 @@ bool execEulerExpProd(const Value *ops, keel::usize n, Value &out,
             if (!asComplexSingleScalar(sc, csc)) return false;
             allocOrStealFused(out, arr, ValueType::COMPLEX_SINGLE, mr);
             keel::vmath::fused_trans_affine_cx(
-                arr.complexSingleData(), csc, keel::c32{}, /*affine=*/true,
-                keel::vmath::UnaryOp::Exp, out.complexSingleDataMut(), arr.numel());
+                arr.data<keel::c32>(), csc, keel::c32{}, /*affine=*/true,
+                keel::vmath::UnaryOp::Exp, out.dataMut<keel::c32>(), arr.numel());
             return true;
         }
         return false;
@@ -237,21 +238,21 @@ bool execRealSumConjMul(const Value *ops, keel::usize n, Value &out, keel::Alloc
         if (dim == 1) {
             if (C == 1) {
                 keel::f64 s = 0.0;
-                keel::vmath::fused_real_dot_conj_dim1(a.complexData(), b.complexData(), &s, R, 1);
+                keel::vmath::fused_real_dot_conj_dim1(a.data<keel::c64>(), b.data<keel::c64>(), &s, R, 1);
                 out = Value::scalar(s, mr);
             } else {
                 out = Value::matrixUninit(1, C, ValueType::DOUBLE, mr);
-                keel::vmath::fused_real_dot_conj_dim1(a.complexData(), b.complexData(), out.doubleDataMut(), R, C);
+                keel::vmath::fused_real_dot_conj_dim1(a.data<keel::c64>(), b.data<keel::c64>(), out.dataMut<keel::f64>(), R, C);
             }
             return true;
         }
         if (R == 1) {
             keel::f64 s = 0.0;
-            keel::vmath::fused_real_dot_conj_dim2(a.complexData(), b.complexData(), &s, 1, C);
+            keel::vmath::fused_real_dot_conj_dim2(a.data<keel::c64>(), b.data<keel::c64>(), &s, 1, C);
             out = Value::scalar(s, mr);
         } else {
             out = Value::matrixUninit(R, 1, ValueType::DOUBLE, mr);
-            keel::vmath::fused_real_dot_conj_dim2(a.complexData(), b.complexData(), out.doubleDataMut(), R, C);
+            keel::vmath::fused_real_dot_conj_dim2(a.data<keel::c64>(), b.data<keel::c64>(), out.dataMut<keel::f64>(), R, C);
         }
         return true;
     }
@@ -259,11 +260,11 @@ bool execRealSumConjMul(const Value *ops, keel::usize n, Value &out, keel::Alloc
     if (a.type() == ValueType::DOUBLE && b.type() == ValueType::DOUBLE && dim == 1) {
         if (C == 1) {
             keel::f64 s = 0.0;
-            keel::vmath::fused_real_dot_dim1(a.doubleData(), b.doubleData(), &s, R, 1);
+            keel::vmath::fused_real_dot_dim1(a.data<keel::f64>(), b.data<keel::f64>(), &s, R, 1);
             out = Value::scalar(s, mr);
         } else {
             out = Value::matrixUninit(1, C, ValueType::DOUBLE, mr);
-            keel::vmath::fused_real_dot_dim1(a.doubleData(), b.doubleData(), out.doubleDataMut(), R, C);
+            keel::vmath::fused_real_dot_dim1(a.data<keel::f64>(), b.data<keel::f64>(), out.dataMut<keel::f64>(), R, C);
         }
         return true;
     }
@@ -312,7 +313,7 @@ void registerFusionRulesStage2(Engine &engine) {
                 } else if (a0.type() == ValueType::DOUBLE && !a0.isComplex()
                            && a0.dims().isVector() && a0.numel() >= 2u && a0.numel() <= Dims::kMaxRank) {
                     nd = keel::as<keel::i32>(a0.numel());
-                    const keel::f64 *dp = a0.doubleData();
+                    const keel::f64 *dp = a0.data<keel::f64>();
                     for (keel::i32 i = 0; i < nd; ++i)
                         if (!parseDim(dp[i], dimBuf[i])) return false;
                 } else {
@@ -332,12 +333,12 @@ void registerFusionRulesStage2(Engine &engine) {
             }
             if (vm::isHeapType(out, ValueType::COMPLEX)
                 && vm::heapRefCount(out) == 1 && out.dims() == targetD) {
-                keel::mem_zero(out.complexDataMut(), targetD.numel() * sizeof(keel::c64));
+                keel::mem_zero(out.dataMut<keel::c64>(), targetD.numel() * sizeof(keel::c64));
                 return true;
             }
             out = numkit::createForDimsUninit(targetD, ValueType::COMPLEX, mr);
             if (targetD.numel() > 0u)
-                keel::mem_zero(out.complexDataMut(), targetD.numel() * sizeof(keel::c64));
+                keel::mem_zero(out.dataMut<keel::c64>(), targetD.numel() * sizeof(keel::c64));
             return true;
         };
         engine.addFusionRule(keel::move(complexZeros));
@@ -392,7 +393,7 @@ void registerFusionRulesStage2(Engine &engine) {
                         if (!ops[k].isScalar() && ops[k].type() != reVt) return false;
                     }
                     auto readReSc = [](const Value &v) noexcept -> R {
-                        return (v.type() == ValueType::SINGLE) ? keel::as<R>(v.singleData()[0])
+                        return (v.type() == ValueType::SINGLE) ? keel::as<R>(v.data<keel::f32>()[0])
                                                                : keel::as<R>(v.toScalar());
                     };
                     const R s0 = a0.isScalar() ? readReSc(a0) : R{0};
@@ -425,11 +426,11 @@ void registerFusionRulesStage2(Engine &engine) {
                 }
                 auto readCx = [](const Value &v) noexcept -> C {
                     if constexpr (keel::IsSame<C, keel::c32>) {
-                        if (v.isComplex()) return v.toComplexSingle();
-                        if (v.type() == ValueType::SINGLE) return C(v.singleData()[0], 0.0f);
+                        if (v.isComplex()) return coerce::toComplexSingle(v);
+                        if (v.type() == ValueType::SINGLE) return C(v.data<keel::f32>()[0], 0.0f);
                         return C(keel::as<keel::f32>(v.toScalar()), 0.0f);
                     } else {
-                        return v.isComplex() ? v.toComplex() : C(v.toScalar(), 0.0);
+                        return v.isComplex() ? coerce::toComplex(v) : C(v.toScalar(), 0.0);
                     }
                 };
                 const C sc0 = a0.isScalar() ? readCx(a0) : C{};

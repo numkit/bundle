@@ -1,6 +1,7 @@
 #include <keel/core.h>
 #include <keel/math.h>
 #include <keel/smart_ptr.h>
+#include <keel/array.h>
 #include "dual_engine_fixture.hpp"
 #include <numkit/sys/vfs.hpp>
 

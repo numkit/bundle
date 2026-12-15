@@ -22,9 +22,9 @@ TEST_P(NumericTest, HypotVectorBroadcast)
 {
     eval("v = hypot([3 5 8], [4 12 15]);");
     auto *v = getVarPtr("v");
-    EXPECT_DOUBLE_EQ(v->doubleData()[0], 5.0);
-    EXPECT_DOUBLE_EQ(v->doubleData()[1], 13.0);
-    EXPECT_DOUBLE_EQ(v->doubleData()[2], 17.0);
+    EXPECT_DOUBLE_EQ(v->data<keel::f64>()[0], 5.0);
+    EXPECT_DOUBLE_EQ(v->data<keel::f64>()[1], 13.0);
+    EXPECT_DOUBLE_EQ(v->data<keel::f64>()[2], 17.0);
 }
 
 TEST_P(NumericTest, HypotOverflowSafe)
@@ -75,9 +75,9 @@ TEST_P(NumericTest, Expm1Vector)
 {
     eval("v = expm1([0 1 -1]);");
     auto *v = getVarPtr("v");
-    EXPECT_NEAR(v->doubleData()[0], 0.0, 1e-12);
-    EXPECT_NEAR(v->doubleData()[1], keel::exp(1.0) - 1.0, 1e-12);
-    EXPECT_NEAR(v->doubleData()[2], keel::exp(-1.0) - 1.0, 1e-12);
+    EXPECT_NEAR(v->data<keel::f64>()[0], 0.0, 1e-12);
+    EXPECT_NEAR(v->data<keel::f64>()[1], keel::exp(1.0) - 1.0, 1e-12);
+    EXPECT_NEAR(v->data<keel::f64>()[2], keel::exp(-1.0) - 1.0, 1e-12);
 }
 
 // ── gcd / lcm ──────────────────────────────────────────────
@@ -101,9 +101,9 @@ TEST_P(NumericTest, GcdVector)
 {
     eval("v = gcd([12 15 8], [18 25 12]);");
     auto *v = getVarPtr("v");
-    EXPECT_DOUBLE_EQ(v->doubleData()[0], 6.0);
-    EXPECT_DOUBLE_EQ(v->doubleData()[1], 5.0);
-    EXPECT_DOUBLE_EQ(v->doubleData()[2], 4.0);
+    EXPECT_DOUBLE_EQ(v->data<keel::f64>()[0], 6.0);
+    EXPECT_DOUBLE_EQ(v->data<keel::f64>()[1], 5.0);
+    EXPECT_DOUBLE_EQ(v->data<keel::f64>()[2], 4.0);
 }
 
 // [g,u,v]=gcd(a,b): Bezout coefficients with a*u+b*v=g (MATLAB R2025b).
@@ -175,9 +175,9 @@ TEST_P(NumericTest, BitwiseElementwise)
 {
     eval("v = bitand([12 255 1], [10 15 3]);");
     auto *v = getVarPtr("v");
-    EXPECT_DOUBLE_EQ(v->doubleData()[0], 8.0);
-    EXPECT_DOUBLE_EQ(v->doubleData()[1], 15.0);
-    EXPECT_DOUBLE_EQ(v->doubleData()[2], 1.0);
+    EXPECT_DOUBLE_EQ(v->data<keel::f64>()[0], 8.0);
+    EXPECT_DOUBLE_EQ(v->data<keel::f64>()[1], 15.0);
+    EXPECT_DOUBLE_EQ(v->data<keel::f64>()[2], 1.0);
 }
 
 // ── bitshift ────────────────────────────────────────────────

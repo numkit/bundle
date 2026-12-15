@@ -3,6 +3,7 @@
 
 #include <keel/core.h>
 #include <numkit/value/error.hpp>
+#include <numkit/value/subscripts.hpp>
 #include <keel/math.h>
 #include "dual_engine_fixture.hpp"
 
@@ -37,8 +38,8 @@ TEST_P(MatrixTest, Matrix2x3)
     auto *M = getVarPtr("M");
     EXPECT_EQ(rows(*M), 2u);
     EXPECT_EQ(cols(*M), 3u);
-    EXPECT_DOUBLE_EQ((*M)(0, 0), 1.0);
-    EXPECT_DOUBLE_EQ((*M)(1, 2), 6.0);
+    EXPECT_DOUBLE_EQ(numkit::doubleElem((*M), 0, 0), 1.0);
+    EXPECT_DOUBLE_EQ(numkit::doubleElem((*M), 1, 2), 6.0);
 }
 
 TEST_P(MatrixTest, Transpose)
@@ -47,7 +48,7 @@ TEST_P(MatrixTest, Transpose)
     auto *w = getVarPtr("w");
     EXPECT_EQ(rows(*w), 3u);
     EXPECT_EQ(cols(*w), 1u);
-    EXPECT_DOUBLE_EQ((*w)(2, 0), 3.0);
+    EXPECT_DOUBLE_EQ(numkit::doubleElem((*w), 2, 0), 3.0);
 }
 
 // DEEP-PROBE 2026-05-31: transpose/.'/'/ctranspose preserve the input
@@ -167,8 +168,8 @@ TEST_P(MatrixTest, MatrixMultiply)
     auto *C = getVarPtr("C");
     EXPECT_EQ(rows(*C), 2u);
     EXPECT_EQ(cols(*C), 1u);
-    EXPECT_DOUBLE_EQ((*C)(0, 0), 17.0); // 1*5+2*6
-    EXPECT_DOUBLE_EQ((*C)(1, 0), 39.0); // 3*5+4*6
+    EXPECT_DOUBLE_EQ(numkit::doubleElem((*C), 0, 0), 17.0); // 1*5+2*6
+    EXPECT_DOUBLE_EQ(numkit::doubleElem((*C), 1, 0), 39.0); // 3*5+4*6
 }
 
 TEST_P(MatrixTest, ElementWiseMul)
@@ -645,14 +646,14 @@ TEST_P(Reductions3DTest, ExplicitDimOnVectorsAndTrailingSingleton)
     eval("r = [0 1 0 1]; mr1 = mean(r, 1); sr1 = sum(r, 1); pr1 = prod([2 3 4], 1);");
     ASSERT_EQ(rows(*getVarPtr("mr1")), 1u);
     ASSERT_EQ(cols(*getVarPtr("mr1")), 4u);
-    EXPECT_DOUBLE_EQ((*getVarPtr("mr1"))(0, 0), 0.0);
-    EXPECT_DOUBLE_EQ((*getVarPtr("mr1"))(0, 1), 1.0);
+    EXPECT_DOUBLE_EQ(numkit::doubleElem(*getVarPtr("mr1"), 0, 0), 0.0);
+    EXPECT_DOUBLE_EQ(numkit::doubleElem(*getVarPtr("mr1"), 0, 1), 1.0);
     ASSERT_EQ(rows(*getVarPtr("sr1")), 1u);
     ASSERT_EQ(cols(*getVarPtr("sr1")), 4u);
-    EXPECT_DOUBLE_EQ((*getVarPtr("sr1"))(0, 3), 1.0);
+    EXPECT_DOUBLE_EQ(numkit::doubleElem(*getVarPtr("sr1"), 0, 3), 1.0);
     ASSERT_EQ(rows(*getVarPtr("pr1")), 1u);
     ASSERT_EQ(cols(*getVarPtr("pr1")), 3u);
-    EXPECT_DOUBLE_EQ((*getVarPtr("pr1"))(0, 2), 4.0);
+    EXPECT_DOUBLE_EQ(numkit::doubleElem(*getVarPtr("pr1"), 0, 2), 4.0);
 
     // Row vector reduced along dim=2 collapses to scalar.
     eval("mr2 = mean(r, 2); sr2 = sum(r, 2);");
@@ -663,16 +664,16 @@ TEST_P(Reductions3DTest, ExplicitDimOnVectorsAndTrailingSingleton)
     eval("c = [1; 2; 3]; mc2 = mean(c, 2); sc2 = sum(c, 2);");
     ASSERT_EQ(rows(*getVarPtr("mc2")), 3u);
     ASSERT_EQ(cols(*getVarPtr("mc2")), 1u);
-    EXPECT_DOUBLE_EQ((*getVarPtr("mc2"))(2, 0), 3.0);
+    EXPECT_DOUBLE_EQ(numkit::doubleElem(*getVarPtr("mc2"), 2, 0), 3.0);
     ASSERT_EQ(rows(*getVarPtr("sc2")), 3u);
     ASSERT_EQ(cols(*getVarPtr("sc2")), 1u);
-    EXPECT_DOUBLE_EQ((*getVarPtr("sc2"))(1, 0), 2.0);
+    EXPECT_DOUBLE_EQ(numkit::doubleElem(*getVarPtr("sc2"), 1, 0), 2.0);
 
     // Trailing-singleton dim (> ndim) preserves shape.
     eval("M = [1 2; 3 4]; s3 = sum(M, 3); A3 = reshape(1:8, 2, 2, 2); m4 = mean(A3, 4);");
     ASSERT_EQ(rows(*getVarPtr("s3")), 2u);
     ASSERT_EQ(cols(*getVarPtr("s3")), 2u);
-    EXPECT_DOUBLE_EQ((*getVarPtr("s3"))(1, 1), 4.0);
+    EXPECT_DOUBLE_EQ(numkit::doubleElem(*getVarPtr("s3"), 1, 1), 4.0);
     ASSERT_TRUE(getVarPtr("m4")->dims().is3D());
     EXPECT_EQ(getVarPtr("m4")->numel(), 8u);
     EXPECT_DOUBLE_EQ(getVarPtr("m4")->doubleData()[7], 8.0);
@@ -909,10 +910,10 @@ TEST_P(SortFindTest, SortrowsAscByAllColumns)
     EXPECT_EQ(cols(*S), 3u);
     // Expected order: rows where first col ascending; ties broken by col 2.
     // [1 3 4], [1 5 9], [2 6 5], [3 1 2].
-    EXPECT_DOUBLE_EQ((*S)(0, 0), 1.0); EXPECT_DOUBLE_EQ((*S)(0, 1), 3.0); EXPECT_DOUBLE_EQ((*S)(0, 2), 4.0);
-    EXPECT_DOUBLE_EQ((*S)(1, 0), 1.0); EXPECT_DOUBLE_EQ((*S)(1, 1), 5.0); EXPECT_DOUBLE_EQ((*S)(1, 2), 9.0);
-    EXPECT_DOUBLE_EQ((*S)(2, 0), 2.0); EXPECT_DOUBLE_EQ((*S)(2, 1), 6.0); EXPECT_DOUBLE_EQ((*S)(2, 2), 5.0);
-    EXPECT_DOUBLE_EQ((*S)(3, 0), 3.0); EXPECT_DOUBLE_EQ((*S)(3, 1), 1.0); EXPECT_DOUBLE_EQ((*S)(3, 2), 2.0);
+    EXPECT_DOUBLE_EQ(numkit::doubleElem((*S), 0, 0), 1.0); EXPECT_DOUBLE_EQ(numkit::doubleElem((*S), 0, 1), 3.0); EXPECT_DOUBLE_EQ(numkit::doubleElem((*S), 0, 2), 4.0);
+    EXPECT_DOUBLE_EQ(numkit::doubleElem((*S), 1, 0), 1.0); EXPECT_DOUBLE_EQ(numkit::doubleElem((*S), 1, 1), 5.0); EXPECT_DOUBLE_EQ(numkit::doubleElem((*S), 1, 2), 9.0);
+    EXPECT_DOUBLE_EQ(numkit::doubleElem((*S), 2, 0), 2.0); EXPECT_DOUBLE_EQ(numkit::doubleElem((*S), 2, 1), 6.0); EXPECT_DOUBLE_EQ(numkit::doubleElem((*S), 2, 2), 5.0);
+    EXPECT_DOUBLE_EQ(numkit::doubleElem((*S), 3, 0), 3.0); EXPECT_DOUBLE_EQ(numkit::doubleElem((*S), 3, 1), 1.0); EXPECT_DOUBLE_EQ(numkit::doubleElem((*S), 3, 2), 2.0);
 }
 
 TEST_P(SortFindTest, SortrowsReturnsIndices)
@@ -934,10 +935,10 @@ TEST_P(SortFindTest, SortrowsByExplicitColumn)
     eval("S = sortrows([3 1 2; 1 5 9; 2 6 5; 1 3 4], 2);");
     auto *S = getVarPtr("S");
     // col2 ascending: 1, 3, 5, 6 → rows [3 1 2], [1 3 4], [1 5 9], [2 6 5].
-    EXPECT_DOUBLE_EQ((*S)(0, 1), 1.0);
-    EXPECT_DOUBLE_EQ((*S)(1, 1), 3.0);
-    EXPECT_DOUBLE_EQ((*S)(2, 1), 5.0);
-    EXPECT_DOUBLE_EQ((*S)(3, 1), 6.0);
+    EXPECT_DOUBLE_EQ(numkit::doubleElem((*S), 0, 1), 1.0);
+    EXPECT_DOUBLE_EQ(numkit::doubleElem((*S), 1, 1), 3.0);
+    EXPECT_DOUBLE_EQ(numkit::doubleElem((*S), 2, 1), 5.0);
+    EXPECT_DOUBLE_EQ(numkit::doubleElem((*S), 3, 1), 6.0);
 }
 
 TEST_P(SortFindTest, SortrowsByNegativeColumnDescending)
@@ -945,10 +946,10 @@ TEST_P(SortFindTest, SortrowsByNegativeColumnDescending)
     eval("S = sortrows([3 1; 1 5; 2 6; 1 3], -1);");
     auto *S = getVarPtr("S");
     // col1 descending: 3, 2, 1, 1 → first row [3 1], then [2 6], then ties.
-    EXPECT_DOUBLE_EQ((*S)(0, 0), 3.0);
-    EXPECT_DOUBLE_EQ((*S)(1, 0), 2.0);
-    EXPECT_DOUBLE_EQ((*S)(2, 0), 1.0);
-    EXPECT_DOUBLE_EQ((*S)(3, 0), 1.0);
+    EXPECT_DOUBLE_EQ(numkit::doubleElem((*S), 0, 0), 3.0);
+    EXPECT_DOUBLE_EQ(numkit::doubleElem((*S), 1, 0), 2.0);
+    EXPECT_DOUBLE_EQ(numkit::doubleElem((*S), 2, 0), 1.0);
+    EXPECT_DOUBLE_EQ(numkit::doubleElem((*S), 3, 0), 1.0);
 }
 
 TEST_P(SortFindTest, SortrowsMultiKeyMixedDirections)
@@ -958,10 +959,10 @@ TEST_P(SortFindTest, SortrowsMultiKeyMixedDirections)
     auto *S = getVarPtr("S");
     // col1 asc: rows {[1 5], [1 9]} then {[2 1], [2 8]}; tie-break col2 desc.
     // → [1 9], [1 5], [2 8], [2 1].
-    EXPECT_DOUBLE_EQ((*S)(0, 0), 1.0); EXPECT_DOUBLE_EQ((*S)(0, 1), 9.0);
-    EXPECT_DOUBLE_EQ((*S)(1, 0), 1.0); EXPECT_DOUBLE_EQ((*S)(1, 1), 5.0);
-    EXPECT_DOUBLE_EQ((*S)(2, 0), 2.0); EXPECT_DOUBLE_EQ((*S)(2, 1), 8.0);
-    EXPECT_DOUBLE_EQ((*S)(3, 0), 2.0); EXPECT_DOUBLE_EQ((*S)(3, 1), 1.0);
+    EXPECT_DOUBLE_EQ(numkit::doubleElem((*S), 0, 0), 1.0); EXPECT_DOUBLE_EQ(numkit::doubleElem((*S), 0, 1), 9.0);
+    EXPECT_DOUBLE_EQ(numkit::doubleElem((*S), 1, 0), 1.0); EXPECT_DOUBLE_EQ(numkit::doubleElem((*S), 1, 1), 5.0);
+    EXPECT_DOUBLE_EQ(numkit::doubleElem((*S), 2, 0), 2.0); EXPECT_DOUBLE_EQ(numkit::doubleElem((*S), 2, 1), 8.0);
+    EXPECT_DOUBLE_EQ(numkit::doubleElem((*S), 3, 0), 2.0); EXPECT_DOUBLE_EQ(numkit::doubleElem((*S), 3, 1), 1.0);
 }
 
 // Direction strings/cells (vs MATLAB R2025b). A = [3 1; 1 2; 3 0; 1 5].
@@ -970,10 +971,10 @@ TEST_P(SortFindTest, SortrowsDirectionString)
     // 'descend' applies to ALL columns: col1 desc, ties col2 desc.
     eval("S = sortrows([3 1; 1 2; 3 0; 1 5], 'descend');");
     auto *S = getVarPtr("S");
-    EXPECT_DOUBLE_EQ((*S)(0, 0), 3.0); EXPECT_DOUBLE_EQ((*S)(0, 1), 1.0);
-    EXPECT_DOUBLE_EQ((*S)(1, 0), 3.0); EXPECT_DOUBLE_EQ((*S)(1, 1), 0.0);
-    EXPECT_DOUBLE_EQ((*S)(2, 0), 1.0); EXPECT_DOUBLE_EQ((*S)(2, 1), 5.0);
-    EXPECT_DOUBLE_EQ((*S)(3, 0), 1.0); EXPECT_DOUBLE_EQ((*S)(3, 1), 2.0);
+    EXPECT_DOUBLE_EQ(numkit::doubleElem((*S), 0, 0), 3.0); EXPECT_DOUBLE_EQ(numkit::doubleElem((*S), 0, 1), 1.0);
+    EXPECT_DOUBLE_EQ(numkit::doubleElem((*S), 1, 0), 3.0); EXPECT_DOUBLE_EQ(numkit::doubleElem((*S), 1, 1), 0.0);
+    EXPECT_DOUBLE_EQ(numkit::doubleElem((*S), 2, 0), 1.0); EXPECT_DOUBLE_EQ(numkit::doubleElem((*S), 2, 1), 5.0);
+    EXPECT_DOUBLE_EQ(numkit::doubleElem((*S), 3, 0), 1.0); EXPECT_DOUBLE_EQ(numkit::doubleElem((*S), 3, 1), 2.0);
 }
 
 TEST_P(SortFindTest, SortrowsColumnsWithDirectionCell)
@@ -981,10 +982,10 @@ TEST_P(SortFindTest, SortrowsColumnsWithDirectionCell)
     // Explicit columns [1 2] with per-column directions {asc, desc}.
     eval("S = sortrows([3 1; 1 2; 3 0; 1 5], [1 2], {'ascend','descend'});");
     auto *S = getVarPtr("S");
-    EXPECT_DOUBLE_EQ((*S)(0, 0), 1.0); EXPECT_DOUBLE_EQ((*S)(0, 1), 5.0);
-    EXPECT_DOUBLE_EQ((*S)(1, 0), 1.0); EXPECT_DOUBLE_EQ((*S)(1, 1), 2.0);
-    EXPECT_DOUBLE_EQ((*S)(2, 0), 3.0); EXPECT_DOUBLE_EQ((*S)(2, 1), 1.0);
-    EXPECT_DOUBLE_EQ((*S)(3, 0), 3.0); EXPECT_DOUBLE_EQ((*S)(3, 1), 0.0);
+    EXPECT_DOUBLE_EQ(numkit::doubleElem((*S), 0, 0), 1.0); EXPECT_DOUBLE_EQ(numkit::doubleElem((*S), 0, 1), 5.0);
+    EXPECT_DOUBLE_EQ(numkit::doubleElem((*S), 1, 0), 1.0); EXPECT_DOUBLE_EQ(numkit::doubleElem((*S), 1, 1), 2.0);
+    EXPECT_DOUBLE_EQ(numkit::doubleElem((*S), 2, 0), 3.0); EXPECT_DOUBLE_EQ(numkit::doubleElem((*S), 2, 1), 1.0);
+    EXPECT_DOUBLE_EQ(numkit::doubleElem((*S), 3, 0), 3.0); EXPECT_DOUBLE_EQ(numkit::doubleElem((*S), 3, 1), 0.0);
 }
 
 TEST_P(SortFindTest, SortrowsColumnsWithSingleDirectionAndIndex)
@@ -994,10 +995,10 @@ TEST_P(SortFindTest, SortrowsColumnsWithSingleDirectionAndIndex)
     eval("[B, ix] = sortrows([3 1; 1 2; 3 0; 1 5], [1 2], 'descend');");
     auto *B = getVarPtr("B");
     auto *ix = getVarPtr("ix");
-    EXPECT_DOUBLE_EQ((*B)(0, 0), 3.0); EXPECT_DOUBLE_EQ((*B)(0, 1), 1.0);
-    EXPECT_DOUBLE_EQ((*B)(1, 0), 3.0); EXPECT_DOUBLE_EQ((*B)(1, 1), 0.0);
-    EXPECT_DOUBLE_EQ((*B)(2, 0), 1.0); EXPECT_DOUBLE_EQ((*B)(2, 1), 5.0);
-    EXPECT_DOUBLE_EQ((*B)(3, 0), 1.0); EXPECT_DOUBLE_EQ((*B)(3, 1), 2.0);
+    EXPECT_DOUBLE_EQ(numkit::doubleElem(*B, 0, 0), 3.0); EXPECT_DOUBLE_EQ(numkit::doubleElem(*B, 0, 1), 1.0);
+    EXPECT_DOUBLE_EQ(numkit::doubleElem(*B, 1, 0), 3.0); EXPECT_DOUBLE_EQ(numkit::doubleElem(*B, 1, 1), 0.0);
+    EXPECT_DOUBLE_EQ(numkit::doubleElem(*B, 2, 0), 1.0); EXPECT_DOUBLE_EQ(numkit::doubleElem(*B, 2, 1), 5.0);
+    EXPECT_DOUBLE_EQ(numkit::doubleElem(*B, 3, 0), 1.0); EXPECT_DOUBLE_EQ(numkit::doubleElem(*B, 3, 1), 2.0);
     EXPECT_DOUBLE_EQ(ix->doubleData()[0], 1.0);
     EXPECT_DOUBLE_EQ(ix->doubleData()[1], 3.0);
     EXPECT_DOUBLE_EQ(ix->doubleData()[2], 4.0);
@@ -1009,10 +1010,10 @@ TEST_P(SortFindTest, SortrowsDirectionCellStandalone)
     // {descend, ascend} over all columns (no explicit column arg).
     eval("S = sortrows([3 1; 1 2; 3 0; 1 5], {'descend','ascend'});");
     auto *S = getVarPtr("S");
-    EXPECT_DOUBLE_EQ((*S)(0, 0), 3.0); EXPECT_DOUBLE_EQ((*S)(0, 1), 0.0);
-    EXPECT_DOUBLE_EQ((*S)(1, 0), 3.0); EXPECT_DOUBLE_EQ((*S)(1, 1), 1.0);
-    EXPECT_DOUBLE_EQ((*S)(2, 0), 1.0); EXPECT_DOUBLE_EQ((*S)(2, 1), 2.0);
-    EXPECT_DOUBLE_EQ((*S)(3, 0), 1.0); EXPECT_DOUBLE_EQ((*S)(3, 1), 5.0);
+    EXPECT_DOUBLE_EQ(numkit::doubleElem((*S), 0, 0), 3.0); EXPECT_DOUBLE_EQ(numkit::doubleElem((*S), 0, 1), 0.0);
+    EXPECT_DOUBLE_EQ(numkit::doubleElem((*S), 1, 0), 3.0); EXPECT_DOUBLE_EQ(numkit::doubleElem((*S), 1, 1), 1.0);
+    EXPECT_DOUBLE_EQ(numkit::doubleElem((*S), 2, 0), 1.0); EXPECT_DOUBLE_EQ(numkit::doubleElem((*S), 2, 1), 2.0);
+    EXPECT_DOUBLE_EQ(numkit::doubleElem((*S), 3, 0), 1.0); EXPECT_DOUBLE_EQ(numkit::doubleElem((*S), 3, 1), 5.0);
 }
 
 TEST_P(SortFindTest, SortrowsBadDirectionThrows)
@@ -1056,8 +1057,8 @@ TEST_P(SortFindTest, SortrowsRowVectorPassThrough)
     auto *ix = getVarPtr("ix");
     EXPECT_EQ(rows(*S), 1u);
     EXPECT_EQ(cols(*S), 4u);
-    EXPECT_DOUBLE_EQ((*S)(0, 0), 7.0);
-    EXPECT_DOUBLE_EQ((*S)(0, 3), 1.0);
+    EXPECT_DOUBLE_EQ(numkit::doubleElem((*S), 0, 0), 7.0);
+    EXPECT_DOUBLE_EQ(numkit::doubleElem((*S), 0, 3), 1.0);
     EXPECT_EQ(ix->numel(), 1u);
     EXPECT_DOUBLE_EQ(ix->doubleData()[0], 1.0);
 }
@@ -1077,9 +1078,9 @@ TEST_P(SortFindTest, SortrowsNaNGoesToBottom)
     eval("S = sortrows([2 1; NaN 3; 1 5]);");
     auto *S = getVarPtr("S");
     // [1 5], [2 1], [NaN 3]
-    EXPECT_DOUBLE_EQ((*S)(0, 0), 1.0);
-    EXPECT_DOUBLE_EQ((*S)(1, 0), 2.0);
-    EXPECT_TRUE(keel::is_nan((*S)(2, 0)));
+    EXPECT_DOUBLE_EQ(numkit::doubleElem((*S), 0, 0), 1.0);
+    EXPECT_DOUBLE_EQ(numkit::doubleElem((*S), 1, 0), 2.0);
+    EXPECT_TRUE(keel::is_nan(numkit::doubleElem((*S), 2, 0)));
 }
 
 // Complex sortrows: order rows lexicographically; each column compares by
@@ -1764,12 +1765,12 @@ TEST_P(GridKronTest, NdgridXVariesAlongRows)
     // X(r, c) = x(r)
     for (keel::usize r = 0; r < 3; ++r)
         for (keel::usize c = 0; c < 4; ++c)
-            EXPECT_DOUBLE_EQ((*X)(r, c), (r + 1) * 10.0)
+            EXPECT_DOUBLE_EQ(numkit::doubleElem(*X, r, c), (r + 1) * 10.0)
                 << "X at (" << r << "," << c << ")";
     // Y(r, c) = y(c)
     for (keel::usize r = 0; r < 3; ++r)
         for (keel::usize c = 0; c < 4; ++c)
-            EXPECT_DOUBLE_EQ((*Y)(r, c), static_cast<double>(c + 1))
+            EXPECT_DOUBLE_EQ(numkit::doubleElem(*Y, r, c), static_cast<double>(c + 1))
                 << "Y at (" << r << "," << c << ")";
 }
 
@@ -1796,9 +1797,9 @@ TEST_P(GridKronTest, NdgridThreeArgsShape)
     EXPECT_DOUBLE_EQ(sx->doubleData()[2], 4.0);
     // Spot-check Z (varies along page dim).
     auto *Z = getVarPtr("Z");
-    EXPECT_DOUBLE_EQ((*Z)(0, 0, 0), 1.0);
-    EXPECT_DOUBLE_EQ((*Z)(0, 0, 3), 4.0);
-    EXPECT_DOUBLE_EQ((*Z)(1, 2, 2), 3.0);
+    EXPECT_DOUBLE_EQ(numkit::doubleElem(*Z, 0, 0, 0), 1.0);
+    EXPECT_DOUBLE_EQ(numkit::doubleElem(*Z, 0, 0, 3), 4.0);
+    EXPECT_DOUBLE_EQ(numkit::doubleElem(*Z, 1, 2, 2), 3.0);
 }
 
 TEST_P(GridKronTest, NdgridFourArgs4D)
@@ -1854,13 +1855,13 @@ TEST_P(GridKronTest, KronIdentityWithMatrix)
     EXPECT_EQ(rows(*K), 4u);
     EXPECT_EQ(cols(*K), 4u);
     // Block (0,0) = B; block (1,1) = B; block (0,1) = (1,0) = 0.
-    EXPECT_DOUBLE_EQ((*K)(0, 0), 10.0); EXPECT_DOUBLE_EQ((*K)(0, 1), 20.0);
-    EXPECT_DOUBLE_EQ((*K)(1, 0), 30.0); EXPECT_DOUBLE_EQ((*K)(1, 1), 40.0);
-    EXPECT_DOUBLE_EQ((*K)(2, 2), 10.0); EXPECT_DOUBLE_EQ((*K)(2, 3), 20.0);
-    EXPECT_DOUBLE_EQ((*K)(3, 2), 30.0); EXPECT_DOUBLE_EQ((*K)(3, 3), 40.0);
+    EXPECT_DOUBLE_EQ(numkit::doubleElem(*K, 0, 0), 10.0); EXPECT_DOUBLE_EQ(numkit::doubleElem(*K, 0, 1), 20.0);
+    EXPECT_DOUBLE_EQ(numkit::doubleElem(*K, 1, 0), 30.0); EXPECT_DOUBLE_EQ(numkit::doubleElem(*K, 1, 1), 40.0);
+    EXPECT_DOUBLE_EQ(numkit::doubleElem(*K, 2, 2), 10.0); EXPECT_DOUBLE_EQ(numkit::doubleElem(*K, 2, 3), 20.0);
+    EXPECT_DOUBLE_EQ(numkit::doubleElem(*K, 3, 2), 30.0); EXPECT_DOUBLE_EQ(numkit::doubleElem(*K, 3, 3), 40.0);
     // Off-diagonal blocks zero.
-    EXPECT_DOUBLE_EQ((*K)(0, 2), 0.0);
-    EXPECT_DOUBLE_EQ((*K)(2, 0), 0.0);
+    EXPECT_DOUBLE_EQ(numkit::doubleElem(*K, 0, 2), 0.0);
+    EXPECT_DOUBLE_EQ(numkit::doubleElem(*K, 2, 0), 0.0);
 }
 
 TEST_P(GridKronTest, KronVectorVector)
@@ -1898,7 +1899,7 @@ TEST_P(GridKronTest, KronKnownSmallExample)
     };
     for (keel::usize r = 0; r < 4; ++r)
         for (keel::usize c = 0; c < 4; ++c)
-            EXPECT_DOUBLE_EQ((*K)(r, c), expected[r][c])
+            EXPECT_DOUBLE_EQ(numkit::doubleElem(*K, r, c), expected[r][c])
                 << "at (" << r << "," << c << ")";
 }
 

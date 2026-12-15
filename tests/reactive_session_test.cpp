@@ -11,6 +11,7 @@
 #include <chrono>
 #include <cmath>
 #include <string>
+#include <numkit/value/subscripts.hpp>
 
 using namespace numkit;
 
@@ -39,7 +40,7 @@ std::string snapshotVars(Engine &e,
         if (!v->isNumeric())
             continue;   // cells/structs compared only by presence
         for (keel::usize k = 0; k < v->numel() && k < 64; ++k) {
-            double d = v->elemAsDouble(k);
+            double d = elemAsDouble(*v, k);
             out += keel::is_finite(d) ? std::to_string(d) : "nan";
             out += ",";
         }

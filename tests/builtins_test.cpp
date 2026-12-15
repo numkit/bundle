@@ -5,6 +5,7 @@
 #include <keel/core.h>
 #include <keel/fs.h>
 #include <numkit/value/error.hpp>
+#include <numkit/value/subscripts.hpp>
 #include <keel/math.h>
 #include <cstring>
 #include <fstream>
@@ -38,9 +39,9 @@ TEST_P(BuiltinTest, Eye)
 {
     eval("I = eye(3);");
     auto *I = getVarPtr("I");
-    EXPECT_DOUBLE_EQ((*I)(0, 0), 1.0);
-    EXPECT_DOUBLE_EQ((*I)(1, 1), 1.0);
-    EXPECT_DOUBLE_EQ((*I)(0, 1), 0.0);
+    EXPECT_DOUBLE_EQ(numkit::doubleElem((*I), 0, 0), 1.0);
+    EXPECT_DOUBLE_EQ(numkit::doubleElem((*I), 1, 1), 1.0);
+    EXPECT_DOUBLE_EQ(numkit::doubleElem((*I), 0, 1), 0.0);
 }
 
 // ── Vector syntax for array creation ────────────────────────
@@ -128,9 +129,9 @@ TEST_P(BuiltinTest, EyeVectorArg)
     auto *I = getVarPtr("I");
     EXPECT_EQ(rows(*I), 3u);
     EXPECT_EQ(cols(*I), 4u);
-    EXPECT_DOUBLE_EQ((*I)(0, 0), 1.0);
-    EXPECT_DOUBLE_EQ((*I)(2, 2), 1.0);
-    EXPECT_DOUBLE_EQ((*I)(0, 3), 0.0);
+    EXPECT_DOUBLE_EQ(numkit::doubleElem((*I), 0, 0), 1.0);
+    EXPECT_DOUBLE_EQ(numkit::doubleElem((*I), 2, 2), 1.0);
+    EXPECT_DOUBLE_EQ(numkit::doubleElem((*I), 0, 3), 0.0);
 }
 
 // ── Size / length / numel ───────────────────────────────────
@@ -1039,15 +1040,15 @@ TEST_P(BuiltinTest, Bsxfun)
     auto *M = getVarPtr("M");
     ASSERT_EQ(rows(*M), 2u);
     ASSERT_EQ(cols(*M), 3u);
-    EXPECT_DOUBLE_EQ((*M)(0, 0), 11.0);
-    EXPECT_DOUBLE_EQ((*M)(0, 2), 13.0);
-    EXPECT_DOUBLE_EQ((*M)(1, 0), 21.0);
-    EXPECT_DOUBLE_EQ((*M)(1, 2), 23.0);
+    EXPECT_DOUBLE_EQ(numkit::doubleElem((*M), 0, 0), 11.0);
+    EXPECT_DOUBLE_EQ(numkit::doubleElem((*M), 0, 2), 13.0);
+    EXPECT_DOUBLE_EQ(numkit::doubleElem((*M), 1, 0), 21.0);
+    EXPECT_DOUBLE_EQ(numkit::doubleElem((*M), 1, 2), 23.0);
     // Custom anon function.
     eval("M2 = bsxfun(@(a, b) a .* b + 1, [1 2 3], [10; 20]);");
     auto *M2 = getVarPtr("M2");
-    EXPECT_DOUBLE_EQ((*M2)(0, 0), 11.0);
-    EXPECT_DOUBLE_EQ((*M2)(1, 2), 61.0);
+    EXPECT_DOUBLE_EQ(numkit::doubleElem((*M2), 0, 0), 11.0);
+    EXPECT_DOUBLE_EQ(numkit::doubleElem((*M2), 1, 2), 61.0);
 }
 
 // ── Array shape pads — Pack 32 ────────────────────────────────
@@ -1181,13 +1182,13 @@ TEST_P(BuiltinTest, Polyvalm)
     eval("A = [1 0; 0 2]; M = polyvalm([1 -3 2], A);");
     auto *M = getVarPtr("M");
     ASSERT_EQ(rows(*M), 2u);
-    EXPECT_NEAR((*M)(0, 0), 0.0, 1e-12);
-    EXPECT_NEAR((*M)(1, 1), 0.0, 1e-12);
+    EXPECT_NEAR(numkit::doubleElem((*M), 0, 0), 0.0, 1e-12);
+    EXPECT_NEAR(numkit::doubleElem((*M), 1, 1), 0.0, 1e-12);
     // Identity polynomial p(x) = x → p(A) = A.
     eval("M2 = polyvalm([1 0], [1 2; 3 4]);");
     auto *M2 = getVarPtr("M2");
-    EXPECT_DOUBLE_EQ((*M2)(0, 0), 1.0);
-    EXPECT_DOUBLE_EQ((*M2)(1, 1), 4.0);
+    EXPECT_DOUBLE_EQ(numkit::doubleElem((*M2), 0, 0), 1.0);
+    EXPECT_DOUBLE_EQ(numkit::doubleElem((*M2), 1, 1), 4.0);
 }
 
 TEST_P(BuiltinTest, Polydiv)
@@ -1533,8 +1534,8 @@ TEST_P(BuiltinTest, Cell2MatScalars)
     auto *M = getVarPtr("M");
     EXPECT_EQ(rows(*M), 2u);
     EXPECT_EQ(cols(*M), 3u);
-    EXPECT_DOUBLE_EQ((*M)(0, 0), 1.0);
-    EXPECT_DOUBLE_EQ((*M)(1, 2), 6.0);
+    EXPECT_DOUBLE_EQ(numkit::doubleElem((*M), 0, 0), 1.0);
+    EXPECT_DOUBLE_EQ(numkit::doubleElem((*M), 1, 2), 6.0);
 }
 
 TEST_P(BuiltinTest, Cell2MatBlocks)
@@ -1545,9 +1546,9 @@ TEST_P(BuiltinTest, Cell2MatBlocks)
     auto *M = getVarPtr("M");
     EXPECT_EQ(rows(*M), 2u);
     EXPECT_EQ(cols(*M), 4u);
-    EXPECT_DOUBLE_EQ((*M)(0, 0), 1.0);
-    EXPECT_DOUBLE_EQ((*M)(0, 2), 5.0);
-    EXPECT_DOUBLE_EQ((*M)(1, 3), 8.0);
+    EXPECT_DOUBLE_EQ(numkit::doubleElem((*M), 0, 0), 1.0);
+    EXPECT_DOUBLE_EQ(numkit::doubleElem((*M), 0, 2), 5.0);
+    EXPECT_DOUBLE_EQ(numkit::doubleElem((*M), 1, 3), 8.0);
 }
 
 TEST_P(BuiltinTest, IsCellStr)
@@ -1783,13 +1784,13 @@ TEST_P(BuiltinTest, QuadAndDlmreadBuiltins)
     ASSERT_NE(M, nullptr);
     EXPECT_EQ(rows(*M), 2u);
     EXPECT_EQ(cols(*M), 3u);
-    EXPECT_DOUBLE_EQ((*M)(0, 1), 2.5);
-    EXPECT_DOUBLE_EQ((*M)(1, 2), 6.0);
+    EXPECT_DOUBLE_EQ(numkit::doubleElem((*M), 0, 1), 2.5);
+    EXPECT_DOUBLE_EQ(numkit::doubleElem((*M), 1, 2), 6.0);
     auto *M2 = getVarPtr("M2");
     ASSERT_NE(M2, nullptr);
     EXPECT_EQ(rows(*M2), 1u);
     EXPECT_EQ(cols(*M2), 2u);
-    EXPECT_DOUBLE_EQ((*M2)(0, 0), 5.5);
+    EXPECT_DOUBLE_EQ(numkit::doubleElem((*M2), 0, 0), 5.5);
 }
 
 // ── shiftdim — Pack 12 ────────────────────────────────────────
@@ -1801,8 +1802,8 @@ TEST_P(BuiltinTest, ShiftDimPositive)
     ASSERT_NE(B, nullptr);
     EXPECT_EQ(rows(*B), 3u);
     EXPECT_EQ(cols(*B), 2u);
-    EXPECT_DOUBLE_EQ((*B)(0, 0), 1.0);
-    EXPECT_DOUBLE_EQ((*B)(2, 1), 6.0);
+    EXPECT_DOUBLE_EQ(numkit::doubleElem((*B), 0, 0), 1.0);
+    EXPECT_DOUBLE_EQ(numkit::doubleElem((*B), 2, 1), 6.0);
 
     // 3-D: shiftdim(ones(2,3,4), 1) should yield 3×4×2.
     eval("S = size(shiftdim(ones(2,3,4), 1));");
@@ -1890,8 +1891,8 @@ TEST_P(BuiltinTest, OperatorNamedTranspose)
     ASSERT_NE(B, nullptr);
     EXPECT_EQ(rows(*B), 3u);
     EXPECT_EQ(cols(*B), 2u);
-    EXPECT_DOUBLE_EQ((*B)(0, 0), 1.0);
-    EXPECT_DOUBLE_EQ((*B)(2, 1), 6.0);
+    EXPECT_DOUBLE_EQ(numkit::doubleElem((*B), 0, 0), 1.0);
+    EXPECT_DOUBLE_EQ(numkit::doubleElem((*B), 2, 1), 6.0);
 }
 
 // ── String utils — Pack 10 ────────────────────────────────────
@@ -2156,10 +2157,10 @@ TEST_P(BuiltinTest, Flip)
     eval("A = [1 2 3; 4 5 6]; B1 = flip(A, 1); B2 = flip(A, 2);");
     auto *B1 = getVarPtr("B1");
     auto *B2 = getVarPtr("B2");
-    EXPECT_DOUBLE_EQ((*B1)(0, 0), 4.0);
-    EXPECT_DOUBLE_EQ((*B1)(1, 0), 1.0);
-    EXPECT_DOUBLE_EQ((*B2)(0, 0), 3.0);
-    EXPECT_DOUBLE_EQ((*B2)(0, 2), 1.0);
+    EXPECT_DOUBLE_EQ(numkit::doubleElem((*B1), 0, 0), 4.0);
+    EXPECT_DOUBLE_EQ(numkit::doubleElem((*B1), 1, 0), 1.0);
+    EXPECT_DOUBLE_EQ(numkit::doubleElem((*B2), 0, 0), 3.0);
+    EXPECT_DOUBLE_EQ(numkit::doubleElem((*B2), 0, 2), 1.0);
 }
 
 TEST_P(BuiltinTest, RepelemVector)
@@ -2184,17 +2185,17 @@ TEST_P(BuiltinTest, RepelemMatrixBlocks)
     EXPECT_EQ(rows(*B), 4u);
     EXPECT_EQ(cols(*B), 6u);
     // First block is 2x3 of 1's.
-    EXPECT_DOUBLE_EQ((*B)(0, 0), 1.0);
-    EXPECT_DOUBLE_EQ((*B)(1, 2), 1.0);
+    EXPECT_DOUBLE_EQ(numkit::doubleElem((*B), 0, 0), 1.0);
+    EXPECT_DOUBLE_EQ(numkit::doubleElem((*B), 1, 2), 1.0);
     // Block to the right is 2x3 of 2's.
-    EXPECT_DOUBLE_EQ((*B)(0, 3), 2.0);
-    EXPECT_DOUBLE_EQ((*B)(1, 5), 2.0);
+    EXPECT_DOUBLE_EQ(numkit::doubleElem((*B), 0, 3), 2.0);
+    EXPECT_DOUBLE_EQ(numkit::doubleElem((*B), 1, 5), 2.0);
     // Block below is 2x3 of 3's.
-    EXPECT_DOUBLE_EQ((*B)(2, 0), 3.0);
-    EXPECT_DOUBLE_EQ((*B)(3, 2), 3.0);
+    EXPECT_DOUBLE_EQ(numkit::doubleElem((*B), 2, 0), 3.0);
+    EXPECT_DOUBLE_EQ(numkit::doubleElem((*B), 3, 2), 3.0);
     // Bottom-right block is 2x3 of 4's.
-    EXPECT_DOUBLE_EQ((*B)(2, 3), 4.0);
-    EXPECT_DOUBLE_EQ((*B)(3, 5), 4.0);
+    EXPECT_DOUBLE_EQ(numkit::doubleElem((*B), 2, 3), 4.0);
+    EXPECT_DOUBLE_EQ(numkit::doubleElem((*B), 3, 5), 4.0);
 }
 
 TEST_P(BuiltinTest, RepelemCountVector)
@@ -2233,10 +2234,10 @@ TEST_P(BuiltinTest, RepelemMatrixScalarRowVectorCol)
     ASSERT_NE(B, nullptr);
     EXPECT_EQ(rows(*B), 4u);
     EXPECT_EQ(cols(*B), 3u);
-    EXPECT_DOUBLE_EQ((*B)(0, 0), 1.0);  // col 0 once
-    EXPECT_DOUBLE_EQ((*B)(0, 1), 2.0);  // col 1 twice
-    EXPECT_DOUBLE_EQ((*B)(0, 2), 2.0);
-    EXPECT_DOUBLE_EQ((*B)(3, 2), 4.0);
+    EXPECT_DOUBLE_EQ(numkit::doubleElem((*B), 0, 0), 1.0);  // col 0 once
+    EXPECT_DOUBLE_EQ(numkit::doubleElem((*B), 0, 1), 2.0);  // col 1 twice
+    EXPECT_DOUBLE_EQ(numkit::doubleElem((*B), 0, 2), 2.0);
+    EXPECT_DOUBLE_EQ(numkit::doubleElem((*B), 3, 2), 4.0);
 }
 
 TEST_P(BuiltinTest, RepelemMatrixRowVectorScalarCol)
@@ -2247,10 +2248,10 @@ TEST_P(BuiltinTest, RepelemMatrixRowVectorScalarCol)
     ASSERT_NE(B, nullptr);
     EXPECT_EQ(rows(*B), 3u);
     EXPECT_EQ(cols(*B), 6u);
-    EXPECT_DOUBLE_EQ((*B)(0, 0), 1.0);  // row 0 twice
-    EXPECT_DOUBLE_EQ((*B)(1, 0), 1.0);
-    EXPECT_DOUBLE_EQ((*B)(2, 0), 3.0);  // row 1 once
-    EXPECT_DOUBLE_EQ((*B)(2, 5), 4.0);
+    EXPECT_DOUBLE_EQ(numkit::doubleElem((*B), 0, 0), 1.0);  // row 0 twice
+    EXPECT_DOUBLE_EQ(numkit::doubleElem((*B), 1, 0), 1.0);
+    EXPECT_DOUBLE_EQ(numkit::doubleElem((*B), 2, 0), 3.0);  // row 1 once
+    EXPECT_DOUBLE_EQ(numkit::doubleElem((*B), 2, 5), 4.0);
 }
 
 TEST_P(BuiltinTest, RepelemNegativeCountThrows)
@@ -2616,8 +2617,8 @@ TEST_P(BuiltinTest, MkppUnmkppRoundtrip)
     EXPECT_DOUBLE_EQ(b->doubleData()[3], 3.0);
     ASSERT_EQ(rows(*c), 3u);
     ASSERT_EQ(cols(*c), 2u);
-    EXPECT_DOUBLE_EQ((*c)(0, 0), 1.0);
-    EXPECT_DOUBLE_EQ((*c)(2, 1), 0.0);
+    EXPECT_DOUBLE_EQ(numkit::doubleElem((*c), 0, 0), 1.0);
+    EXPECT_DOUBLE_EQ(numkit::doubleElem((*c), 2, 1), 0.0);
     EXPECT_DOUBLE_EQ(getVar("l"), 3.0);
     EXPECT_DOUBLE_EQ(getVar("k"), 2.0);
 }
@@ -3090,9 +3091,9 @@ TEST_P(DisplayTest, GraphicsHandleSurfaceGaps)
     ASSERT_EQ(cols(*Z), 10u);
     ASSERT_EQ(rows(*Zdot), 10u);
     ASSERT_EQ(cols(*Zdot), 10u);
-    EXPECT_NEAR((*Z)(0, 0), (*P)(0, 0), 1e-4);
-    EXPECT_NEAR((*Z)(4, 7), (*P)(4, 7), 1e-4);
-    EXPECT_NEAR((*Zdot)(9, 9), (*P)(9, 9), 1e-4);
+    EXPECT_NEAR(numkit::doubleElem((*Z), 0, 0), numkit::doubleElem((*P), 0, 0), 1e-4);
+    EXPECT_NEAR(numkit::doubleElem((*Z), 4, 7), numkit::doubleElem((*P), 4, 7), 1e-4);
+    EXPECT_NEAR(numkit::doubleElem((*Zdot), 9, 9), numkit::doubleElem((*P), 9, 9), 1e-4);
 
     // Mutating ZData via set(s, 'ZData', ...) round-trips 2-D matrix.
     eval("set(s, 'ZData', [1 2 3; 4 5 6]); Zm = get(s, 'ZData');");
@@ -3100,8 +3101,8 @@ TEST_P(DisplayTest, GraphicsHandleSurfaceGaps)
     ASSERT_NE(Zm, nullptr);
     ASSERT_EQ(rows(*Zm), 2u);
     ASSERT_EQ(cols(*Zm), 3u);
-    EXPECT_DOUBLE_EQ((*Zm)(0, 2), 3.0);
-    EXPECT_DOUBLE_EQ((*Zm)(1, 0), 4.0);
+    EXPECT_DOUBLE_EQ(numkit::doubleElem((*Zm), 0, 2), 3.0);
+    EXPECT_DOUBLE_EQ(numkit::doubleElem((*Zm), 1, 0), 4.0);
 
     eval("c = contour(peaks(8)); Zc = get(c, 'ZData');");
     auto *Zc = getVarPtr("Zc");

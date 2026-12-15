@@ -3,6 +3,7 @@
 #include <numkit/math.hpp>
 #include <numkit/bundle/standard_library.hpp>
 #include <numkit/core/engine.hpp>
+#include <numkit/value/subscripts.hpp>
 
 using namespace numkit;
 
@@ -54,16 +55,16 @@ TEST_F(OpsTest, DirectCppArithmeticAPI) {
     Value matC = linalg::mtimes(matA, matB);
     EXPECT_EQ(matC.dims().rows(), 2u);
     EXPECT_EQ(matC.dims().cols(), 2u);
-    EXPECT_DOUBLE_EQ(matC.elemAsDouble(0), 4.0);  // 1*2 + 2*1 = 4
-    EXPECT_DOUBLE_EQ(matC.elemAsDouble(1), 10.0); // 3*2 + 4*1 = 10
-    EXPECT_DOUBLE_EQ(matC.elemAsDouble(2), 4.0);  // 1*0 + 2*2 = 4
-    EXPECT_DOUBLE_EQ(matC.elemAsDouble(3), 8.0);  // 3*0 + 4*2 = 8
+    EXPECT_DOUBLE_EQ(elemAsDouble(matC, 0), 4.0);  // 1*2 + 2*1 = 4
+    EXPECT_DOUBLE_EQ(elemAsDouble(matC, 1), 10.0); // 3*2 + 4*1 = 10
+    EXPECT_DOUBLE_EQ(elemAsDouble(matC, 2), 4.0);  // 1*0 + 2*2 = 4
+    EXPECT_DOUBLE_EQ(elemAsDouble(matC, 3), 8.0);  // 3*0 + 4*2 = 8
 
     // pagemtimes
     Value pageC = linalg::pagemtimes(matA, matB);
     EXPECT_EQ(pageC.dims().rows(), 2u);
     EXPECT_EQ(pageC.dims().cols(), 2u);
-    EXPECT_DOUBLE_EQ(pageC.elemAsDouble(0), 4.0);
+    EXPECT_DOUBLE_EQ(elemAsDouble(pageC, 0), 4.0);
 }
 
 TEST_F(OpsTest, DirectCppRelationalAPI) {
@@ -138,10 +139,10 @@ TEST_F(OpsTest, DirectCppLogicalAndTransposeAPI) {
     Value matT = math::transpose(mat);        // 3x2
     EXPECT_EQ(matT.dims().rows(), 3u);
     EXPECT_EQ(matT.dims().cols(), 2u);
-    EXPECT_DOUBLE_EQ(matT.elemAsDouble(0), 1.0);
-    EXPECT_DOUBLE_EQ(matT.elemAsDouble(1), 2.0);
-    EXPECT_DOUBLE_EQ(matT.elemAsDouble(2), 3.0);
-    EXPECT_DOUBLE_EQ(matT.elemAsDouble(3), 4.0);
+    EXPECT_DOUBLE_EQ(elemAsDouble(matT, 0), 1.0);
+    EXPECT_DOUBLE_EQ(elemAsDouble(matT, 1), 2.0);
+    EXPECT_DOUBLE_EQ(elemAsDouble(matT, 2), 3.0);
+    EXPECT_DOUBLE_EQ(elemAsDouble(matT, 3), 4.0);
 
     Value matCT = math::ctranspose(mat);
     EXPECT_EQ(matCT.dims().rows(), 3u);
@@ -208,9 +209,9 @@ TEST_F(OpsTest, StageC1ComplexSimdAndMixedBroadcast) {
     EXPECT_LT(powChk.toScalar(), 1e-13);
 
     Value edgeDiv = engine->eval("q = (1+2i) ./ [0, inf, nan]; [isinf(real(q(1))), q(2) == 0, isnan(real(q(3)))]");
-    EXPECT_TRUE(edgeDiv.elemAsDouble(0) == 1.0);
-    EXPECT_TRUE(edgeDiv.elemAsDouble(1) == 1.0);
-    EXPECT_TRUE(edgeDiv.elemAsDouble(2) == 1.0);
+    EXPECT_TRUE(elemAsDouble(edgeDiv, 0) == 1.0);
+    EXPECT_TRUE(elemAsDouble(edgeDiv, 1) == 1.0);
+    EXPECT_TRUE(elemAsDouble(edgeDiv, 2) == 1.0);
 }
 
 TEST_F(OpsTest, StageC2VmathBroadcastAndFastPowers) {

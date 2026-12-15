@@ -5,6 +5,7 @@
 
 #include <keel/core.h>
 #include <numkit/value/error.hpp>
+#include <numkit/value/subscripts.hpp>
 #include <keel/complex.h>
 #include <keel/fs.h>
 #include <keel/thread_pool.h>
@@ -58,8 +59,8 @@ TEST_P(Wave1SafetyTest, AppendScalarSlackCapacityReshape)
     ASSERT_NE(y, nullptr);
     EXPECT_EQ(x->rawBytes(), 2 * sizeof(double));
     EXPECT_EQ(y->rawBytes(), 2 * sizeof(double));
-    EXPECT_DOUBLE_EQ((*y)(0), 1.0);
-    EXPECT_DOUBLE_EQ((*y)(1), 2.0);
+    EXPECT_DOUBLE_EQ(numkit::doubleElem((*y), 0), 1.0);
+    EXPECT_DOUBLE_EQ(numkit::doubleElem((*y), 1), 2.0);
 }
 
 // 3. Value::stringElem returns independent std::string values + table sortrows

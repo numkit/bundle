@@ -21,6 +21,7 @@
 #include <cstdint>
 #include <string>
 #include <vector>
+#include <numkit/value/subscripts.hpp>
 
 namespace {
 
@@ -93,8 +94,8 @@ TEST(ProductionHardeningStandalone, ValueOutlivesEngineWithoutUAF)
     // Engine and its cyclic handle graph have been torn down; surviving Values
     // still safely read/destroy their buffers via refcounted QuotaAllocator.
     ASSERT_EQ(survivingMatrix.numel(), 100u);
-    EXPECT_DOUBLE_EQ(survivingMatrix(0), 1.0);
-    EXPECT_DOUBLE_EQ(survivingMatrix(99), 100.0);
+    EXPECT_DOUBLE_EQ(doubleElem(survivingMatrix, 0), 1.0);
+    EXPECT_DOUBLE_EQ(doubleElem(survivingMatrix, 99), 100.0);
     ASSERT_TRUE(survivingHandle.isObject());
     ASSERT_NE(survivingHandle.objectStateConst(), nullptr);
     EXPECT_TRUE(survivingHandle.objectStateConst()->deleted);

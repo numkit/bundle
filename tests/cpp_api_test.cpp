@@ -11,6 +11,7 @@
 #include <numkit/io.hpp>
 #include <numkit/sys/vfs.hpp>
 #include <numkit/value/text_format.hpp>
+#include <numkit/value/subscripts.hpp>
 
 namespace ni = numkit::io;
 using numkit::Value;
@@ -55,7 +56,7 @@ TEST(NumkitCppApiTest, StandardEngineAndFormattedIo)
     Value scOuts[2];
     numkit::sscanf(keel::ArrayRef<Value>(scArgs, 2), keel::MutArrayRef<Value>(scOuts, 2));
     EXPECT_EQ(scOuts[0].numel(), 3u);
-    EXPECT_DOUBLE_EQ(scOuts[0](1), 34.0);
+    EXPECT_DOUBLE_EQ(numkit::doubleElem(scOuts[0], 1), 34.0);
     EXPECT_DOUBLE_EQ(scOuts[1].toScalar(), 3.0);
 }
 
@@ -64,11 +65,11 @@ TEST(NumkitCppApiTest, PureTextAndPathHelpers)
     const Value m = ni::csvreadFromString("1,2,3\n4,5,6\n");
     EXPECT_EQ(m.dims().rows(), 2u);
     EXPECT_EQ(m.dims().cols(), 3u);
-    EXPECT_DOUBLE_EQ(m(1, 2), 6.0);
+    EXPECT_DOUBLE_EQ(numkit::doubleElem(m, 1, 2), 6.0);
 
     const Value rm = ni::readmatrixFromString("a;b\n10;20\n30;40\n");
     EXPECT_EQ(rm.dims().rows(), 2u);
-    EXPECT_DOUBLE_EQ(rm(1, 0), 30.0);
+    EXPECT_DOUBLE_EQ(numkit::doubleElem(rm, 1, 0), 30.0);
 
     const keel::StringRef parts[3] = {"alpha", "beta", "gamma.txt"};
     const Value full = ni::fullfile(keel::ArrayRef<keel::StringRef>(parts, 3));
@@ -115,7 +116,7 @@ TEST(NumkitCppApiTest, NargoutFreeFileIoAndSaveLoad)
     ni::fread(fidOut[0], keel::ArrayRef<Value>(rdOpts, 2), &fs,
               keel::MutArrayRef<Value>(rdOuts, 2), engine->allocator());
     EXPECT_EQ(rdOuts[0].numel(), 3u);
-    EXPECT_DOUBLE_EQ(rdOuts[0](1), 20.0);
+    EXPECT_DOUBLE_EQ(numkit::doubleElem(rdOuts[0], 1), 20.0);
     EXPECT_DOUBLE_EQ(rdOuts[1].toScalar(), 3.0);
 
     (void)ni::fclose(fidOut[0], &fs, engine->allocator());

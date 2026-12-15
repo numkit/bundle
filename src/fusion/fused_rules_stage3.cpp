@@ -3,8 +3,11 @@
 namespace numkit {
 using namespace fusion_detail;
 namespace {
-// ---- Stage 3: sum(A.*B, dim), sum((A.^2).*B, dim), ratio-clamp-scale,
-//               2D broadcast blend, and direct uint8 / uint16 narrowing ------
+// ---- Stage 3: Specialized dimensional / integer / filter rules -----------
+// General same-shape pointwise & all-reduce DAGs run through `TreeFusion`
+// (`fused_ewise_tree.cpp`). Stage 3 covers patterns outside pointwise trees:
+// sum(A.*B, dim), sum((A.^2).*B, dim), ratio-clamp-scale, 2D broadcast blend,
+// direct uint8/uint16 narrowing, and single-pass mask filter `x(x op c)`.
 
 // Match `sum((A.^2) .* B [, dim])` or `sum(B .* (A.^2) [, dim])`.
 keel::Optional<keel::Array<const ASTNode *>> matchSqMulSumDim(const ASTNode *node) {

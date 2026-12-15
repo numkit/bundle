@@ -85,6 +85,8 @@ inline bool isPureScalarOrFusableSubexpr(const ASTNode *n, keel::i32 depth = 0)
         const auto &s = fn->strValue;
         if (s == "max" || s == "min" || s == "abs" || s == "sqrt" ||
             s == "floor" || s == "ceil" || s == "fix" || s == "round" ||
+            s == "mod" || s == "rem" || s == "log" || s == "tanh" ||
+            s == "single" || s == "double" ||
             s == "sum" || s == "mean" || s == "numel" || s == "length" || s == "size" ||
             s == "eps" || s == "reshape" || s == "real" || s == "imag" || s == "conj" ||
             s == "angle" || s == "sin" || s == "cos" || s == "exp") {

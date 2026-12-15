@@ -379,13 +379,75 @@ def main(argv: list[str] | None = None) -> int:
     scanned = 0
 
     # 1. value (L0)
-    for f in iter_source_files(MODULES / "value"):
+    value_root = MODULES / "value"
+    value_hpp = value_root / "include" / "numkit" / "value" / "value.hpp"
+    if value_hpp.is_file():
+        vh_lines = value_hpp.read_text(encoding="utf-8", errors="replace").splitlines()
+        if len(vh_lines) > 360:
+            violations.append(
+                f"modules/value/include/numkit/value/value.hpp: [value-header-budget] "
+                f"{len(vh_lines)} physical lines exceeds limit of 360"
+            )
+        vh_allowed = {
+            "numkit/value/dims.hpp",
+            "numkit/value/value_type.hpp",
+            "keel/complex.h",
+            "keel/md_ref.h",
+            "keel/memory.h",
+            "keel/ref.h",
+            "keel/string.h",
+            "keel/tuple.h",
+            "initializer_list",
+        }
+        rx_inc_any = re.compile(r'^\s*#\s*include\s*[<"]([^>"]+)[>"]')
+        for lineno, line in enumerate(vh_lines, 1):
+            mi = rx_inc_any.match(line)
+            if mi and mi.group(1) not in vh_allowed:
+                violations.append(
+                    f"modules/value/include/numkit/value/value.hpp:{lineno}: "
+                    f"[value-header-budget] forbidden include '{mi.group(1)}'"
+                )
+
+    for f in iter_source_files(value_root):
         scanned += 1
         rel = f.relative_to(ROOT).as_posix()
         for lineno, line in enumerate(f.read_text(encoding="utf-8", errors="replace").splitlines(), 1):
             m = INCLUDE_RE.search(line)
             if m and m.group(1) != "value":
                 violations.append(f"{rel}:{lineno}: [value] forbidden include <numkit/{m.group(1)}/...>")
+
+    # 1b. Value internal isolation ([value-detail-isolation], [value-vm-fast-isolation])
+    rx_detail_inc = re.compile(r'^\s*#\s*include\s*[<"]numkit/value/detail/[^>"]+[>"]')
+    rx_vm_fast_inc = re.compile(r'^\s*#\s*include\s*[<"]numkit/value/vm_fast\.hpp[>"]')
+    iso_roots = [ROOT / "include", ROOT / "src", ROOT / "apps"]
+    for mod_dir in sorted(MODULES.glob("*")):
+        if mod_dir.is_dir():
+            for sub in ("include", "src", "tests"):
+                if (mod_dir / sub).is_dir():
+                    iso_roots.append(mod_dir / sub)
+    for iso_dir in iso_roots:
+        if not iso_dir.is_dir():
+            continue
+        for f in sorted(iso_dir.rglob("*")):
+            if not f.is_file() or f.suffix not in SRC_SUFFIXES:
+                continue
+            rel = f.relative_to(ROOT).as_posix()
+            for lineno, line in enumerate(f.read_text(encoding="utf-8", errors="replace").splitlines(), 1):
+                if rx_detail_inc.match(line):
+                    if not (
+                        rel.startswith(("modules/value/src/", "modules/value/tests/", "modules/value/include/numkit/value/detail/"))
+                        or rel == "modules/value/include/numkit/value/vm_fast.hpp"
+                    ):
+                        violations.append(f"{rel}:{lineno}: [value-detail-isolation] forbidden include of numkit/value/detail/")
+                if rx_vm_fast_inc.match(line):
+                    if not rel.startswith((
+                        "modules/value/src/",
+                        "modules/value/tests/",
+                        "modules/numkit/src/vm/",
+                        "modules/numkit/src/compiler/",
+                        "src/fusion/",
+                    )):
+                        violations.append(f"{rel}:{lineno}: [value-vm-fast-isolation] forbidden include of numkit/value/vm_fast.hpp")
 
     # 2. sys (L0)
     sys_inc_dir = MODULES / "sys" / "include" / "numkit" / "sys"

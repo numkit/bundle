@@ -12,6 +12,7 @@
 #include <numkit/sys/vfs.hpp>
 #include <numkit/value/text_format.hpp>
 #include <numkit/value/subscripts.hpp>
+#include <numkit/value/struct_ops.hpp>
 
 namespace ni = numkit::io;
 using numkit::Value;
@@ -122,11 +123,11 @@ TEST(NumkitCppApiTest, NargoutFreeFileIoAndSaveLoad)
     (void)ni::fclose(fidOut[0], &fs, engine->allocator());
 
     // Save + load via numkit::io::saveMat / loadMat
-    Value vars = Value::structure(engine->allocator());
-    vars.field("savedVar") = Value::scalar(123.5, engine->allocator());
+    Value vars = numkit::structs::create(engine->allocator());
+    numkit::structs::fieldMut(vars, "savedVar") = Value::scalar(123.5, engine->allocator());
     ni::saveMat(vars, "memtest:/ws.mat", 5, false, false, &fs, engine->allocator());
 
     const Value loaded = ni::loadMat("memtest:/ws.mat", {}, &fs, engine->allocator());
     EXPECT_TRUE(loaded.isStruct());
-    EXPECT_DOUBLE_EQ(loaded.field("savedVar").toScalar(), 123.5);
+    EXPECT_DOUBLE_EQ(numkit::structs::field(loaded, "savedVar").toScalar(), 123.5);
 }

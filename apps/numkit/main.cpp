@@ -306,31 +306,23 @@ keel::i32 runScript(keel::StringRef path)
     }
     const keel::String &src = *textRes;
 
+    bool pushedOrigin = false;
     {
         auto abs = keel::fs_absolute(path);
         if (abs.is_ok()) {
             const keel::StringRef dirRef = keel::path_dirname(*abs);
             engine.pushScriptOrigin("native", dirRef, *abs);
+            pushedOrigin = true;
         }
     }
 
     keel::String errPrefix = keel::format("{}: ", path);
-    auto r = engine.evalSafe(src);
-    if (!r.ok) {
+    auto r = engine.evalFileSourceSafe(src, /*suppressEntryDisplay=*/true);
+    if (pushedOrigin)
         engine.popScriptOrigin();
+    if (!r.ok) {
         reportError(r, errPrefix);
         return 1;
-    }
-    engine.popScriptOrigin();
-
-    keel::String primaryFn;
-    if (numkit::primaryFunctionOfFile(src, primaryFn)) {
-        keel::String callCode = keel::format("{};", primaryFn);
-        auto r2 = engine.evalSafe(callCode);
-        if (!r2.ok) {
-            reportError(r2, errPrefix);
-            return 1;
-        }
     }
     return 0;
 }

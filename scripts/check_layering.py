@@ -383,10 +383,10 @@ def main(argv: list[str] | None = None) -> int:
     value_hpp = value_root / "include" / "numkit" / "value" / "value.hpp"
     if value_hpp.is_file():
         vh_lines = value_hpp.read_text(encoding="utf-8", errors="replace").splitlines()
-        if len(vh_lines) > 360:
+        if len(vh_lines) > 330:
             violations.append(
                 f"modules/value/include/numkit/value/value.hpp: [value-header-budget] "
-                f"{len(vh_lines)} physical lines exceeds limit of 360"
+                f"{len(vh_lines)} physical lines exceeds limit of 330"
             )
         vh_allowed = {
             "numkit/value/dims.hpp",
@@ -396,7 +396,6 @@ def main(argv: list[str] | None = None) -> int:
             "keel/memory.h",
             "keel/ref.h",
             "keel/string.h",
-            "keel/tuple.h",
             "initializer_list",
         }
         rx_inc_any = re.compile(r'^\s*#\s*include\s*[<"]([^>"]+)[>"]')
@@ -406,6 +405,42 @@ def main(argv: list[str] | None = None) -> int:
                 violations.append(
                     f"modules/value/include/numkit/value/value.hpp:{lineno}: "
                     f"[value-header-budget] forbidden include '{mi.group(1)}'"
+                )
+
+    argcheck_hpp = value_root / "include" / "numkit" / "value" / "argcheck.hpp"
+    if argcheck_hpp.is_file():
+        ac_lines = argcheck_hpp.read_text(encoding="utf-8", errors="replace").splitlines()
+        if len(ac_lines) > 350:
+            violations.append(
+                f"modules/value/include/numkit/value/argcheck.hpp: [value-arg-header-budget] "
+                f"{len(ac_lines)} physical lines exceeds limit of 350"
+            )
+        ac_forbid = {"keel/format.h", "numkit/value/coercions.hpp"}
+        rx_inc_any = re.compile(r'^\s*#\s*include\s*[<"]([^>"]+)[>"]')
+        for lineno, line in enumerate(ac_lines, 1):
+            mi = rx_inc_any.match(line)
+            if mi and mi.group(1) in ac_forbid:
+                violations.append(
+                    f"modules/value/include/numkit/value/argcheck.hpp:{lineno}: "
+                    f"[value-arg-header-budget] forbidden include '{mi.group(1)}'"
+                )
+
+    arg_parser_hpp = value_root / "include" / "numkit" / "value" / "arg_parser.hpp"
+    if arg_parser_hpp.is_file():
+        ap_lines = arg_parser_hpp.read_text(encoding="utf-8", errors="replace").splitlines()
+        if len(ap_lines) > 650:
+            violations.append(
+                f"modules/value/include/numkit/value/arg_parser.hpp: [value-arg-header-budget] "
+                f"{len(ap_lines)} physical lines exceeds limit of 650"
+            )
+        ap_forbid = {"keel/format.h", "numkit/value/subscripts.hpp", "numkit/value/struct_ops.hpp"}
+        rx_inc_any = re.compile(r'^\s*#\s*include\s*[<"]([^>"]+)[>"]')
+        for lineno, line in enumerate(ap_lines, 1):
+            mi = rx_inc_any.match(line)
+            if mi and mi.group(1) in ap_forbid:
+                violations.append(
+                    f"modules/value/include/numkit/value/arg_parser.hpp:{lineno}: "
+                    f"[value-arg-header-budget] forbidden include '{mi.group(1)}'"
                 )
 
     for f in iter_source_files(value_root):
@@ -807,8 +842,9 @@ def main(argv: list[str] | None = None) -> int:
                 violations.append(f"{rel}: [anti-wheel] hardcoded hash/mixer magic constant forbidden — use <keel/hash.h>")
             if re.search(r"\bstruct\s+\w*Hash\w*\b", code_only):
                 violations.append(f"{rel}: [anti-wheel] custom Hash functor struct forbidden — implement friend keel_hash(H&, const T&) and use default keel::Hash<T>")
-            if re.search(r"\b(?:orientUniqueVec|narrowUniqueClass|logicalizeCumResult|charizeSortResult|doubleToIntegerExact|toDoubleValue|setopPromote|setopNarrowable|setopNarrowClass)\b", code_only):
-                violations.append(f"{rel}: [anti-wheel] legacy orient/coerce/narrow helper forbidden — use Value::orientVector / sys::narrowDoubleToType / sys::toDoubleArray / sys::widenToFloat64")
+            if (not rel.endswith("include/numkit/value/coercions.hpp")
+                    and re.search(r"\b(?:orientUniqueVec|narrowUniqueClass|logicalizeCumResult|charizeSortResult|doubleToIntegerExact|(?<!coerce::)toDoubleValue|setopPromote|setopNarrowable|setopNarrowClass)\b", code_only)):
+                violations.append(f"{rel}: [anti-wheel] legacy orient/coerce/narrow helper forbidden — use Value::orientVector / coerce::narrowDoubleToType / coerce::toDoubleValue / coerce::widenToFloat64")
             if re.search(r"\b(?:saturateAdd|saturateSub|saturateMul|saturateDiv|saturateNeg|absSignedIntSaturate|broadcastDims3D|broadcastOffset3D|rowLexCmp|rowLexCmpByCols|collectRowsByIndex|matmulDoubleLoop|matmulDoubleLoopSerial)\b", code_only):
                 violations.append(f"{rel}: [anti-wheel] extracted saturating/row/broadcast/matmul helper forbidden — use keel::sat_* / keel::vmath::* / keel::linalg::blas::* directly")
 

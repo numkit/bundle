@@ -22,6 +22,7 @@
 #include <string>
 #include <vector>
 #include <numkit/value/subscripts.hpp>
+#include <numkit/value/object.hpp>
 
 namespace {
 
@@ -97,8 +98,8 @@ TEST(ProductionHardeningStandalone, ValueOutlivesEngineWithoutUAF)
     EXPECT_DOUBLE_EQ(doubleElem(survivingMatrix, 0), 1.0);
     EXPECT_DOUBLE_EQ(doubleElem(survivingMatrix, 99), 100.0);
     ASSERT_TRUE(survivingHandle.isObject());
-    ASSERT_NE(survivingHandle.objectStateConst(), nullptr);
-    EXPECT_TRUE(survivingHandle.objectStateConst()->deleted);
+    ASSERT_NE(objects::stateConst(survivingHandle), nullptr);
+    EXPECT_TRUE(objects::stateConst(survivingHandle)->deleted);
 }
 
 // ============================================================================

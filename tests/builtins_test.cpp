@@ -6,6 +6,7 @@
 #include <keel/fs.h>
 #include <numkit/value/error.hpp>
 #include <numkit/value/subscripts.hpp>
+#include <numkit/value/object.hpp>
 #include <keel/math.h>
 #include <cstring>
 #include <fstream>
@@ -2965,10 +2966,10 @@ TEST_P(DisplayTest, VoidAndGraphicsCallsPreserveAns)
     // `ans` was updated by evalBool above; reset and check query accessors.
     eval("99; gca;");
     ASSERT_NE(getVarPtr("ans"), nullptr);
-    EXPECT_EQ(getVarPtr("ans")->objectClassNameRef(), "matlab.graphics.axis.Axes");
+    EXPECT_EQ(numkit::objects::classNameRef(*getVarPtr("ans")), "matlab.graphics.axis.Axes");
     eval("99; gcf;");
     ASSERT_NE(getVarPtr("ans"), nullptr);
-    EXPECT_EQ(getVarPtr("ans")->objectClassNameRef(), "matlab.ui.Figure");
+    EXPECT_EQ(numkit::objects::classNameRef(*getVarPtr("ans")), "matlab.ui.Figure");
 
     // Empty matrix expression `[]` IS a value and must update `ans` to 0x0 double.
     eval("42; [];");
@@ -3016,7 +3017,7 @@ TEST_P(DisplayTest, ObjectArrayIndexedPropAssignAndBarMetrics)
     eval("close all; t = 0:0.2:1; GH = [sin(t); cos(t); t]; HG = plot(t, GH);");
     eval("HG(1).Color = 'r'; HG(2).LineStyle = '--';");
     eval("HG(1).LineWidth = HG(1).LineWidth + 0.5;");
-    EXPECT_EQ(getVarPtr("HG")->objectClassNameRef(), "matlab.graphics.chart.primitive.Line");
+    EXPECT_EQ(numkit::objects::classNameRef(*getVarPtr("HG")), "matlab.graphics.chart.primitive.Line");
     EXPECT_DOUBLE_EQ(evalScalar("HG(1).LineWidth"), 1.0);
     EXPECT_DOUBLE_EQ(evalScalar("HG(2).LineWidth"), 0.5);
 

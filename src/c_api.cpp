@@ -16,6 +16,7 @@
 #include <numkit/core/plugin_loader.hpp>
 #include <numkit/value/c_api_bridge.hpp>
 #include <numkit/value/error.hpp>
+#include <numkit/value/object.hpp>
 
 #include <exception>
 
@@ -336,7 +337,7 @@ int numkit_engine_call(numkit_engine_ctx *ctx,
                                                              &ctx->engine.workspaceEnv()};
                                  if (!inSpan.empty() && inSpan[0].isObject()) {
                                      const numkit::BuiltinClass *cls =
-                                         ctx->engine.findClass(inSpan[0].objectClassNameRef());
+                                         ctx->engine.findClass(numkit::objects::classNameRef(inSpan[0]));
                                      if (cls) {
                                          if (const auto *mPtr = cls->methods.get(nameStr); mPtr && *mPtr) {
                                              numkit::Value selfCopy = inSpan[0];
@@ -442,7 +443,7 @@ size_t numkit_engine_format(numkit_engine_ctx *ctx,
         const numkit::Value &val = numkit::c_abi::unboxValue(v);
         keel::String s;
         if (val.isObject()) {
-            const numkit::BuiltinClass *cls = ctx->engine.findClass(val.objectClassNameRef());
+            const numkit::BuiltinClass *cls = ctx->engine.findClass(numkit::objects::classNameRef(val));
             if (cls) {
                 if (const auto *charPtr = cls->methods.get("char"); charPtr && *charPtr) {
                     numkit::Value selfCopy = val;

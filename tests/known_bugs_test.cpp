@@ -1281,6 +1281,39 @@ TEST_F(BuiltinKnownBug, FminbndOptimsetAndExtraParams)
     EXPECT_NEAR(evalScalar("fval"), 2.0, 1e-12);
 }
 
+TEST(HandleTeardownRegression, CyclicHandleGraphWithoutDeleteAfterTryCatch)
+{
+    auto tmpRes = keel::fs_create_temp_dir("numkit_cycle_");
+    ASSERT_TRUE(tmpRes.is_ok());
+    const keel::String tmpDir = keel::move(tmpRes.value());
+    const keel::String clsFile = keel::format("{}/RingNode.m", tmpDir);
+
+    ASSERT_TRUE(keel::fs_write_text(clsFile,
+        "classdef RingNode < handle\n"
+        "    properties\n"
+        "        Id = 0\n"
+        "        Next = []\n"
+        "        Prev = []\n"
+        "    end\n"
+        "    methods\n"
+        "        function self = RingNode(id)\n"
+        "            self.Id = id;\n"
+        "        end\n"
+        "    end\n"
+        "end\n").is_ok());
+
+    {
+        StandardEngine eng;
+        eng.addPath(tmpDir);
+        eng.eval("n1 = RingNode(1); n3 = RingNode(3); n3.Next = n1; n1.Prev = n3; try; x = isnumeric(1); catch; end");
+        EXPECT_DOUBLE_EQ(eng.eval("n1.Prev.Id").toScalar(), 3.0);
+        EXPECT_DOUBLE_EQ(eng.eval("n3.Next.Id").toScalar(), 1.0);
+    }
+
+    (void)keel::fs_remove_all(tmpDir);
+}
+
+
 
 
 

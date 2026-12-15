@@ -572,10 +572,13 @@ void registerFusionRulesStage3(Engine &engine) {
     }
 }
 
+void installTreeFusion(Engine &engine);
+
 void registerFusionRules(Engine &engine) {
     registerFusionRulesStage1(engine);
     registerFusionRulesStage2(engine);
     registerFusionRulesStage3(engine);
+    installTreeFusion(engine);
 }
 
 } // namespace numkit

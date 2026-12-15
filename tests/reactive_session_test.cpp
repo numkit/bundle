@@ -12,6 +12,7 @@
 #include <cmath>
 #include <string>
 #include <numkit/value/subscripts.hpp>
+#include <numkit/value/cell_ops.hpp>
 
 using namespace numkit;
 
@@ -110,10 +111,10 @@ TEST_F(ReactiveTest, ElementWriteOnlyRecalcsTouchingFormulas)
     auto *v = engine.getVariable("C");
     ASSERT_NE(v, nullptr);
     // Column-major C{2,1} = cell index 2 → 70.
-    EXPECT_NEAR(v->cellAt(1).toScalar(), 70.0, 1e-12);
+    EXPECT_NEAR(cells::at(*v, 1).toScalar(), 70.0, 1e-12);
     // (2,2) keeps its product of (1,2)=3 → 300: element (1,2) never
     // changed, so the cached value IS the full-rerun value. ✓
-    EXPECT_NEAR(v->cellAt(5).toScalar(), 300.0, 1e-12);
+    EXPECT_NEAR(cells::at(*v, 5).toScalar(), 300.0, 1e-12);
 
     // EQUIVALENCE against a full re-run with the same element value.
     StandardEngine full;
@@ -121,11 +122,11 @@ TEST_F(ReactiveTest, ElementWriteOnlyRecalcsTouchingFormulas)
               "C{2,1} = C{1,1} * 10; C{2,2} = C{1,2} * 100;\n", true);
     auto *vf = full.getVariable("C");
     for (keel::usize k = 0; k < 12; ++k) {
-        ASSERT_EQ(v->cellAt(k).numel(), vf->cellAt(k).numel())
+        ASSERT_EQ(cells::at(*v, k).numel(), cells::at(*vf, k).numel())
             << "cell " << k;
-        if (v->cellAt(k).numel() == 1)
-            EXPECT_NEAR(v->cellAt(k).toScalar(),
-                        vf->cellAt(k).toScalar(), 1e-12)
+        if (cells::at(*v, k).numel() == 1)
+            EXPECT_NEAR(cells::at(*v, k).toScalar(),
+                        cells::at(*vf, k).toScalar(), 1e-12)
                 << "cell " << k;
     }
 }

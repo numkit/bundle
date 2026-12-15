@@ -4,6 +4,8 @@
 #include <keel/core.h>
 #include <numkit/value/error.hpp>
 #include <numkit/value/subscripts.hpp>
+#include <numkit/value/cell_ops.hpp>
+#include <numkit/value/string_ops.hpp>
 #include <keel/math.h>
 #include "dual_engine_fixture.hpp"
 
@@ -476,9 +478,9 @@ TEST_P(ReshapeTest, ReshapeStringArrayTo3DPreservesValues)
     EXPECT_EQ(S->type(), ValueType::STRING);
     EXPECT_TRUE(S->dims().is3D());
     EXPECT_EQ(S->numel(), 8u);
-    EXPECT_EQ(S->stringElem(0), "aa");
-    EXPECT_EQ(S->stringElem(3), "dddd");
-    EXPECT_EQ(S->stringElem(7), "hh");
+    EXPECT_EQ(numkit::strings::elem(*S, 0), "aa");
+    EXPECT_EQ(numkit::strings::elem(*S, 3), "dddd");
+    EXPECT_EQ(numkit::strings::elem(*S, 7), "hh");
 }
 
 TEST_P(ReshapeTest, ReshapeCellTo3DPreservesValues)
@@ -489,9 +491,9 @@ TEST_P(ReshapeTest, ReshapeCellTo3DPreservesValues)
     EXPECT_EQ(C->type(), ValueType::CELL);
     EXPECT_TRUE(C->dims().is3D());
     EXPECT_EQ(C->numel(), 8u);
-    EXPECT_DOUBLE_EQ(C->cellAt(0).toScalar(), 1.0);
-    EXPECT_EQ(C->cellAt(1).toString(), "ab");
-    EXPECT_DOUBLE_EQ(C->cellAt(7).toScalar(), 11.0);
+    EXPECT_DOUBLE_EQ(numkit::cells::at(*C, 0).toScalar(), 1.0);
+    EXPECT_EQ(numkit::cells::at(*C, 1).toString(), "ab");
+    EXPECT_DOUBLE_EQ(numkit::cells::at(*C, 7).toScalar(), 11.0);
 }
 
 TEST_P(ReshapeTest, ReshapeComplexPreservesValues)

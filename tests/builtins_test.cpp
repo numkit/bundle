@@ -7,6 +7,8 @@
 #include <numkit/value/error.hpp>
 #include <numkit/value/subscripts.hpp>
 #include <numkit/value/object.hpp>
+#include <numkit/value/cell_ops.hpp>
+#include <numkit/value/string_ops.hpp>
 #include <keel/math.h>
 #include <cstring>
 #include <fstream>
@@ -572,14 +574,14 @@ TEST_P(BuiltinTest, Mat2cell)
     ASSERT_TRUE(C->isCell());
     EXPECT_EQ(rows(*C), 2u);
     EXPECT_EQ(cols(*C), 3u);
-    EXPECT_EQ(rows(C->cellAt(0)), 2u);   // C{1,1}
-    EXPECT_EQ(cols(C->cellAt(0)), 2u);
+    EXPECT_EQ(rows(numkit::cells::at(*C, 0)), 2u);   // C{1,1}
+    EXPECT_EQ(cols(numkit::cells::at(*C, 0)), 2u);
     // Row-vector form.
     eval("v = 1:6; W = mat2cell(v, [3 3]);");
     auto *W = getVarPtr("W");
     ASSERT_TRUE(W->isCell());
     EXPECT_EQ(W->numel(), 2u);
-    EXPECT_EQ(W->cellAt(0).numel(), 3u);
+    EXPECT_EQ(numkit::cells::at(*W, 0).numel(), 3u);
 }
 
 // ── Numeric base conversion + rat — Pack 23 ───────────────────
@@ -664,22 +666,22 @@ TEST_P(BuiltinTest, ExtractBetween)
     auto *s = getVarPtr("s");
     ASSERT_TRUE(s->isCell());
     ASSERT_EQ(s->numel(), 2u);
-    EXPECT_EQ(s->cellAt(0).toString(), "hello");
-    EXPECT_EQ(s->cellAt(1).toString(), "world");
+    EXPECT_EQ(numkit::cells::at(*s, 0).toString(), "hello");
+    EXPECT_EQ(numkit::cells::at(*s, 1).toString(), "world");
 
     // Same-delimiter case: 'a-b-c-d' yields one non-overlapping pair.
     eval("s2 = extractBetween('a-b-c-d', '-', '-');");
     auto *s2 = getVarPtr("s2");
     ASSERT_TRUE(s2->isCell());
     ASSERT_EQ(s2->numel(), 1u);
-    EXPECT_EQ(s2->cellAt(0).toString(), "b");
+    EXPECT_EQ(numkit::cells::at(*s2, 0).toString(), "b");
 
     // Single match → 1x1 cell.
     eval("s3 = extractBetween('foo<<a>>bar', '<<', '>>');");
     auto *s3 = getVarPtr("s3");
     ASSERT_TRUE(s3->isCell());
     ASSERT_EQ(s3->numel(), 1u);
-    EXPECT_EQ(s3->cellAt(0).toString(), "a");
+    EXPECT_EQ(numkit::cells::at(*s3, 0).toString(), "a");
 }
 
 TEST_P(BuiltinTest, InsertAfterBefore)
@@ -932,12 +934,12 @@ TEST_P(BuiltinTest, ConvertContainedStringsToChars)
     eval("c = convertContainedStringsToChars({\"hello\", 1, {\"nested\", 2}});");
     auto *c = getVarPtr("c");
     ASSERT_TRUE(c->isCell());
-    EXPECT_TRUE(c->cellAt(0).isChar());
-    EXPECT_EQ(c->cellAt(0).toString(), "hello");
-    EXPECT_DOUBLE_EQ(c->cellAt(1).toScalar(), 1.0);
-    EXPECT_TRUE(c->cellAt(2).isCell());
-    EXPECT_TRUE(c->cellAt(2).cellAt(0).isChar());
-    EXPECT_EQ(c->cellAt(2).cellAt(0).toString(), "nested");
+    EXPECT_TRUE(numkit::cells::at(*c, 0).isChar());
+    EXPECT_EQ(numkit::cells::at(*c, 0).toString(), "hello");
+    EXPECT_DOUBLE_EQ(numkit::cells::at(*c, 1).toScalar(), 1.0);
+    EXPECT_TRUE(numkit::cells::at(*c, 2).isCell());
+    EXPECT_TRUE(numkit::cells::at(numkit::cells::at(*c, 2), 0).isChar());
+    EXPECT_EQ(numkit::cells::at(numkit::cells::at(*c, 2), 0).toString(), "nested");
     // Plain numeric / char passes through.
     eval("d = convertContainedStringsToChars(42);");
     EXPECT_DOUBLE_EQ(getVar("d"), 42.0);
@@ -1407,16 +1409,16 @@ TEST_P(BuiltinTest, Splitlines)
     eval("c = splitlines(sprintf('a\\nb\\nc'));");
     auto *c = getVarPtr("c");
     ASSERT_EQ(c->numel(), 3u);
-    EXPECT_EQ(c->cellAt(0).toString(), "a");
-    EXPECT_EQ(c->cellAt(1).toString(), "b");
-    EXPECT_EQ(c->cellAt(2).toString(), "c");
+    EXPECT_EQ(numkit::cells::at(*c, 0).toString(), "a");
+    EXPECT_EQ(numkit::cells::at(*c, 1).toString(), "b");
+    EXPECT_EQ(numkit::cells::at(*c, 2).toString(), "c");
     // CRLF: build via char(13)+char(10) since the engine's sprintf
     // doesn't appear to expand \\r the same way it does \\n.
     eval("nl = [char(13) char(10)]; c2 = splitlines(['x' nl 'y' nl 'z']);");
     auto *c2 = getVarPtr("c2");
     ASSERT_EQ(c2->numel(), 3u);
-    EXPECT_EQ(c2->cellAt(0).toString(), "x");
-    EXPECT_EQ(c2->cellAt(2).toString(), "z");
+    EXPECT_EQ(numkit::cells::at(*c2, 0).toString(), "x");
+    EXPECT_EQ(numkit::cells::at(*c2, 2).toString(), "z");
 }
 
 TEST_P(BuiltinTest, PadStrip)
@@ -1519,8 +1521,8 @@ TEST_P(BuiltinTest, Num2Cell)
     auto *c = getVarPtr("c");
     ASSERT_TRUE(c->isCell());
     EXPECT_EQ(c->numel(), 3u);
-    EXPECT_DOUBLE_EQ(c->cellAt(0).toScalar(), 10.0);
-    EXPECT_DOUBLE_EQ(c->cellAt(2).toScalar(), 30.0);
+    EXPECT_DOUBLE_EQ(numkit::cells::at(*c, 0).toScalar(), 10.0);
+    EXPECT_DOUBLE_EQ(numkit::cells::at(*c, 2).toScalar(), 30.0);
     // 2-D shape preserved.
     eval("c2 = num2cell([1 2; 3 4]);");
     auto *c2 = getVarPtr("c2");
@@ -1567,7 +1569,7 @@ TEST_P(BuiltinTest, Cellstr)
     auto *c = getVarPtr("c");
     ASSERT_TRUE(c->isCell());
     EXPECT_EQ(c->numel(), 1u);
-    EXPECT_EQ(c->cellAt(0).toString(), "hello");
+    EXPECT_EQ(numkit::cells::at(*c, 0).toString(), "hello");
     // Cell pass-through.
     eval("c2 = cellstr({'a', 'b'});");
     auto *c2 = getVarPtr("c2");
@@ -1598,9 +1600,9 @@ TEST_P(BuiltinTest, OrderFields)
     auto *fn = getVarPtr("fn");
     ASSERT_EQ(fn->numel(), 3u);
     // Map-backed struct already iterates alphabetically.
-    EXPECT_EQ(fn->cellAt(0).toString(), "alpha");
-    EXPECT_EQ(fn->cellAt(1).toString(), "mu");
-    EXPECT_EQ(fn->cellAt(2).toString(), "zeta");
+    EXPECT_EQ(numkit::cells::at(*fn, 0).toString(), "alpha");
+    EXPECT_EQ(numkit::cells::at(*fn, 1).toString(), "mu");
+    EXPECT_EQ(numkit::cells::at(*fn, 2).toString(), "zeta");
 }
 
 TEST_P(BuiltinTest, Struct2CellAndBack)
@@ -1609,9 +1611,9 @@ TEST_P(BuiltinTest, Struct2CellAndBack)
     eval("c = struct2cell(s);");
     auto *c = getVarPtr("c");
     ASSERT_EQ(c->numel(), 3u);
-    EXPECT_DOUBLE_EQ(c->cellAt(0).toScalar(), 10.0);
-    EXPECT_DOUBLE_EQ(c->cellAt(1).toScalar(), 20.0);
-    EXPECT_DOUBLE_EQ(c->cellAt(2).toScalar(), 30.0);
+    EXPECT_DOUBLE_EQ(numkit::cells::at(*c, 0).toScalar(), 10.0);
+    EXPECT_DOUBLE_EQ(numkit::cells::at(*c, 1).toScalar(), 20.0);
+    EXPECT_DOUBLE_EQ(numkit::cells::at(*c, 2).toScalar(), 30.0);
 
     // cell2struct round-trip.
     eval("fields = {'a'; 'b'; 'c'}; s2 = cell2struct(c, fields);");
@@ -2518,8 +2520,8 @@ TEST_P(BuiltinTest, Num2Cell3D)
     EXPECT_EQ(C->dims().pages(), 2u);
     EXPECT_EQ(C->numel(), 8u);
     // Index 0 is column-major: A(1,1,1) = 1.
-    EXPECT_DOUBLE_EQ(C->cellAt(0).toScalar(), 1.0);
-    EXPECT_DOUBLE_EQ(C->cellAt(7).toScalar(), 8.0);
+    EXPECT_DOUBLE_EQ(numkit::cells::at(*C, 0).toScalar(), 1.0);
+    EXPECT_DOUBLE_EQ(numkit::cells::at(*C, 7).toScalar(), 8.0);
 }
 
 TEST_P(BuiltinTest, HeadTailPreservesType)
@@ -3277,7 +3279,7 @@ TEST_P(DisplayTest, TableContainer)
     EXPECT_DOUBLE_EQ(evalScalar("height(tClean)"), 3.0);
     EXPECT_DOUBLE_EQ(evalScalar("tGrp.mean_Score(1)"), 15.0);
     EXPECT_EQ(eval("vId").toString(), "x1st_Col_Name");
-    EXPECT_EQ(eval("string(catCol(1))").stringElem(0), "High");
+    EXPECT_EQ(numkit::strings::elem(eval("string(catCol(1))"), 0), "High");
     EXPECT_NEAR(evalScalar("pSub(1)"), 0.13, 1e-9);
 }
 

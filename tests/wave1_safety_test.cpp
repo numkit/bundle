@@ -6,6 +6,7 @@
 #include <keel/core.h>
 #include <numkit/value/error.hpp>
 #include <numkit/value/subscripts.hpp>
+#include <numkit/value/string_ops.hpp>
 #include <keel/complex.h>
 #include <keel/fs.h>
 #include <keel/thread_pool.h>
@@ -66,11 +67,11 @@ TEST_P(Wave1SafetyTest, AppendScalarSlackCapacityReshape)
 // 3. Value::stringElem returns independent std::string values + table sortrows
 TEST_P(Wave1SafetyTest, StringElemNoAliasingAndTableSortrows)
 {
-    Value sa = Value::stringArray(1, 2);
-    sa.stringElemSet(0, "first_element");
-    sa.stringElemSet(1, "second_element");
-    std::string s0(sa.stringElem(0).as_ref());
-    std::string s1(sa.stringElem(1).as_ref());
+    Value sa = numkit::strings::array(1, 2);
+    numkit::strings::elemSet(sa, 0, "first_element");
+    numkit::strings::elemSet(sa, 1, "second_element");
+    std::string s0(numkit::strings::elem(sa, 0).as_ref());
+    std::string s1(numkit::strings::elem(sa, 1).as_ref());
     EXPECT_EQ(s0, "first_element");
     EXPECT_EQ(s1, "second_element");
 

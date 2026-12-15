@@ -16,6 +16,7 @@
 #include <string>
 #include <thread>
 #include <vector>
+#include <numkit/value/string_ops.hpp>
 
 using namespace m_test;
 
@@ -283,10 +284,10 @@ TEST_P(Wave3SemanticsIsolationTest, LexerParserFixes)
 {
     // 4a. Double-quoted string transpose ("abc"', ["a", "b"]', escaped quotes)
     eval("st1 = \"abc\"'; st2 = [\"a\", \"b\"]'; st3 = \"x\"\"y\"';");
-    EXPECT_EQ(eval("st1").stringElem(0), "abc");
+    EXPECT_EQ(numkit::strings::elem(eval("st1"), 0), "abc");
     EXPECT_DOUBLE_EQ(evalScalar("size(st2, 1)"), 2.0);
     EXPECT_DOUBLE_EQ(evalScalar("size(st2, 2)"), 1.0);
-    EXPECT_EQ(eval("st3").stringElem(0), "x\"y");
+    EXPECT_EQ(numkit::strings::elem(eval("st3"), 0), "x\"y");
 
     // 4b. Implicit comma across `...` line continuations inside brackets and braces
     eval("arr_cont = [1 ...\n -2]; arr_adj = [1...\n2]; cell_cont = {10 ...\n -20};");

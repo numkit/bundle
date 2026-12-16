@@ -1,4 +1,4 @@
-#include "fusion/fused_rules_shared.hpp"
+#include "fusion/rules_bind_complex.hpp"
 #include <keel/array.h>
 
 namespace numkit {
@@ -479,7 +479,7 @@ bool execAffineClampDiv(const Value *ops, keel::usize n, Value &out,
 
 } // namespace
 
-void registerFusionRulesStage1a(Engine &engine) {
+void registerFusionRulesAffineClamp(Engine &engine) {
     // Plain clamp, both spellings: max(lo,min(hi,x)) and min(hi,max(lo,x)).
     for (bool minOuter : {false, true}) {
         FusionRule clamp;

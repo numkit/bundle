@@ -1,4 +1,4 @@
-#include "fusion/fused_rules_shared.hpp"
+#include "fusion/rules_bind_complex.hpp"
 #include <numkit/value/coercions.hpp>
 
 namespace numkit {
@@ -306,7 +306,7 @@ bool execAbsSqSumDim(const Value *ops, keel::usize n, Value &out, keel::Allocato
 
 } // namespace
 
-void registerFusionRulesStage2a(Engine &engine) {
+void registerFusionRulesTranscendental(Engine &engine) {
     using TF = keel::vmath::UnaryOp;
     auto addTransAffine = [&engine](const char *name, const char *fname, TF fn) {
         for (InnerKind kind : kAllInnerKinds) {

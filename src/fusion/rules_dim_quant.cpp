@@ -1,10 +1,10 @@
-#include "fusion/fused_rules_shared.hpp"
+#include "fusion/rules_bind_real.hpp"
 #include <keel/array.h>
 
 namespace numkit {
 using namespace fusion_detail;
 namespace {
-// ---- Stage 3: Specialized dimensional / integer / filter rules -----------
+// ---- Specialized dimensional, uint8/uint16 integer, and filter rules ----
 // General same-shape pointwise & all-reduce DAGs run through `TreeFusion`
 // (`fused_ewise_tree.cpp`). Stage 3 covers patterns outside pointwise trees:
 // sum(A.*B, dim), sum((A.^2).*B, dim), ratio-clamp-scale, 2D broadcast blend,
@@ -346,7 +346,7 @@ bool execUInt16FloorShift(const Value *ops, keel::usize n, Value &out,
 
 } // namespace
 
-void registerFusionRulesStage3(Engine &engine) {
+void registerFusionRulesDimQuant(Engine &engine) {
     {
         FusionRule r;
         r.name = "sq_mul_sum_dim";
@@ -579,9 +579,11 @@ void registerFusionRulesStage3(Engine &engine) {
 void installTreeFusion(Engine &engine);
 
 void registerFusionRules(Engine &engine) {
-    registerFusionRulesStage1(engine);
-    registerFusionRulesStage2(engine);
-    registerFusionRulesStage3(engine);
+    registerFusionRulesAffineClamp(engine);
+    registerFusionRulesUnarySqThresh(engine);
+    registerFusionRulesTranscendental(engine);
+    registerFusionRulesComplexEuler(engine);
+    registerFusionRulesDimQuant(engine);
     installTreeFusion(engine);
 }
 

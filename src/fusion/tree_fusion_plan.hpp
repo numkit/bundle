@@ -2,7 +2,7 @@
 // for the L1-tiled TreeFusion elementwise/all-reduce evaluator.
 #pragma once
 
-#include "fusion/fused_rules_shared.hpp"
+#include "fusion/rules_bind_real.hpp"
 
 #include <keel/arena.h>
 #include <keel/array.h>

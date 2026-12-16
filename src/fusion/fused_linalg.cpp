@@ -4,7 +4,7 @@
 // and master fusion installer (`numkit::fusion::install`).
 
 #include "fusion/fusion.hpp"
-#include "fusion/fused_rules_shared.hpp"
+#include "fusion/rules_bind_real.hpp"
 #include <keel/linalg/blas3.h>
 #include <keel/array.h>
 

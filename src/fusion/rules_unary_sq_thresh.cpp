@@ -1,9 +1,8 @@
-#include "fusion/fused_rules_shared.hpp"
+#include "fusion/rules_bind_complex.hpp"
 #include <keel/array.h>
 
 namespace numkit {
 using namespace fusion_detail;
-void registerFusionRulesStage1a(Engine &engine);
 namespace {
 
 // ---- unary-affine:  f(<inner>),  f in {sqrt, floor, ceil} ----------------
@@ -392,8 +391,7 @@ bool execSoftThreshold(const Value *ops, keel::usize n, Value &out,
 
 } // namespace
 
-void registerFusionRulesStage1(Engine &engine) {
-    registerFusionRulesStage1a(engine);
+void registerFusionRulesUnarySqThresh(Engine &engine) {
 
     FusionRule absDiv;
     absDiv.name  = "abs_div";

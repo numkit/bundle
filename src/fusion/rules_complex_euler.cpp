@@ -1,9 +1,8 @@
-#include "fusion/fused_rules_shared.hpp"
+#include "fusion/rules_bind_complex.hpp"
 #include <numkit/value/coercions.hpp>
 
 namespace numkit {
 using namespace fusion_detail;
-void registerFusionRulesStage2a(Engine &engine);
 namespace {
 
 // ---- Euler exp(A * B) / exp(A .* B) & mul_conj (A .* conj(B)) -------------
@@ -273,8 +272,7 @@ bool execRealSumConjMul(const Value *ops, keel::usize n, Value &out, keel::Alloc
 
 } // namespace
 
-void registerFusionRulesStage2(Engine &engine) {
-    registerFusionRulesStage2a(engine);
+void registerFusionRulesComplexEuler(Engine &engine) {
 
     {
         FusionRule complexZeros;

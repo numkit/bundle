@@ -865,7 +865,7 @@ def main(argv: list[str] | None = None) -> int:
             if m and m.group(1) not in CORE_ALLOWED_PREFIXES:
                 violations.append(f"{rel}:{lineno}: [bundle] forbidden include <numkit/{m.group(1)}/...>")
         nlines = len(txt.splitlines())
-        lim = 420 if f.suffix in {".hpp", ".h"} else 650
+        lim = 300 if f.suffix in {".hpp", ".h"} else 650
         if nlines > lim:
             violations.append(f"{rel}: [bundle-size-budget] {nlines} lines exceeds limit of {lim} lines")
     apps_dir = ROOT / "apps"
@@ -918,6 +918,15 @@ def main(argv: list[str] | None = None) -> int:
         violations.append("modules/graphics/include/numkit/graphics.hpp: [graphics-clean] missing umbrella header")
     if not (gfx_root / "tests" / "cpp_api_test.cpp").is_file():
         violations.append("modules/graphics/tests/cpp_api_test.cpp: [graphics-clean] missing direct C++ API test")
+    gfx_src = gfx_root / "src"
+    gfx_allowed_dirs = {"common", "schema", "scene", "bridge", "render", "register"}
+    if gfx_src.is_dir():
+        for entry in sorted(gfx_src.iterdir()):
+            rel_e = entry.relative_to(ROOT).as_posix()
+            if entry.is_file() and entry.name != "c_api_gfx.cpp":
+                violations.append(f"{rel_e}: [graphics-layout] loose file forbidden in modules/graphics/src/ root")
+            elif entry.is_dir() and entry.name not in gfx_allowed_dirs:
+                violations.append(f"{rel_e}: [graphics-layout] non-canonical directory (allowed: {sorted(gfx_allowed_dirs)})")
     for f in iter_source_files(gfx_root):
         scanned += 1
         rel = f.relative_to(ROOT).as_posix()
@@ -943,7 +952,19 @@ def main(argv: list[str] | None = None) -> int:
             )
 
     # 4c. ide_worker (L4) — NEVER plugins
-    for f in iter_source_files(MODULES / "ide_worker"):
+    worker_root = MODULES / "ide_worker"
+    if not (worker_root / "tests" / "cpp_api_test.cpp").is_file():
+        violations.append("modules/ide_worker/tests/cpp_api_test.cpp: [ide_worker-clean] missing direct C++ API test")
+    worker_src = worker_root / "src"
+    worker_allowed_dirs = {"session", "format", "workspace", "figure"}
+    if worker_src.is_dir():
+        for entry in sorted(worker_src.iterdir()):
+            rel_e = entry.relative_to(ROOT).as_posix()
+            if entry.is_file():
+                violations.append(f"{rel_e}: [ide_worker-layout] loose file forbidden in modules/ide_worker/src/ root")
+            elif entry.is_dir() and entry.name not in worker_allowed_dirs:
+                violations.append(f"{rel_e}: [ide_worker-layout] non-canonical directory (allowed: {sorted(worker_allowed_dirs)})")
+    for f in iter_source_files(worker_root):
         scanned += 1
         rel = f.relative_to(ROOT).as_posix()
         txt = f.read_text(encoding="utf-8", errors="replace")

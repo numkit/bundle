@@ -555,6 +555,108 @@ def main(argv: list[str] | None = None) -> int:
                     f"modules/numkit/CMakeLists.txt: [numkit-engine-purity] forbidden target reference 'numkit_{tok}'"
                 )
 
+    # 4b. VM architectural isolation & hygiene gates
+    nk_vm_dir = nk_src_dir / "vm"
+    if nk_vm_dir.is_dir():
+        rx_inc_line = re.compile(r'^\s*#\s*include\b')
+        rx_quoted_inc = re.compile(r'^\s*#\s*include\s*"')
+        rx_vm_op_decl = re.compile(r'\b(?:exec|try)[A-Z]\w*\s*\(')
+        rx_compiler_vm_inc = re.compile(r'^\s*#\s*include\s*["<]vm/')
+        rx_compiler_vm_ref = re.compile(r'\bclass\s+VM\b|\bVM\s*[&*]')
+        rx_vm_eng_internal = re.compile(r'^\s*#\s*include\s*["<]engine/engine_internal\.hpp')
+        rx_friend_vm = re.compile(r'\bfriend\s+class\s+VM\s*;')
+
+        vm_hpp = nk_vm_dir / "vm.hpp"
+        if not vm_hpp.is_file():
+            violations.append("modules/numkit/src/vm/vm.hpp: [vm-header-budget] missing vm.hpp")
+        else:
+            vm_hpp_lines = vm_hpp.read_text(encoding="utf-8", errors="replace").splitlines()
+            if len(vm_hpp_lines) > 135:
+                violations.append(
+                    f"modules/numkit/src/vm/vm.hpp: [vm-header-budget] {len(vm_hpp_lines)} lines exceeds limit of 135"
+                )
+            inc_cnt = sum(1 for ln in vm_hpp_lines if rx_inc_line.match(ln))
+            if inc_cnt > 8:
+                violations.append(
+                    f"modules/numkit/src/vm/vm.hpp: [vm-header-budget] {inc_cnt} #include directives exceeds limit of 8"
+                )
+            for idx_ln, ln in enumerate(vm_hpp_lines, 1):
+                if rx_quoted_inc.match(ln):
+                    violations.append(
+                        f"modules/numkit/src/vm/vm.hpp:{idx_ln}: [vm-header-budget] internal quoted #include forbidden in opaque facade"
+                    )
+
+        vm_impl_hpp = nk_vm_dir / "vm_impl.hpp"
+        if not vm_impl_hpp.is_file():
+            violations.append("modules/numkit/src/vm/vm_impl.hpp: [vm-impl-budget] missing vm_impl.hpp")
+        else:
+            impl_txt = vm_impl_hpp.read_text(encoding="utf-8", errors="replace")
+            impl_lines = impl_txt.splitlines()
+            if len(impl_lines) > 145:
+                violations.append(
+                    f"modules/numkit/src/vm/vm_impl.hpp: [vm-impl-budget] {len(impl_lines)} lines exceeds limit of 145"
+                )
+            stripped_impl = strip_comments_and_strings(impl_txt)
+            for idx_ln, ln in enumerate(stripped_impl.splitlines(), 1):
+                if rx_vm_op_decl.search(ln):
+                    violations.append(
+                        f"modules/numkit/src/vm/vm_impl.hpp:{idx_ln}: [vm-impl-budget] opcode executor declaration forbidden in vm_impl.hpp"
+                    )
+
+        for f in sorted(nk_vm_dir.iterdir()):
+            if not f.is_file() or f.suffix not in SRC_SUFFIXES:
+                continue
+            rel = f.relative_to(ROOT).as_posix()
+            if f.suffix == ".cpp":
+                nlines = len(f.read_text(encoding="utf-8", errors="replace").splitlines())
+                if nlines > 650:
+                    violations.append(
+                        f"{rel}: [vm-impl-budget] {nlines} lines exceeds limit of 650"
+                    )
+            if f.name.lower().startswith("vm") and f.name not in {"vm.hpp", "vm.cpp", "vm_impl.hpp", "vm_host.hpp"}:
+                violations.append(
+                    f"{rel}: [vm-clean-naming] redundant 'vm' prefix forbidden in src/vm/ filename"
+                )
+            vm_txt = f.read_text(encoding="utf-8", errors="replace")
+            for idx_ln, ln in enumerate(vm_txt.splitlines(), 1):
+                if rx_vm_eng_internal.match(ln):
+                    violations.append(
+                        f"{rel}:{idx_ln}: [vm-engine-isolation] forbidden include of engine/engine_internal.hpp in src/vm/"
+                    )
+
+        nk_compiler_dir = nk_src_dir / "compiler"
+        if nk_compiler_dir.is_dir():
+            for f in sorted(nk_compiler_dir.rglob("*")):
+                if not f.is_file() or f.suffix not in SRC_SUFFIXES:
+                    continue
+                rel = f.relative_to(ROOT).as_posix()
+                raw_txt = f.read_text(encoding="utf-8", errors="replace")
+                for idx_ln, ln in enumerate(raw_txt.splitlines(), 1):
+                    if rx_compiler_vm_inc.match(ln):
+                        violations.append(
+                            f"{rel}:{idx_ln}: [vm-compiler-isolation] compiler must not include vm/ headers"
+                        )
+                stripped_comp = strip_comments_and_strings(raw_txt)
+                for idx_ln, ln in enumerate(stripped_comp.splitlines(), 1):
+                    if rx_compiler_vm_ref.search(ln):
+                        violations.append(
+                            f"{rel}:{idx_ln}: [vm-compiler-isolation] compiler must not reference VM"
+                        )
+
+        for scan_dir in (nk_root / "include", nk_src_dir):
+            if not scan_dir.is_dir():
+                continue
+            for f in sorted(scan_dir.rglob("*")):
+                if not f.is_file() or f.suffix not in SRC_SUFFIXES:
+                    continue
+                rel = f.relative_to(ROOT).as_posix()
+                stripped = strip_comments_and_strings(f.read_text(encoding="utf-8", errors="replace"))
+                for idx_ln, ln in enumerate(stripped.splitlines(), 1):
+                    if rx_friend_vm.search(ln):
+                        violations.append(
+                            f"{rel}:{idx_ln}: [vm-engine-isolation] 'friend class VM;' forbidden outside VmHost contract"
+                        )
+
     # Domain flat-layout & hygiene gates (crypto, io, hdf5, str, time, table, pkg)
     for mod_name in ("crypto", "io", "hdf5", "str", "time", "table"):
         _check_flat_domain_hygiene(mod_name, violations, forbid_stl_regex=(mod_name == "str"))

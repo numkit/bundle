@@ -16,9 +16,9 @@ set(CMAKE_RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin")
 set(CMAKE_LIBRARY_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/lib")
 set(CMAKE_ARCHIVE_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/lib")
 
-if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/../numkit/build/_deps/googletest-src/CMakeLists.txt")
+if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/../engine/build/_deps/googletest-src/CMakeLists.txt")
     set(FETCHCONTENT_SOURCE_DIR_GOOGLETEST
-        "${CMAKE_CURRENT_SOURCE_DIR}/../numkit/build/_deps/googletest-src"
+        "${CMAKE_CURRENT_SOURCE_DIR}/../engine/build/_deps/googletest-src"
         CACHE PATH "" FORCE)
 endif()
 
@@ -142,7 +142,7 @@ endif()
 # ---------------------------------------------------------------------------
 # 2. Pure L2 Engine, Pkg, L3 Bundle Composition, C-ABI & CLI
 # ---------------------------------------------------------------------------
-add_subdirectory(modules/numkit)
+add_subdirectory(modules/engine)
 
 if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/modules/pkg/CMakeLists.txt")
     add_subdirectory(modules/pkg)
@@ -154,7 +154,6 @@ file(GLOB NUMKIT_BUNDLE_SOURCES CONFIGURE_DEPENDS
 )
 add_library(numkit STATIC ${NUMKIT_BUNDLE_SOURCES})
 add_library(numkit::numkit ALIAS numkit)
-add_library(numkit::core ALIAS numkit)
 target_include_directories(numkit
     PUBLIC
         $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
@@ -317,7 +316,7 @@ if(COMMAND keel_enforce_guidelines)
         "numkit_table:modules/table/include"
         "numkit_crypto:modules/crypto/include"
         "numkit_pkg:modules/pkg/include"
-        "numkit_engine:modules/numkit/include"
+        "numkit_engine:modules/engine/include"
         "numkit:include"
         "numkit_graphics:modules/graphics/include"
         "numkit_ide_worker:modules/ide_worker/include"
@@ -459,7 +458,7 @@ if(NUMKIT_BUILD_TESTS)
     add_executable(numkit_bundle_test ${NUMKIT_BUNDLE_TEST_SOURCES})
     target_include_directories(numkit_bundle_test PRIVATE
         "${CMAKE_CURRENT_SOURCE_DIR}/tests/support"
-        "${CMAKE_CURRENT_SOURCE_DIR}/modules/numkit/src"
+        "${CMAKE_CURRENT_SOURCE_DIR}/modules/engine/src"
     )
     target_compile_definitions(numkit_bundle_test PRIVATE NUMKIT_TEST_WITH_GRAPHICS=1)
     target_link_libraries(numkit_bundle_test PRIVATE numkit GTest::gtest)

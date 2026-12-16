@@ -6,9 +6,9 @@
 	path = modules/sys
 	url = git@github.com:numkit/sys.git
 	branch = main
-[submodule "modules/numkit"]
-	path = modules/numkit
-	url = git@github.com:numkit/numkit.git
+[submodule "modules/engine"]
+	path = modules/engine
+	url = git@github.com:numkit/engine.git
 	branch = main
 [submodule "modules/signal"]
 	path = modules/signal

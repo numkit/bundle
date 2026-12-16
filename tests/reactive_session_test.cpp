@@ -2,9 +2,9 @@
 // the EQUIVALENCE PROPERTY (evalDirty == full re-run, byte-for-byte
 // per variable), element writes, cycles guard, benchmark budget.
 
-#include <numkit/core/engine.hpp>
+#include <numkit/engine/engine.hpp>
 #include <numkit/bundle/standard_engine.hpp>
-#include <numkit/core/reactive_session.hpp>
+#include <numkit/engine/reactive_session.hpp>
 
 #include <gtest/gtest.h>
 

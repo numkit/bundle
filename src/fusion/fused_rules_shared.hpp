@@ -15,9 +15,9 @@
 #include <keel/thread_pool.h>
 #include <keel/vmath.h>
 #include <keel/vmath_fused.h>
-#include <numkit/core/ast.hpp>
-#include <numkit/core/engine.hpp>
-#include <numkit/core/fusion_rule.hpp>
+#include <numkit/engine/ast.hpp>
+#include <numkit/engine/engine.hpp>
+#include <numkit/engine/fusion_rule.hpp>
 #include <numkit/value/value.hpp>
 #include <numkit/value/vm_fast.hpp>
 #include <numkit/value/value_factory.hpp> // numkit::createLikeUninit

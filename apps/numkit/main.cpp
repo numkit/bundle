@@ -18,9 +18,9 @@
 #include <keel/ref.h>
 #include <keel/string.h>
 #include <numkit/bundle/standard_engine.hpp>
-#include <numkit/core/engine.hpp>
-#include <numkit/core/lexer.hpp>
-#include <numkit/core/parser.hpp>
+#include <numkit/engine/engine.hpp>
+#include <numkit/engine/lexer.hpp>
+#include <numkit/engine/parser.hpp>
 #ifdef NUMKIT_CLI_WITH_GRAPHICS
 #include <numkit/graphics/library.hpp>
 #endif

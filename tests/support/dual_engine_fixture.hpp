@@ -12,7 +12,7 @@
 
 #include <keel/core.h>
 #include <numkit/bundle/standard_engine.hpp>
-#include <numkit/core/engine.hpp>
+#include <numkit/engine/engine.hpp>
 #ifdef NUMKIT_TEST_WITH_GRAPHICS
 #include <numkit/graphics/library.hpp>
 #endif

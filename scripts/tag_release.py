@@ -37,7 +37,7 @@ SUBMODULES = (
     "table",
     "crypto",
     # L2 engine & package manager
-    "numkit",
+    "engine",
     "pkg",
     # L3 transpiler, graphics & domain plugin toolboxes
     "codegen",

@@ -13,7 +13,7 @@
 #include <keel/sync.h>
 #include <numkit/bundle/c_api.h>
 #include <numkit/bundle/standard_engine.hpp>
-#include <numkit/core/plugin_loader.hpp>
+#include <numkit/engine/plugin_loader.hpp>
 #include <numkit/value/c_api_bridge.hpp>
 #include <numkit/value/error.hpp>
 #include <numkit/value/object.hpp>

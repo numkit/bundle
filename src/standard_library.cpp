@@ -6,7 +6,7 @@
 #include <keel/memory.h>
 #include <keel/smart_ptr.h>
 #include <numkit/bundle/standard_library.hpp>
-#include <numkit/core/engine.hpp>
+#include <numkit/engine/engine.hpp>
 #include <numkit/crypto.hpp>
 #include <numkit/dsp.hpp>
 #include <numkit/hdf5.hpp>

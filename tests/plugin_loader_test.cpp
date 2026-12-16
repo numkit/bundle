@@ -5,7 +5,7 @@
 
 #include "dual_engine_fixture.hpp"
 #include <keel/math.h>
-#include <numkit/core/plugin_loader.hpp>
+#include <numkit/engine/plugin_loader.hpp>
 #include <keel/fs.h>
 
 using namespace m_test;

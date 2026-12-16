@@ -649,7 +649,7 @@ def main(argv: list[str] | None = None) -> int:
             rel = path.relative_to(ROOT).as_posix()
             src = path.read_text(encoding="utf-8", errors="replace")
             clean = strip_non_code(src)
-            is_numkit_engine = rel.startswith("modules/numkit/")
+            is_numkit_engine = rel.startswith("modules/engine/")
             for m in RX_STL_INCLUDE.finditer(clean):
                 hdr = m.group(1).strip()
                 if hdr in FORBIDDEN_STL_HEADERS or (is_numkit_engine and hdr in {"exception", "initializer_list"}):
@@ -676,10 +676,10 @@ def main(argv: list[str] | None = None) -> int:
                 for lineno, raw_line in enumerate(src.splitlines(), 1):
                     if re.search(r"\b(?:TreeWalker|TW)\b", raw_line):
                         violations.append((rel, lineno, "engine-purity",
-                            "stale TreeWalker reference forbidden in modules/numkit"))
+                            "stale TreeWalker reference forbidden in modules/engine"))
                     if re.search(r"\bmatlab\b(?!\.graphics\.GraphicsPlaceholder)", raw_line, re.IGNORECASE):
                         violations.append((rel, lineno, "ref-name",
-                            "reference product name forbidden in modules/numkit — use 'the reference engine' or neutral wording"))
+                            "reference product name forbidden in modules/engine — use 'the reference engine' or neutral wording"))
 
     for rel, lineno, sec, msg in sorted(violations):
         print(f"{rel}:{lineno}: [{sec}] {msg}")

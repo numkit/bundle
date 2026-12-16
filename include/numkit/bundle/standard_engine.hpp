@@ -14,7 +14,7 @@
 
 #include <keel/memory.h>
 #include <numkit/bundle/standard_library.hpp>
-#include <numkit/core/engine.hpp>
+#include <numkit/engine/engine.hpp>
 
 namespace numkit {
 

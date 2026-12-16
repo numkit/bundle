@@ -73,7 +73,7 @@ CORE_ALLOWED_PREFIXES = {
 }
 ENGINE_ALLOWED_PREFIXES = {"value", "sys", "engine"}
 NUMKIT_CANONICAL_SRC_DIRS = frozenset({
-    "frontend", "compiler", "vm", "engine", "lang", "debug", "reactive",
+    "common", "frontend", "compiler", "vm", "engine", "lang", "debug", "reactive",
 })
 NUMKIT_RETIRED_INC_DIRS = frozenset({
     "core", "builtin", "io", "linalg", "math", "ode", "optim", "pkg", "runtime", "str", "table", "time", "bundle",
@@ -174,7 +174,7 @@ PUBLIC_HPP_LINE_BUDGETS = {
     "cas": 800,
     "stats": 1300,
     "image": 1200,
-    "engine": 400,
+    "engine": 250,
 }
 SRC_HPP_LINE_BUDGETS = {
     "sys": 350,
@@ -198,7 +198,7 @@ SRC_HPP_LINE_BUDGETS = {
     "cas": 800,
     "stats": 1300,
     "image": 1200,
-    "engine": 480,
+    "engine": 350,
 }
 
 
@@ -695,6 +695,110 @@ def main(argv: list[str] | None = None) -> int:
                 violations.append(
                     f"{rel}:{idx_ln}: [vm-private-headers] forbidden include of private VM header vm/{hdr_name}"
                 )
+
+    # 4c. Engine / Compiler facade & internal DAG isolation gates
+    nk_pub_inc = nk_root / "include" / "numkit" / "engine"
+    if nk_pub_inc.is_dir():
+        rx_pub_internal_inc = re.compile(
+            r'^\s*#\s*include\s*["<](?:common|frontend|compiler|vm|engine|lang|debug|reactive)/'
+        )
+        rx_friend = re.compile(r'\bfriend\b')
+        rx_engine_ref_member = re.compile(r'\bEngine\s*&\s*engine_\s*;')
+        rx_heavy_pub_inc = re.compile(r'^\s*#\s*include\s*[<"]numkit/engine/(?:ast|debug_session)\.hpp[>"]')
+        for hpp in sorted(nk_pub_inc.glob("*.hpp")):
+            rel = hpp.relative_to(ROOT).as_posix()
+            raw = hpp.read_text(encoding="utf-8", errors="replace")
+            stripped = strip_comments_and_strings(raw)
+            for idx_ln, ln in enumerate(raw.splitlines(), 1):
+                if rx_pub_internal_inc.match(ln):
+                    violations.append(
+                        f"{rel}:{idx_ln}: [engine-public-opaque] public header must not include internal header {ln.strip()}"
+                    )
+                if hpp.name in {"engine.hpp", "reactive_session.hpp"} and rx_heavy_pub_inc.match(ln):
+                    violations.append(
+                        f"{rel}:{idx_ln}: [engine-public-opaque] public header must not include {ln.strip()}"
+                    )
+            for idx_ln, ln in enumerate(stripped.splitlines(), 1):
+                if rx_friend.search(ln):
+                    violations.append(
+                        f"{rel}:{idx_ln}: [engine-public-opaque] 'friend' declaration forbidden in public header"
+                    )
+                if hpp.name in {"debug_session.hpp", "reactive_session.hpp"} and rx_engine_ref_member.search(ln):
+                    violations.append(
+                        f"{rel}:{idx_ln}: [engine-public-opaque] unsealed Engine& engine_ member forbidden in session facade"
+                    )
+
+    if nk_src_dir.is_dir():
+        dag_allowed = {
+            "common": set(),
+            "frontend": {"common"},
+            "compiler": {"common", "frontend"},
+            "vm": {"common"},
+            "engine": {"common", "frontend", "compiler", "vm"},
+            "lang": {"common", "frontend", "engine"},
+            "debug": {"common", "frontend", "compiler", "vm", "engine"},
+            "reactive": {"common", "frontend", "engine"},
+        }
+        rx_internal_layer_inc = re.compile(r'^\s*#\s*include\s*"([a-zA-Z0-9_]+)/')
+        for f in sorted(nk_src_dir.rglob("*")):
+            if not f.is_file() or f.suffix not in SRC_SUFFIXES:
+                continue
+            parts = f.relative_to(nk_src_dir).parts
+            if len(parts) < 2:
+                continue
+            layer = parts[0]
+            if layer not in dag_allowed:
+                continue
+            rel = f.relative_to(ROOT).as_posix()
+            if f.name == "engine_internal.hpp":
+                violations.append(f"{rel}: [engine-clean-naming] retired engine_internal.hpp forbidden")
+            if layer in {"compiler", "engine"} and f.suffix == ".cpp":
+                nlines = len(f.read_text(encoding="utf-8", errors="replace").splitlines())
+                if nlines > 700:
+                    violations.append(
+                        f"{rel}: [engine-clean-naming] {nlines} lines exceeds limit of 700"
+                    )
+            for idx_ln, ln in enumerate(f.read_text(encoding="utf-8", errors="replace").splitlines(), 1):
+                m_dag = rx_internal_layer_inc.match(ln)
+                if m_dag:
+                    tgt = m_dag.group(1)
+                    if tgt in dag_allowed and tgt != layer and tgt not in dag_allowed[layer]:
+                        violations.append(
+                            f"{rel}:{idx_ln}: [engine-internal-dag] forbidden cross-layer include {layer} -> {tgt}"
+                        )
+
+        nk_comp_hpp = nk_src_dir / "compiler" / "compiler.hpp"
+        if nk_comp_hpp.is_file():
+            comp_raw = nk_comp_hpp.read_text(encoding="utf-8", errors="replace")
+            comp_lines = comp_raw.splitlines()
+            if len(comp_lines) > 110:
+                violations.append(
+                    f"modules/engine/src/compiler/compiler.hpp: [compiler-header-budget] {len(comp_lines)} lines exceeds limit of 110"
+                )
+            in_compiler_priv = False
+            for idx_ln, ln in enumerate(strip_comments_and_strings(comp_raw).splitlines(), 1):
+                if re.match(r'\s*class\s+Compiler\b', ln):
+                    in_compiler_priv = True
+                elif in_compiler_priv and re.match(r'\s*\};', ln):
+                    in_compiler_priv = False
+                elif in_compiler_priv and re.search(r'\b(?:chunk|currentOrigin|inLoop|loopDepth|upvalue)[A-Za-z0-9_]*_', ln):
+                    violations.append(
+                        f"modules/engine/src/compiler/compiler.hpp:{idx_ln}: [compiler-header-budget] mutable AST-walk cursor field forbidden on stateless Compiler"
+                    )
+        nk_comp_dir = nk_src_dir / "compiler"
+        if nk_comp_dir.is_dir():
+            for f in sorted(nk_comp_dir.iterdir()):
+                if f.is_file() and f.suffix in SRC_SUFFIXES and f.name.lower().startswith("compiler_"):
+                    violations.append(
+                        f"{f.relative_to(ROOT).as_posix()}: [compiler-clean-naming] redundant 'compiler_' prefix forbidden"
+                    )
+        nk_eng_sub = nk_src_dir / "engine"
+        if nk_eng_sub.is_dir():
+            for f in sorted(nk_eng_sub.iterdir()):
+                if f.is_file() and f.suffix in SRC_SUFFIXES and f.name.lower().startswith("engine_") and f.name != "engine_impl.hpp":
+                    violations.append(
+                        f"{f.relative_to(ROOT).as_posix()}: [engine-clean-naming] redundant 'engine_' prefix forbidden (except engine_impl.hpp)"
+                    )
 
     # Domain flat-layout & hygiene gates (crypto, io, hdf5, str, time, table, pkg)
     for mod_name in ("crypto", "io", "hdf5", "str", "time", "table"):

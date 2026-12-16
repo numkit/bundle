@@ -10,9 +10,9 @@
 
 #include "dual_engine_fixture.hpp"
 
-#include "compiler/bytecode.hpp"
-#include "engine/code_registry.hpp"
-#include "engine/engine_internal.hpp"
+#include "common/bytecode.hpp"
+#include "common/code_registry.hpp"
+#include "engine/engine_impl.hpp"
 
 #include <chrono>
 #include <filesystem>
@@ -54,8 +54,8 @@ TEST_P(Wave2VmTwIndependenceTest, Over350LocalRegistersNativeExecution)
     eval(fn.str());
 
     if (GetParam() == BackendParam::VM) {
-        ASSERT_NE(EngineAccess::codeRegistryPtr(engine), nullptr);
-        const BytecodeChunk *chunk = EngineAccess::codeRegistryPtr(engine)->find("big_locals_fn");
+        ASSERT_NE(engineImpl(engine).codeReg.get(), nullptr);
+        const BytecodeChunk *chunk = engineImpl(engine).codeReg->find("big_locals_fn");
         ASSERT_NE(chunk, nullptr);
         EXPECT_GT(chunk->numRegisters, 350u);
     }

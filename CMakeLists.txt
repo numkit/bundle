@@ -207,7 +207,7 @@ elseif(UNIX)
 endif()
 
 if(NUMKIT_BUILD_CLI)
-    add_executable(numkit_cli apps/numkit/main.cpp)
+    add_executable(numkit_cli apps/numkit/main.cpp apps/numkit/cli_repl.cpp)
     set_target_properties(numkit_cli PROPERTIES
         RUNTIME_OUTPUT_NAME numkit
         ARCHIVE_OUTPUT_NAME numkit_cli

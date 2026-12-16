@@ -174,7 +174,7 @@ PUBLIC_HPP_LINE_BUDGETS = {
     "cas": 800,
     "stats": 1300,
     "image": 1200,
-    "engine": 250,
+    "engine": 190,
 }
 SRC_HPP_LINE_BUDGETS = {
     "sys": 350,
@@ -198,7 +198,7 @@ SRC_HPP_LINE_BUDGETS = {
     "cas": 800,
     "stats": 1300,
     "image": 1200,
-    "engine": 350,
+    "engine": 300,
 }
 
 
@@ -705,11 +705,19 @@ def main(argv: list[str] | None = None) -> int:
         rx_friend = re.compile(r'\bfriend\b')
         rx_engine_ref_member = re.compile(r'\bEngine\s*&\s*engine_\s*;')
         rx_heavy_pub_inc = re.compile(r'^\s*#\s*include\s*[<"]numkit/engine/(?:ast|debug_session)\.hpp[>"]')
+        rx_hash_inc = re.compile(r'^\s*#\s*include\s*[<"]keel/hash_(?:map|set)\.h[>"]')
+        rx_parser_cursor = re.compile(r'\b(?:pos_|nestingDepth_|stmtOrdinal_)\b')
+        rx_lexer_cursor = re.compile(r'\b(?:pos_|line_|col_|bracketStack_)\b')
         for hpp in sorted(nk_pub_inc.glob("*.hpp")):
             rel = hpp.relative_to(ROOT).as_posix()
             raw = hpp.read_text(encoding="utf-8", errors="replace")
+            raw_lines = raw.splitlines()
             stripped = strip_comments_and_strings(raw)
-            for idx_ln, ln in enumerate(raw.splitlines(), 1):
+            if hpp.name == "parser.hpp" and len(raw_lines) > 45:
+                violations.append(
+                    f"{rel}: [engine-public-opaque] sealed parser.hpp {len(raw_lines)} lines exceeds limit of 45"
+                )
+            for idx_ln, ln in enumerate(raw_lines, 1):
                 if rx_pub_internal_inc.match(ln):
                     violations.append(
                         f"{rel}:{idx_ln}: [engine-public-opaque] public header must not include internal header {ln.strip()}"
@@ -718,14 +726,26 @@ def main(argv: list[str] | None = None) -> int:
                     violations.append(
                         f"{rel}:{idx_ln}: [engine-public-opaque] public header must not include {ln.strip()}"
                     )
+                if hpp.name == "plugin_loader.hpp" and rx_hash_inc.match(ln):
+                    violations.append(
+                        f"{rel}:{idx_ln}: [engine-public-opaque] sealed plugin_loader.hpp must not include {ln.strip()}"
+                    )
             for idx_ln, ln in enumerate(stripped.splitlines(), 1):
                 if rx_friend.search(ln):
                     violations.append(
                         f"{rel}:{idx_ln}: [engine-public-opaque] 'friend' declaration forbidden in public header"
                     )
-                if hpp.name in {"debug_session.hpp", "reactive_session.hpp"} and rx_engine_ref_member.search(ln):
+                if hpp.name in {"debug_session.hpp", "reactive_session.hpp", "plugin_loader.hpp"} and rx_engine_ref_member.search(ln):
                     violations.append(
-                        f"{rel}:{idx_ln}: [engine-public-opaque] unsealed Engine& engine_ member forbidden in session facade"
+                        f"{rel}:{idx_ln}: [engine-public-opaque] unsealed Engine& engine_ member forbidden in facade"
+                    )
+                if hpp.name == "parser.hpp" and rx_parser_cursor.search(ln):
+                    violations.append(
+                        f"{rel}:{idx_ln}: [engine-public-opaque] parser cursor field forbidden in public parser.hpp"
+                    )
+                if hpp.name == "lexer.hpp" and rx_lexer_cursor.search(ln):
+                    violations.append(
+                        f"{rel}:{idx_ln}: [engine-public-opaque] scanner cursor field forbidden in public lexer.hpp"
                     )
 
     if nk_src_dir.is_dir():
@@ -752,6 +772,10 @@ def main(argv: list[str] | None = None) -> int:
             rel = f.relative_to(ROOT).as_posix()
             if f.name == "engine_internal.hpp":
                 violations.append(f"{rel}: [engine-clean-naming] retired engine_internal.hpp forbidden")
+            if layer == "common" and f.name in {"debugger.hpp", "debugger.cpp"}:
+                violations.append(
+                    f"{rel}: [engine-internal-dag] concrete debugger belongs in src/debug/, not src/common/"
+                )
             if layer in {"compiler", "engine"} and f.suffix == ".cpp":
                 nlines = len(f.read_text(encoding="utf-8", errors="replace").splitlines())
                 if nlines > 700:

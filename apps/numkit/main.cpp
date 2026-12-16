@@ -17,6 +17,7 @@
 #include <keel/process.h>
 #include <keel/ref.h>
 #include <keel/string.h>
+#include <keel/utf8.h>
 #include <numkit/bundle/standard_engine.hpp>
 #include <numkit/engine/engine.hpp>
 #include <numkit/engine/lexer.hpp>

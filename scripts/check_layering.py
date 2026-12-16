@@ -143,6 +143,8 @@ CPP_LINE_BUDGETS = {
     "cas": 800,
     "image": 1950,
     "engine": 700,
+    "graphics": 700,
+    "ide_worker": 700,
 }
 
 # Tighter ceiling specifically on non-register compute `.cpp` files
@@ -175,6 +177,8 @@ PUBLIC_HPP_LINE_BUDGETS = {
     "stats": 1300,
     "image": 1200,
     "engine": 190,
+    "graphics": 190,
+    "ide_worker": 190,
 }
 SRC_HPP_LINE_BUDGETS = {
     "sys": 350,
@@ -199,6 +203,8 @@ SRC_HPP_LINE_BUDGETS = {
     "stats": 1300,
     "image": 1200,
     "engine": 300,
+    "graphics": 300,
+    "ide_worker": 300,
 }
 
 

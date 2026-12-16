@@ -19,6 +19,7 @@ Checks:
        <unordered_map>, <set>, <unordered_set>, <memory>, <functional>,
        <optional>, <filesystem>, <sstream>, <iostream>, <fstream>)
      - Zero forbidden owning STL container/string/stream/smart-pointer/fs tokens
+     - Zero non-C-ABI `const char *` / `char const *` (use `keel::StringRef`, or `keel::ByteRef` / `keel::ArrayRef<char>` for bounded buffers)
 """
 
 from __future__ import annotations
@@ -89,6 +90,9 @@ RX_FORBIDDEN_STD = re.compile(
 RX_FORBIDDEN_C_TYPES = re.compile(
     r"\b(?:std::)?(?:s?size_t|ptrdiff_t|u?int(?:8|16|32|64)_t)\b"
 )
+RX_FORBIDDEN_CONST_CHAR_PTR = re.compile(r"\b(?:const\s+char|char\s+const)\s*\*")
+RX_WHAT_OVERRIDE = re.compile(r"\bconst\s+char\s*\*\s*what\s*\(\s*\)\s*const\s+noexcept\s+override\b")
+RX_BOUNDED_BYTE_STRREF = re.compile(r"\bStringRef\s*\(\s*reinterpret_cast<\s*const\s+char\s*\*\s*>")
 RX_NON_CODE = re.compile(
     r"//[^\n]*"
     r"|/\*[\s\S]*?\*/"
@@ -672,6 +676,10 @@ def main(argv: list[str] | None = None) -> int:
                     for m in RX_FORBIDDEN_C_TYPES.finditer(line):
                         violations.append((rel, lineno, "keel-types",
                             f"forbidden {m.group(0)} — use keel::usize/isize/i8..i64/u8..u64"))
+                    str_check_line = RX_WHAT_OVERRIDE.sub(" ", RX_BOUNDED_BYTE_STRREF.sub(" ", line))
+                    if RX_FORBIDDEN_CONST_CHAR_PTR.search(str_check_line):
+                        violations.append((rel, lineno, "keel-strings",
+                            "forbidden const char* — use keel::StringRef (or keel::ByteRef / keel::ArrayRef<char> for bounded buffers)"))
             if is_numkit_engine:
                 for lineno, raw_line in enumerate(src.splitlines(), 1):
                     if re.search(r"\b(?:TreeWalker|TW)\b", raw_line):

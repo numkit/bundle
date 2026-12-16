@@ -14,8 +14,8 @@ struct ClampShape {
 
 inline keel::Optional<ClampShape> peelClamp(const ASTNode *node, bool minOuter)
 {
-    const char *outerFn = minOuter ? "min" : "max";
-    const char *innerFn = minOuter ? "max" : "min";
+    const keel::StringRef outerFn = minOuter ? "min" : "max";
+    const keel::StringRef innerFn = minOuter ? "max" : "min";
     const ASTNode *o = calleeName(node);
     if (!o || o->strValue != outerFn || node->children.size() != 3)
         return keel::kNullOpt;
@@ -89,7 +89,7 @@ inline const ASTNode *asPureSub(const ASTNode *node)
     return node;
 }
 
-inline const ASTNode *unaryCallArg(const ASTNode *node, const char *fname)
+inline const ASTNode *unaryCallArg(const ASTNode *node, keel::StringRef fname)
 {
     const ASTNode *fn = calleeName(node);
     if (!fn || fn->strValue != fname || node->children.size() != 2)

@@ -147,7 +147,7 @@ inline bool isPureFusableExpr(const ASTNode *n, keel::i32 depth = 0)
 }
 
 // node iff it is a binary operator `op` with two children, else null.
-inline const ASTNode *asBinOp(const ASTNode *node, const char *op)
+inline const ASTNode *asBinOp(const ASTNode *node, keel::StringRef op)
 {
     if (node->type == NodeType::BINARY_OP && node->children.size() == 2 &&
         node->strValue == op)

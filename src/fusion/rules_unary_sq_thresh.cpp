@@ -405,7 +405,7 @@ void registerFusionRulesUnarySqThresh(Engine &engine) {
     addNarrowing(engine, keel::move(absDiv));
 
     using UF = keel::vmath::UnaryOp;
-    auto addUnaryAffine = [&engine](const char *name, const char *fname, UF fn) {
+    auto addUnaryAffine = [&engine](keel::StringRef name, keel::StringRef fname, UF fn) {
         for (InnerKind kind : kAllInnerKinds) {
             FusionRule r;
             r.name  = name;
@@ -428,7 +428,7 @@ void registerFusionRulesUnarySqThresh(Engine &engine) {
     addUnaryAffine("fix_affine",   "fix",   UF::Trunc);
     addUnaryAffine("round_affine", "round", UF::Round);
 
-    auto addUnaryDiv = [&engine](const char *name, const char *fname, UF fn) {
+    auto addUnaryDiv = [&engine](keel::StringRef name, keel::StringRef fname, UF fn) {
         FusionRule r;
         r.name  = name;
         r.match = [fname](const ASTNode *node)

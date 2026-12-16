@@ -335,7 +335,7 @@ keel::i32 runRepl()
     keel::String accum;
     keel::String line;
     while (true) {
-        const char *prompt = accum.empty() ? ">> " : "... ";
+        const keel::StringRef prompt = accum.empty() ? ">> " : "... ";
         (void)keel::stdout_write(prompt);
         (void)keel::stdout_flush();
         if (!readStdinLine(line)) {

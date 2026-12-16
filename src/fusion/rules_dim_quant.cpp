@@ -307,7 +307,7 @@ bool execUInt16FloorClamp(const Value *ops, keel::usize n, Value &out,
 }
 
 keel::Optional<keel::Array<const ASTNode *>>
-matchUInt16FloorShift(const ASTNode *node, const char *op) {
+matchUInt16FloorShift(const ASTNode *node, keel::StringRef op) {
     const ASTNode *flArg = unaryCallArg(node, "uint16");
     if (!flArg) return keel::kNullOpt;
     const ASTNode *binArg = unaryCallArg(flArg, "floor");
@@ -443,8 +443,8 @@ void registerFusionRulesDimQuant(Engine &engine) {
 
     using FilterCmpOp = keel::vmath::FilterCmpOp;
     struct CmpSpec {
-        const char *opStr;
-        const char *ruleName;
+        keel::StringRef opStr;
+        keel::StringRef ruleName;
         FilterCmpOp op;
         FilterCmpOp flippedOp;
     };
@@ -470,7 +470,7 @@ void registerFusionRulesDimQuant(Engine &engine) {
     for (const CmpSpec &spec : kCmpSpecs) {
         for (bool rhsScalar : {true, false}) {
             const FilterCmpOp activeOp = rhsScalar ? spec.op : spec.flippedOp;
-            const char       *opStr    = spec.opStr;
+            const keel::StringRef opStr    = spec.opStr;
             FusionRule        r;
             r.name = spec.ruleName;
             r.match = [opStr, rhsScalar](

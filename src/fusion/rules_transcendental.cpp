@@ -308,7 +308,7 @@ bool execAbsSqSumDim(const Value *ops, keel::usize n, Value &out, keel::Allocato
 
 void registerFusionRulesTranscendental(Engine &engine) {
     using TF = keel::vmath::UnaryOp;
-    auto addTransAffine = [&engine](const char *name, const char *fname, TF fn) {
+    auto addTransAffine = [&engine](keel::StringRef name, keel::StringRef fname, TF fn) {
         for (InnerKind kind : kAllInnerKinds) {
             FusionRule r;
             r.name  = name;
@@ -344,7 +344,7 @@ void registerFusionRulesTranscendental(Engine &engine) {
     addTransAffine("cosh_affine",  "cosh",  TF::Cosh);
     addTransAffine("tan_affine",   "tan",   TF::Tan);
 
-    auto addTransDiv = [&engine](const char *name, const char *fname, TF fn) {
+    auto addTransDiv = [&engine](keel::StringRef name, keel::StringRef fname, TF fn) {
         FusionRule r;
         r.name  = name;
         r.match = [fname](const ASTNode *node)

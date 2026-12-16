@@ -28,7 +28,7 @@
 
 namespace {
 
-void printUsage(const char *prog)
+void printUsage(keel::StringRef prog)
 {
     keel::print("Usage: {} [options] [script.m]\n"
                 "       {} build <script.m> [-o <out.exe>] [--ops-kernels] [--run]\n"
@@ -57,13 +57,13 @@ void printUsage(const char *prog)
                 prog, prog, prog, prog);
 }
 
-keel::String findCodegenBinary(const char *argv0)
+keel::String findCodegenBinary(keel::StringRef argv0)
 {
     const keel::String binName = keel::format("numkit-codegen{}", keel::process_exe_extension());
     if (auto exeDir = keel::fs_exe_dir(); exeDir.is_ok() && !exeDir->empty()) {
         keel::String sibling = keel::path_join(*exeDir, binName);
         if (keel::fs_exists(sibling)) return sibling;
-    } else if (argv0 && argv0[0] != '\0') {
+    } else if (!argv0.empty()) {
         auto absSelf = keel::fs_absolute(argv0);
         if (absSelf.is_ok() && !absSelf->empty()) {
             const keel::StringRef selfDir = keel::path_dirname(*absSelf);
@@ -80,7 +80,7 @@ keel::String findCodegenBinary(const char *argv0)
     return keel::String::from(binName);
 }
 
-keel::i32 runCodegenSubcommand(const char *argv0, keel::ArrayRef<keel::String> args)
+keel::i32 runCodegenSubcommand(keel::StringRef argv0, keel::ArrayRef<keel::String> args)
 {
     const keel::String cgBin = findCodegenBinary(argv0);
     keel::Array<keel::StringRef> argv;
@@ -97,7 +97,7 @@ keel::i32 runCodegenSubcommand(const char *argv0, keel::ArrayRef<keel::String> a
 }
 
 #ifdef NUMKIT_CLI_WITH_PKG
-void printPkgUsage(const char *prog)
+void printPkgUsage(keel::StringRef prog)
 {
     keel::print("Usage: {} pkg <command> [arguments]\n\n"
                 "Commands:\n"

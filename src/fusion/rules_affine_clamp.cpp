@@ -123,7 +123,7 @@ bool execAffine(const Value *ops, keel::usize n, Value &out,
 
 // match `prod +- prod`, both products of pure leaves. Requiring BOTH sides to be
 // products keeps this structurally disjoint from affine_add/sub.
-keel::Optional<keel::Array<const ASTNode *>> matchAxpby(const ASTNode *node, const char *op) {
+keel::Optional<keel::Array<const ASTNode *>> matchAxpby(const ASTNode *node, keel::StringRef op) {
     const ASTNode *bin = asBinOp(node, op);
     if (!bin) return keel::kNullOpt;
     const ASTNode *p = asPureProduct(bin->children[0].get());

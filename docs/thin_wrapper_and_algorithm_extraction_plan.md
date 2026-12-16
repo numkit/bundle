@@ -3,7 +3,7 @@
 > [!IMPORTANT]
 > **Главный диагноз аудита:** Этапы `C1–C5` устранили ~6 300 строк мёртвых заголовков и скалярных циклов в распределениях `stats`, но в `numkit/*` всё ещё остаются **два системных пласта технического долга**:
 > 1. **Явные численные и доменные алгоритмы внутри `numkit/*`** (~35 000 строк вычислений в `stats`, `image`, `linalg`, `signal`, `dsp`, `comm`, `wavelet`, `control`, `audio`), которые по эталону `modules/optim` (всего `273` LOC и `1` цикл на весь модуль!) и `modules/ode` (`524` LOC) обязаны жить в **`keelcpp/*`** и **`stemcpp/*`**.
-> 2. **Однотипные циклы маршалинга, нарезки срезов, приведения типов и перестановки индексов** (~2 184 вызовов `.elemAsDouble(`, `67` циклов `c64(elemAsDouble)`, сотни циклов `keel::as<f64>`/`keel::as<f32>` и ветвлений `if (isRowVec)`), которые должны быть заменены базовыми SIMD/strided-примитивами в `keel::vmath`, `Value` и `numkit::ops`.
+> 2. **Однотипные циклы маршалинга, нарезки срезов, приведения типов и перестановки индексов** (~2 184 вызовов `.elemAsDouble(`, `67` циклов `c64(elemAsDouble)`, сотни циклов `keel::as<f64>`/`keel::as<f32>` и ветвлений `if (isRowVec)`), которые должны быть заменены базовыми SIMD/strided-примитивами в `keel::vmath`, `Value` и `numkit::coerce`.
 
 ---
 
@@ -13,7 +13,7 @@
 
 | № | Паттерн из примера | Где обнаружен в коде | Корневая причина | Целевое чистое решение |
 |---|---|---|---|---|
-| **1** | `if (isRowVec) { for (...) srcCol[i] = x.elemAsDouble(i); } else { for (...) srcCol[i] = x.elemAsDouble(i + c*rows); }` | [fwht.cpp](file:///home/user/Projects/numkit/bundle/modules/signal/src/transforms/fwht.cpp#L64-L68), [qmf.cpp](file:///home/user/Projects/numkit/bundle/modules/wavelet/src/filter/qmf.cpp#L65-L70), [corr.cpp](file:///home/user/Projects/numkit/bundle/modules/stats/src/descriptive/corr.cpp#L29-L34), [analog.cpp](file:///home/user/Projects/numkit/bundle/modules/comm/src/modulation/analog.cpp#L56-L58), [pulse.cpp](file:///home/user/Projects/numkit/bundle/modules/comm/src/eq/pulse.cpp#L137-L160) (**>60 мест**) | Нет единого итератора по столбцам / 1-D срезам вдоль рабочей оси `Value` | Канонические `ops::forEachColSlice` / `ops::forEachSliceAlongDim` в `modules/ops` + батчевые `MatRef<T>` перегрузки в `stem::*` (zero-copy при `DOUBLE`) |
+| **1** | `if (isRowVec) { for (...) srcCol[i] = x.elemAsDouble(i); } else { for (...) srcCol[i] = x.elemAsDouble(i + c*rows); }` | [fwht.cpp](file:///home/user/Projects/numkit/bundle/modules/signal/src/transforms/fwht.cpp#L64-L68), [qmf.cpp](file:///home/user/Projects/numkit/bundle/modules/wavelet/src/filter/qmf.cpp#L65-L70), [corr.cpp](file:///home/user/Projects/numkit/bundle/modules/stats/src/descriptive/corr.cpp#L29-L34), [analog.cpp](file:///home/user/Projects/numkit/bundle/modules/comm/src/modulation/analog.cpp#L56-L58), [pulse.cpp](file:///home/user/Projects/numkit/bundle/modules/comm/src/eq/pulse.cpp#L137-L160) (**>60 мест**) | Нет единого итератора по столбцам / 1-D срезам вдоль рабочей оси `Value` | Канонические `value::forEachColSlice` / `value::forEachSliceAlongDim` в `modules/value` + батчевые `MatRef<T>` перегрузки в `stem::*` (zero-copy при `DOUBLE`) |
 | **2** | Построение эрмитово-симметричного спектра `nslices` / `inIdx` / `outIdx` / `keel::conj` в `ifft(..., 'symmetric')` | [fft.cpp](file:///home/user/Projects/numkit/bundle/modules/dsp/src/transforms/fft.cpp#L270-L281) (а также `czt` и `interpft` в том же файле!) | Чистый алгоритм БПФ/ЦОС написан прямо внутри обвязки `numkit/dsp` | Вынести `irfft_symmetric_batch` в **`keel::fft`**, а `czt` и `interpft` — в **`stem::signal`**; в `fft.cpp` остаётся 10 строк проверки аргументов и вызов ядра |
 | **3, 5** | `if (in.isComplex()) { ... } else { for (...) in_c[i] = keel::c64(in.elemAsDouble(i), 0.0); }` | **38 файлов, 67 циклов** ([mil188.cpp](file:///home/user/Projects/numkit/bundle/modules/comm/src/modulation/mil188.cpp#L72), [random_source.cpp](file:///home/user/Projects/numkit/bundle/modules/comm/src/source/random_source.cpp), [ordschur.cpp](file:///home/user/Projects/numkit/bundle/modules/linalg/src/ordschur.cpp), [conversions_extras.cpp](file:///home/user/Projects/numkit/bundle/modules/signal/src/filter_implementation/conversions_extras.cpp), [quality.cpp](file:///home/user/Projects/numkit/bundle/modules/image/src/quality/quality.cpp#L42-L50) и др.) | Ручная упаковка `real → complex` вместо SIMD-представления | Повсеместная замена на `in.viewComplex(scratch)` / `in.copyAsComplex(dst)` + **полный запрет** паттерна `c64(.*elemAsDouble` в CI |
 | **4** | `for (usize i = 0; i < Ntot; ++i) mapped_C[mapping[i]] = C[i];` | [apsk.cpp](file:///home/user/Projects/numkit/bundle/modules/comm/src/modulation/apsk.cpp#L85-L87), плюс аналогичные gather/scatter в [corr.cpp](file:///home/user/Projects/numkit/bundle/modules/stats/src/descriptive/corr.cpp#L89-L122), [eigs.cpp](file:///home/user/Projects/numkit/bundle/modules/linalg/src/eigs.cpp#L135-L143), `type_convert.cpp` | Части доменного алгоритма (таблица созвездия APSK) и индексные scatter/gather размазаны по обвязке | Перенести маппинг созвездия внутрь `stem::comm::apsk_mod` / `apsk_demod`; добавить универсальные `keel::vmath::{gather, scatter, compact_mask}` |
@@ -64,29 +64,29 @@ flowchart TD
         SAUD["stem::audio — STFT power/mag framing, spectralFlux, melspec/deltas"]
     end
 
-    subgraph L_OPS["numkit/value + numkit/ops (Универсальная тензорная механика Value)"]
+    subgraph L_VALUE["numkit/value (Универсальная тензорная механика Value)"]
         VAL["Value::fromBuffer / copyTo / viewDouble / viewComplex / complexElemAt"]
-        SLICE["ops::forEachSliceAlongDim / forEachColSlice / forEachPage"]
+        SLICE["forEachSliceAlongDim / forEachColSlice / forEachPage"]
     end
 
     subgraph L_WRAP["numkit/<toolbox> (Тонкая обвязка: ≤ 150–250 LOC на файл)"]
         WRAP["1. argcheck  →  2. zero-copy view / fromBuffer  →  3. вызов stem::* / keel::*  →  4. упаковка Value"]
     end
 
-    L_WRAP --> L_OPS
+    L_WRAP --> L_VALUE
     L_WRAP --> L_STEM
     L_WRAP --> L_KEEL
     L_STEM --> L_KEEL
-    L_OPS --> L_KEEL
+    L_VALUE --> L_KEEL
 ```
 
 > [!TIP]
 > **Золотой критерий готовности для каждого тулбокса (`dsp`, `linalg`, `signal`, `stats`, `image`, `comm`, `wavelet`, `control`, `audio`):**
 > В файлах `numkit/modules/<toolbox>/src/` **не должно оставаться вложенных вычислительных циклов**. Допускаются только:
 > 1. Валидация аргументов и размерностей (`*_argcheck`, `Error` с точным идентификатором `numkit:<fn>:<id>`).
-> 2. Zero-copy получение срезов (`viewDouble`, `viewComplex`, `viewMatDouble`, `ops::forEachSliceAlongDim`).
+> 2. Zero-copy получение срезов (`viewDouble`, `viewComplex`, `viewMatDouble`, `forEachSliceAlongDim`).
 > 3. Вызов чистого C++ ядра из `stem::<domain>` или `keel::<lib>`.
-> 4. Формирование выходного `Value` / `struct` / `cell` (`Value::fromBuffer`, `ops::narrowDoubleToSingleIf`).
+> 4. Формирование выходного `Value` / `struct` / `cell` (`Value::fromBuffer`, `coerce::narrowDoubleToSingleIf`).
 
 ---
 
@@ -94,7 +94,7 @@ flowchart TD
 
 Каждый этап атомарен, оставляет сборку 100% зелёной и сопровождается ужесточением проверок в [check_layering.py](file:///home/user/Projects/numkit/bundle/scripts/check_layering.py).
 
-### Этап A1 — Универсальные примитивы маршалинга и срезов (`keel::vmath` + `modules/value` + `modules/ops`)
+### Этап A1 — Универсальные примитивы маршалинга и срезов (`keel::vmath` + `modules/value`)
 Закрывает **сразу все однотипные циклы из примеров №1, №3, №4, №5, №6** во всей экосистеме:
 1. **`keel::vmath`**:
    - Полная матрица `keel::vmath::convert<Src, Dst>` (включая `f64 → i32/i64` с усечением, `u8/i32/u32/f32 ↔ f64`, `nonzero_to_u8`).
@@ -104,9 +104,8 @@ flowchart TD
    - `Value::fromBuffer<Src>(const Dims&, ArrayRef<Src>, ValueType target, Allocator*)` — однострочное создание `Value` любого класса из буфера `f32`/`f64`/`i32`/`u8`/`usize` через SIMD `convert`.
    - `Value::copyTo<Dst>(MutArrayRef<Dst>)` — пакетное чтение `Value` в типизированный буфер `i32`/`f32`/`u8`/`usize` без скалярного цикла `elemAsDouble`.
    - `Value::complexElem(usize i)` — `O(1)` чтение одного комплексного скаляра для любых числовых типов.
-3. **`modules/ops`**:
-   - `<numkit/ops/slice_iter.hpp>`: `ops::forEachColOrVec`, `ops::forEachSliceAlongDim`, `ops::forEachPage` — устраняет все ветвления `if (isRowVec) ... else ...` и ручную адресную арифметику `s * R + j` / `s + j * R`.
-   - Разбиение и дедупликация 4 монолитных detail-заголовков (`matrix_detail.hpp`, `binary_ops_detail.hpp`, `reductions_detail.hpp`, `helpers.hpp`) с переводом их внутренних циклов на `keel::vmath`.
+   - `<numkit/value/slice_iter.hpp>`: `forEachColOrVec`, `forEachSliceAlongDim`, `forEachPage` — устраняет все ветвления `if (isRowVec) ... else ...` и ручную адресную арифметику `s * R + j` / `s + j * R`.
+   - Зачистка и дедупликация тяжёлых detail-заголовков с переводом их внутренних циклов на `keel::vmath`.
 4. **Тотальная зачистка `c64(elemAsDouble)` во всех 38 файлах** → `0` вхождений по всему репозиторию.
 
 ---

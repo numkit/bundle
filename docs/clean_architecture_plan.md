@@ -3,7 +3,7 @@
 > [!IMPORTANT]
 > **Ключевая концепция (двухуровневый C++ API + плоские модули):**
 > 1. **`keelcpp/*` и `stemcpp/*`** — **100% математики, алгоритмов и форматов файлов** (низкоуровневый типизированный C++ API: `ArrayRef<f64>`, `MatRef<f64>`, `Options`, `keel::Error`, ноль `Value`).
-> 2. **`numkit/value` + `numkit/ops` + `numkit/sys`** — механика `Value` (`ValueOut<N>`), операторы ВМ, SIMD-маршалинг, `argcheck.hpp`, `ArgParser`/`SlotParser` и адаптер `<numkit/sys/bind.hpp>` для табличной регистрации через `BuiltinFn`.
+> 2. **`numkit/value` + `numkit/sys`** — механика `Value` (`ValueOut<N>`), слайс-итераторы/приведения типов, генератор случайных чисел (`sys::RngContext`), `argcheck.hpp`, `ArgParser`/`SlotParser` и адаптер `<numkit/sys/bind.hpp>` для табличной регистрации через `BuiltinFn`.
 > 3. **Каждый модуль `numkit/<mod>`** — полноценная **C++20 `Value`-библиотека** (`#include <numkit/<mod>.hpp>`, `NUMKIT_<MOD>_API`) + встроенная регистрация в движке без `*_reg.cpp`, без отдельных `*_argcheck`, без циклов `for`/`while` в `src/` и без лямбд.
 
 ---
@@ -14,7 +14,7 @@
    `(positional const Value & / FnHandle ..., [keel::ArrayRef<Value> opts = {}], [Ctx *ctx = nullptr], [keel::MutArrayRef<Value> outs], keel::Allocator *mr = nullptr)`
    - `keel::Allocator *mr` — **всегда строго последний** (`params[-1]`, передаётся по указателю, в публичных заголовках по умолчанию `= nullptr`; единственное исключение во всём API — `void install(PluginContext &ctx)`).
    - `keel::MutArrayRef<Value> outs` — **всегда строго перед `mr`** (`params[-2]`), возвращаемый тип функции — строго `void`.
-   - Указатель контекста (`const FsContext *`, `ops::RngContext *` или `PluginContext *`), если присутствует, располагается непосредственно перед `outs` (или перед `mr` у одно-/безвыходных функций).
+   - Указатель контекста (`const FsContext *`, `sys::RngContext *` или `PluginContext *`), если присутствует, располагается непосредственно перед `outs` (или перед `mr` у одно-/безвыходных функций).
    ```cpp
    namespace numkit::audio {
    NUMKIT_AUDIO_API void install(PluginContext &ctx);
@@ -50,7 +50,7 @@
    - **Полный Doxygen в `<numkit/<mod>.hpp>`:** `@file`, `@defgroup`/`@addtogroup`, `///`-блок с `@brief` или `@overload` перед каждым публичным объявлением, имена и порядок `@param` точно совпадают с параметрами C++ (включая `@param outs` строго перед `@param mr`), ноль упоминаний имени референсного продукта. Лимит `HPP_LINE_BUDGETS` в [check_layering.py](file:///C:/Users/User/Projects/numkit/bundle/scripts/check_layering.py) считает только строки кода без комментариев.
 
 5. **Правило нуля циклов (`for` / `while` = сигнал выноса):**
-   - В `modules/<mod>/src/*.cpp` допускается **0 циклов `for` / `while`**. Вся математика, алгоритмы, кодеки/парсеры форматов файлов, генераторы последовательностей и матричная упаковка выносятся в `keelcpp/*` или `stemcpp/*` (типизированные `ArrayRef`/`MatRef`, ноль `Value`), а переиспользуемая механика над `Value` — в `numkit/value`, `numkit/ops` или `numkit/sys`.
+   - В `modules/<mod>/src/*.cpp` допускается **0 циклов `for` / `while`**. Вся математика, алгоритмы, кодеки/парсеры форматов файлов, генераторы последовательностей и матричная упаковка выносятся в `keelcpp/*` или `stemcpp/*` (типизированные `ArrayRef`/`MatRef`, ноль `Value`), а переиспользуемая механика над `Value` — в `numkit/value` или `numkit/sys`.
 
 6. **Полная инкапсуляция буферов `Value`:**
    - Запрещены поштучные `.elemAsDouble(` / `.elemAsComplex(`, сырые `.rawData(` / `elementSize(`, ручные лестницы `switch (ValueType)` и ручные поэлементные циклы преобразований / `+1`-индексации. Используются только `Value::toScalar()`, `Value::toComplexScalar()`, `Value::viewDouble(scratch)` / `viewComplex(scratch)`, `Value::to*Array`, `Value::fromBuffer`, `Value::like*`, `Value::tryTransformSameRealNumeric`, `Value::transformByElemWidth` и `keel::vmath`.
@@ -96,4 +96,4 @@ modules/<mod>/
 | **Stage 3 (Плагины I)** | **`control`**, **`wavelet`** | **Готово.** Оба модуля в **`CLEAN_FLAT_MODULES`** (`control`, `wavelet`): математика в `stem::control` / `stem::wavelet`, плоские `<numkit/<mod>.hpp>`, единые `SHARED` таргеты, `sys::entry*`, `cpp_api_test.cpp`, линтеры зелёные. |
 | **Stage 4 (Плагины II)** | **`comm`**, **`signal`** (готово) | Оба в **`CLEAN_FLAT_MODULES`** (`stem::comm` / `stem::signal`, `<numkit/comm.hpp>` / `<numkit/signal.hpp>`, без `*_core`, `sys::entry*`, 0 циклов, `cpp_api_test.cpp`). |
 | **Stage 5 (Плагины III)** | **`image`** (готово), **`stats`** (готово) | **`image`** и **`stats`** в **`CLEAN_FLAT_MODULES`** (`stem::image` / `stem::stats`, `<numkit/image.hpp>` / `<numkit/stats.hpp>`, единые `SHARED` таргеты, `sys::entry*`, 0 циклов, `cpp_api_test.cpp`). |
-| **Stage 6 (Ядро и граф)** | **`cas`**, **`ops`**, **`graphics`**, **`numkit`**, **`ide_worker`** (**Завершён**) | Все модули экосистемы переведены на чистую архитектуру: **`cas`** в `CLEAN_FLAT_MODULES`; **`ops`** L1 (`<numkit/ops.hpp>`, `[[nodiscard]]`, `numkit_ops_test`); **`graphics`** L3 (`<numkit/graphics.hpp>`, `scene_helpers.hpp`, `numkit_graphics_test`); **`numkit`** L2 (`<numkit/numkit.hpp>`, без `nargout` в публичных C++ API, плоский `src/builtin/register/` без подпапок и `*_reg.cpp`, консолидированный `src/io/io_library.cpp`, `numkit_cpp_api_test`); **`ide_worker`** L4 (`0` `.elemAs*`, `0` ручных `isChar`/`isString`). Во всех перечисленных модулях `0` `.elemAs*`, `0` `*_reg`/`*_argcheck` и `elemAsDouble <= 110` по всему репозиторию. |
+| **Stage 6 (Ядро и граф)** | **`cas`**, **`graphics`**, **`engine`**, **`ide_worker`** (**Завершён**) | Все модули экосистемы переведены на чистую архитектуру (а вычисления `ops` полностью мигрированы в `keelcpp/*`, `stemcpp/*`, `numkit/value`, `numkit/math` и `numkit/sys`): **`cas`** в `CLEAN_FLAT_MODULES`; **`graphics`** L3 (`<numkit/graphics.hpp>`, `scene_helpers.hpp`, `numkit_graphics_test`); **`engine`** L2 (`<numkit/engine/engine.hpp>`, `0` устаревших `numkit/numkit` заголовков); **`ide_worker`** L4 (`0` `.elemAs*`, `0` ручных `isChar`/`isString`). Во всех перечисленных модулях `0` `.elemAs*`, `0` `*_reg`/`*_argcheck` и `elemAsDouble <= 25` по всему репозиторию. |

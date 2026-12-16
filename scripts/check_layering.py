@@ -1107,6 +1107,18 @@ def main(argv: list[str] | None = None) -> int:
     elem_as_double_total = 0
     elem_as_double_budget = 25
 
+    rx_retired_ops = re.compile(r"(?i)\bnumkit_ops\b|\bnumkit::ops\b|<\s*numkit/ops/|\bnumkit/ops(?:\.git)?\b")
+    for cm in [ROOT / "CMakeLists.txt", *sorted(MODULES.glob("*/CMakeLists.txt"))]:
+        if cm.is_file() and rx_retired_ops.search(cm.read_text(encoding="utf-8", errors="replace")):
+            rel_cm = cm.relative_to(ROOT).as_posix()
+            violations.append(f"{rel_cm}: [retired-ops] reference to removed numkit/ops target/repo is forbidden")
+    for root_sub in (ROOT / "include", ROOT / "src", ROOT / "apps"):
+        if root_sub.is_dir():
+            for p in sorted(root_sub.rglob("*")):
+                if p.is_file() and p.suffix in SRC_SUFFIXES:
+                    if rx_retired_ops.search(p.read_text(encoding="utf-8", errors="replace")):
+                        violations.append(f"{p.relative_to(ROOT).as_posix()}: [retired-ops] reference to removed numkit/ops is forbidden")
+
     for mod_dir in sorted(MODULES.glob("*")):
         if not mod_dir.is_dir():
             continue
@@ -1119,6 +1131,8 @@ def main(argv: list[str] | None = None) -> int:
                     violations.append(f"{rel}: [anti-dedup] distribution math belongs in stem::stats + dist_helpers.hpp")
 
             txt = f.read_text(encoding="utf-8", errors="replace")
+            if rx_retired_ops.search(txt):
+                violations.append(f"{rel}: [retired-ops] reference to removed numkit/ops is forbidden")
             elem_as_double_total += txt.count(".elemAsDouble(")
             code_only = strip_comments_and_strings(txt)
 

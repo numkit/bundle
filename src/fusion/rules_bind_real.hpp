@@ -1,10 +1,10 @@
 #pragma once
 // src/fusion/rules_bind_real.hpp
 //
-// Concrete element-wise fusion rules (idiom -> ops kernel). This is the ONLY
-// place that knows specific idioms; core stays domain-free (it just iterates
-// the registered FusionRule list). Adding an idiom = an ops kernel + a rule
-// here — core/VM/compiler are never touched.
+// Concrete element-wise fusion rules (idiom -> keel::vmath kernel). This is the ONLY
+// place that knows specific idioms; engine stays domain-free (it just iterates
+// the registered FusionRule list). Adding an idiom = a SIMD kernel + a rule
+// here — engine/VM/compiler are never touched.
 
 #include <keel/array.h>
 #include <keel/complex.h>

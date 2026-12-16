@@ -564,7 +564,15 @@ def main(argv: list[str] | None = None) -> int:
         rx_compiler_vm_inc = re.compile(r'^\s*#\s*include\s*["<]vm/')
         rx_compiler_vm_ref = re.compile(r'\bclass\s+VM\b|\bVM\s*[&*]')
         rx_vm_eng_internal = re.compile(r'^\s*#\s*include\s*["<]engine/engine_internal\.hpp')
+        rx_vm_eng_public = re.compile(r'^\s*#\s*include\s*[<"]numkit/core/engine\.hpp[>"]')
+        rx_vm_tier1_forbid = re.compile(r'^\s*#\s*include\s*["<]vm/(?:vm|vm_impl|fiber|env_bridge|exec_ops)\.hpp')
+        rx_vm_hdr_inc = re.compile(r'^\s*#\s*include\s*["<]vm/([A-Za-z0-9_]+\.hpp)[>"]')
         rx_friend_vm = re.compile(r'\bfriend\s+class\s+VM\s*;')
+        vm_tier1_files = frozenset({
+            "kernels.hpp", "tiled_internal.hpp", "inplace_ops.cpp",
+            "kernels_arith.cpp", "cat_slice_ops.cpp", "indirect_index.cpp",
+            "tiled_loop.cpp", "tiled_analyze.cpp",
+        })
 
         vm_hpp = nk_vm_dir / "vm.hpp"
         if not vm_hpp.is_file():
@@ -623,6 +631,14 @@ def main(argv: list[str] | None = None) -> int:
                     violations.append(
                         f"{rel}:{idx_ln}: [vm-engine-isolation] forbidden include of engine/engine_internal.hpp in src/vm/"
                     )
+                if rx_vm_eng_public.match(ln):
+                    violations.append(
+                        f"{rel}:{idx_ln}: [vm-engine-isolation] forbidden include of numkit/core/engine.hpp in src/vm/"
+                    )
+                if f.name in vm_tier1_files and rx_vm_tier1_forbid.match(ln):
+                    violations.append(
+                        f"{rel}:{idx_ln}: [vm-tier1-isolation] Tier 1 kernel file must not include {ln.strip()}"
+                    )
 
         nk_compiler_dir = nk_src_dir / "compiler"
         if nk_compiler_dir.is_dir():
@@ -656,6 +672,25 @@ def main(argv: list[str] | None = None) -> int:
                         violations.append(
                             f"{rel}:{idx_ln}: [vm-engine-isolation] 'friend class VM;' forbidden outside VmHost contract"
                         )
+
+        for f in sorted(nk_src_dir.rglob("*")):
+            if not f.is_file() or f.suffix not in SRC_SUFFIXES:
+                continue
+            rel = f.relative_to(ROOT).as_posix()
+            if rel.startswith("modules/numkit/src/vm/"):
+                continue
+            for idx_ln, ln in enumerate(f.read_text(encoding="utf-8", errors="replace").splitlines(), 1):
+                m_vm_hdr = rx_vm_hdr_inc.match(ln)
+                if not m_vm_hdr:
+                    continue
+                hdr_name = m_vm_hdr.group(1)
+                if hdr_name == "vm.hpp":
+                    continue
+                if hdr_name == "vm_host.hpp" and rel == "modules/numkit/src/engine/vm_host.cpp":
+                    continue
+                violations.append(
+                    f"{rel}:{idx_ln}: [vm-private-headers] forbidden include of private VM header vm/{hdr_name}"
+                )
 
     # Domain flat-layout & hygiene gates (crypto, io, hdf5, str, time, table, pkg)
     for mod_name in ("crypto", "io", "hdf5", "str", "time", "table"):
@@ -974,7 +1009,7 @@ def main(argv: list[str] | None = None) -> int:
                 )
             if (rel.startswith(("modules/numkit/src/vm/",
                                 "modules/numkit/src/lang/"))
-                    and rel != "modules/numkit/src/vm/vm_tiled_loop.cpp"):
+                    and rel != "modules/numkit/src/vm/tiled_loop.cpp"):
                 if re.search(r"(?:\bparallel_for\b|<\s*numkit/sys/parallel_for\.hpp\s*>)", code_only):
                     violations.append(
                         f"{rel}: [numkit-no-raw-pfor] raw parallel_for forbidden in numkit VM/lang ops — "

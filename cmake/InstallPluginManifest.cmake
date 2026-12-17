@@ -39,7 +39,7 @@ endif()
 file(READ "${SRC_MANIFEST}" _manifest_json)
 
 set(_stamp_fields
-    "  \"resolved_version\": \"${RESOLVED_VERSION}\",\n  \"ref\": \"${VERSION_REF}\",\n  \"commit\": \"${SHORT_SHA}\",\n  \"git_url\": \"https://github.com/numkit/${PKG_NAME}.git\","
+    "  \"abi_version\": 3,\n  \"resolved_version\": \"${RESOLVED_VERSION}\",\n  \"ref\": \"${VERSION_REF}\",\n  \"commit\": \"${SHORT_SHA}\",\n  \"git_url\": \"https://github.com/numkit/${PKG_NAME}.git\","
 )
 
 string(REGEX REPLACE "^([ \t\r\n]*\\{)" "\\1\n${_stamp_fields}" _stamped_json "${_manifest_json}")

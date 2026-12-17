@@ -4,6 +4,7 @@
 // custom namespace dispatch, multi-output return).
 
 #include "dual_engine_fixture.hpp"
+#include <keel/dynlib.h>
 #include <keel/math.h>
 #include <numkit/engine/plugin_loader.hpp>
 #include <keel/fs.h>
@@ -55,6 +56,31 @@ TEST_P(PluginLoaderTest, LoadedModulesInitial)
 TEST_P(PluginLoaderTest, LoadModuleInvalidPath)
 {
     EXPECT_THROW(eval("loadmodule('non_existent_module_xyz_12345.dll');"), std::exception);
+}
+
+TEST_P(PluginLoaderTest, RejectsLibraryWithoutPluginAbiSymbolSafely)
+{
+    auto exeDir = keel::fs_exe_dir();
+    if (!exeDir.is_ok() || exeDir->empty()) {
+        GTEST_SKIP() << "Executable directory unavailable";
+    }
+    keel::String nonPluginLib = keel::path_join(
+        *exeDir,
+        keel::format("{}numkit_value_c{}", keel::dynlib_prefix(), keel::dynlib_extension()));
+    if (!keel::fs_exists(nonPluginLib)) {
+        nonPluginLib = keel::path_join(
+            *exeDir, "..", "lib",
+            keel::format("{}numkit_value_c{}", keel::dynlib_prefix(), keel::dynlib_extension()));
+    }
+    if (!keel::fs_exists(nonPluginLib)) {
+        GTEST_SKIP() << "numkit_value_c shared library not found for ABI rejection test";
+    }
+    try {
+        (void)engine.pluginLoader().loadModule(nonPluginLib.as_ref());
+        FAIL() << "Expected ABI mismatch rejection";
+    } catch (const numkit::Error &err) {
+        EXPECT_NE(keel::StringRef(err.what()).find("incompatible ABI"), keel::kInvalidIndex);
+    }
 }
 
 TEST_P(PluginLoaderTest, DynamicSignalModule)

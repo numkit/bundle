@@ -5,11 +5,50 @@ set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_POSITION_INDEPENDENT_CODE ON)
 
+# Hermetic superbuild guard: never let find_package() inside subprojects pull
+# stale libraries/configs from a previously installed ~/.numkit prefix in PATH.
+set(_NUMKIT_HERMETIC_IGNORE_PREFIXES "${CMAKE_INSTALL_PREFIX}")
+if(DEFINED ENV{NUMKIT_PREFIX} AND NOT "$ENV{NUMKIT_PREFIX}" STREQUAL "")
+    list(APPEND _NUMKIT_HERMETIC_IGNORE_PREFIXES "$ENV{NUMKIT_PREFIX}")
+endif()
+if(DEFINED ENV{USERPROFILE} AND NOT "$ENV{USERPROFILE}" STREQUAL "")
+    list(APPEND _NUMKIT_HERMETIC_IGNORE_PREFIXES "$ENV{USERPROFILE}/.numkit")
+endif()
+if(DEFINED ENV{HOME} AND NOT "$ENV{HOME}" STREQUAL "")
+    list(APPEND _NUMKIT_HERMETIC_IGNORE_PREFIXES "$ENV{HOME}/.numkit")
+endif()
+foreach(_ig_raw IN LISTS _NUMKIT_HERMETIC_IGNORE_PREFIXES)
+    if(NOT "${_ig_raw}" STREQUAL "")
+        file(TO_CMAKE_PATH "${_ig_raw}" _ig_pfx)
+        list(APPEND CMAKE_IGNORE_PREFIX_PATH "${_ig_pfx}")
+        list(APPEND CMAKE_IGNORE_PATH
+            "${_ig_pfx}/bin"
+            "${_ig_pfx}/lib"
+            "${_ig_pfx}/lib64"
+            "${_ig_pfx}/lib/cmake"
+            "${_ig_pfx}/lib64/cmake"
+        )
+        get_cmake_property(_nk_cache_vars CACHE_VARIABLES)
+        foreach(_nk_cv IN LISTS _nk_cache_vars)
+            if(_nk_cv MATCHES "^(hwy|keel.*|stem.*|numkitSdk|_KEEL_GUIDELINES_CMAKE)_DIR$")
+                file(TO_CMAKE_PATH "${${_nk_cv}}" _nk_cv_val)
+                string(FIND "${_nk_cv_val}" "${_ig_pfx}" _nk_pos)
+                if(_nk_pos EQUAL 0)
+                    unset(${_nk_cv} CACHE)
+                endif()
+            endif()
+        endforeach()
+    endif()
+endforeach()
+list(REMOVE_DUPLICATES CMAKE_IGNORE_PREFIX_PATH)
+list(REMOVE_DUPLICATES CMAKE_IGNORE_PATH)
+
 option(NUMKIT_WITH_SIMD "Enable Highway SIMD acceleration" ON)
 option(NUMKIT_BUILD_CLI "Build numkit CLI executable" ON)
 option(NUMKIT_BUILD_CODEGEN "Build numkit_codegen AOT transpiler CLI" ON)
 option(NUMKIT_BUILD_IDE "Build NumKit desktop IDE (numkit_ide)" ON)
 option(NUMKIT_BUILD_TESTS "Build GoogleTest suites for core and all toolboxes" ON)
+option(NUMKIT_BUNDLE_SYSTEM_RUNTIME "Bundle compiler/OS redistributable runtime libraries into COMPONENT runtime" OFF)
 set(NUMKIT_TOOLBOXES
     "signal;control;stats;wavelet;audio;comm;image;cas"
     CACHE STRING "Semicolon-separated list of domain plugin toolboxes to build"
@@ -22,6 +61,7 @@ set(NUMKIT_INSTALL_VERSION_REF
 if(NOT DEFINED CMAKE_INSTALL_LIBDIR)
     set(CMAKE_INSTALL_LIBDIR "lib" CACHE PATH "Library install directory")
 endif()
+set(CMAKE_INSTALL_DEFAULT_COMPONENT_NAME "sdk")
 include(GNUInstallDirs)
 
 # Unified output directory for executables and shared libraries
@@ -140,6 +180,17 @@ if(DEFINED FETCHCONTENT_SOURCE_DIR_KEEL
 endif()
 
 add_subdirectory(modules/value)
+if(MSVC)
+    foreach(_hwy_tgt hwy hwy_contrib hwy_test hwy_list_targets)
+        if(TARGET ${_hwy_tgt})
+            get_target_property(_hwy_opts ${_hwy_tgt} COMPILE_OPTIONS)
+            if(_hwy_opts)
+                list(REMOVE_ITEM _hwy_opts "/EHs-c-" "-EHs-c-" "/EHs-" "/EHc-" "-EHs-" "-EHc-")
+                set_target_properties(${_hwy_tgt} PROPERTIES COMPILE_OPTIONS "${_hwy_opts}")
+            endif()
+        endif()
+    endforeach()
+endif()
 add_subdirectory(modules/sys)
 add_subdirectory(modules/math)
 add_subdirectory(modules/linalg)
@@ -533,17 +584,23 @@ endforeach()
 
 if(_NUMKIT_INSTALL_STATIC_TARGETS)
     install(TARGETS ${_NUMKIT_INSTALL_STATIC_TARGETS}
-        ARCHIVE DESTINATION "${CMAKE_INSTALL_LIBDIR}"
-        LIBRARY DESTINATION "${CMAKE_INSTALL_LIBDIR}"
-        RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}"
+        ARCHIVE DESTINATION "${CMAKE_INSTALL_LIBDIR}" COMPONENT sdk
+        LIBRARY DESTINATION "${CMAKE_INSTALL_LIBDIR}" COMPONENT sdk
+        RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}" COMPONENT sdk
     )
+endif()
+
+if(NUMKIT_BUNDLE_SYSTEM_RUNTIME)
+    set(CMAKE_INSTALL_SYSTEM_RUNTIME_COMPONENT "runtime")
+    set(CMAKE_INSTALL_UCRT_LIBRARIES FALSE)
+    include(InstallRequiredSystemLibraries)
 endif()
 
 if(TARGET numkit_c)
     install(TARGETS numkit_c
-        RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}"
-        LIBRARY DESTINATION "${CMAKE_INSTALL_LIBDIR}"
-        ARCHIVE DESTINATION "${CMAKE_INSTALL_LIBDIR}"
+        RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}" COMPONENT runtime
+        LIBRARY DESTINATION "${CMAKE_INSTALL_LIBDIR}" COMPONENT runtime NAMELINK_COMPONENT sdk
+        ARCHIVE DESTINATION "${CMAKE_INSTALL_LIBDIR}" COMPONENT sdk
     )
 endif()
 
@@ -562,12 +619,20 @@ endforeach()
 
 if(_NUMKIT_INSTALL_EXE_TARGETS)
     install(TARGETS ${_NUMKIT_INSTALL_EXE_TARGETS}
-        RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}"
+        RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}" COMPONENT runtime
+    )
+endif()
+
+if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/LICENSE")
+    install(FILES "${CMAKE_CURRENT_SOURCE_DIR}/LICENSE"
+        DESTINATION "."
+        COMPONENT runtime
     )
 endif()
 
 install(DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/include/"
     DESTINATION "${CMAKE_INSTALL_INCLUDEDIR}"
+    COMPONENT sdk
 )
 
 foreach(_hdr_mod
@@ -591,6 +656,7 @@ foreach(_hdr_mod
     if(IS_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/modules/${_hdr_mod}/include")
         install(DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/modules/${_hdr_mod}/include/"
             DESTINATION "${CMAKE_INSTALL_INCLUDEDIR}"
+            COMPONENT sdk
         )
     endif()
 endforeach()
@@ -598,12 +664,14 @@ endforeach()
 if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/modules/codegen/bridge/numkit_codegen_rt.h")
     install(FILES "${CMAKE_CURRENT_SOURCE_DIR}/modules/codegen/bridge/numkit_codegen_rt.h"
         DESTINATION "${CMAKE_INSTALL_INCLUDEDIR}"
+        COMPONENT sdk
     )
 endif()
 
 if(IS_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/modules/codegen/generated/numkit")
     install(DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/modules/codegen/generated/numkit"
         DESTINATION "${CMAKE_INSTALL_INCLUDEDIR}"
+        COMPONENT sdk
     )
 endif()
 
@@ -617,13 +685,14 @@ install(FILES
     "${CMAKE_CURRENT_SOURCE_DIR}/cmake/numkitSdkConfig.cmake"
     "${CMAKE_CURRENT_BINARY_DIR}/numkitSdkConfigVersion.cmake"
     DESTINATION "${CMAKE_INSTALL_LIBDIR}/cmake/numkitSdk"
+    COMPONENT sdk
 )
 
 foreach(tb IN LISTS NUMKIT_TOOLBOXES)
     if(TARGET numkit_${tb})
         install(TARGETS numkit_${tb}
-            RUNTIME DESTINATION "modules/${tb}"
-            LIBRARY DESTINATION "modules/${tb}"
+            RUNTIME DESTINATION "modules/${tb}" COMPONENT runtime
+            LIBRARY DESTINATION "modules/${tb}" COMPONENT runtime NAMELINK_COMPONENT runtime
         )
         if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/modules/${tb}/manifest.json")
             install(CODE "
@@ -636,7 +705,7 @@ foreach(tb IN LISTS NUMKIT_TOOLBOXES)
                         \"-DVERSION_REF=${NUMKIT_INSTALL_VERSION_REF}\"
                         -P \"${CMAKE_CURRENT_SOURCE_DIR}/cmake/InstallPluginManifest.cmake\"
                 )
-            ")
+            " COMPONENT runtime)
         endif()
     endif()
 endforeach()

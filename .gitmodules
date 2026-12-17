@@ -1,108 +1,108 @@
 [submodule "modules/value"]
 	path = modules/value
-	url = git@github.com:numkit/value.git
+	url = ../value.git
 	branch = main
 [submodule "modules/sys"]
 	path = modules/sys
-	url = git@github.com:numkit/sys.git
+	url = ../sys.git
 	branch = main
 [submodule "modules/engine"]
 	path = modules/engine
-	url = git@github.com:numkit/engine.git
+	url = ../engine.git
 	branch = main
 [submodule "modules/signal"]
 	path = modules/signal
-	url = git@github.com:numkit/signal.git
+	url = ../signal.git
 	branch = main
 [submodule "modules/control"]
 	path = modules/control
-	url = git@github.com:numkit/control.git
+	url = ../control.git
 	branch = main
 [submodule "modules/stats"]
 	path = modules/stats
-	url = git@github.com:numkit/stats.git
+	url = ../stats.git
 	branch = main
 [submodule "modules/wavelet"]
 	path = modules/wavelet
-	url = git@github.com:numkit/wavelet.git
+	url = ../wavelet.git
 	branch = main
 [submodule "modules/audio"]
 	path = modules/audio
-	url = git@github.com:numkit/audio.git
+	url = ../audio.git
 	branch = main
 [submodule "modules/comm"]
 	path = modules/comm
-	url = git@github.com:numkit/comm.git
+	url = ../comm.git
 	branch = main
 [submodule "modules/image"]
 	path = modules/image
-	url = git@github.com:numkit/image.git
+	url = ../image.git
 	branch = main
 [submodule "modules/codegen"]
 	path = modules/codegen
-	url = git@github.com:numkit/codegen.git
+	url = ../codegen.git
 	branch = main
 [submodule "modules/cas"]
 	path = modules/cas
-	url = git@github.com:numkit/cas.git
+	url = ../cas.git
 	branch = main
 [submodule "modules/ide"]
 	path = modules/ide
-	url = git@github.com:numkit/ide.git
+	url = ../ide.git
 	branch = main
 [submodule "modules/linalg"]
 	path = modules/linalg
-	url = git@github.com:numkit/linalg.git
+	url = ../linalg.git
 	branch = main
 [submodule "modules/ode"]
 	path = modules/ode
-	url = git@github.com:numkit/ode.git
+	url = ../ode.git
 	branch = main
 [submodule "modules/optim"]
 	path = modules/optim
-	url = git@github.com:numkit/optim.git
+	url = ../optim.git
 	branch = main
 [submodule "modules/dsp"]
 	path = modules/dsp
-	url = git@github.com:numkit/dsp.git
+	url = ../dsp.git
 	branch = main
 [submodule "modules/graphics"]
 	path = modules/graphics
-	url = git@github.com:numkit/graphics.git
+	url = ../graphics.git
 	branch = main
 [submodule "modules/ide_worker"]
 	path = modules/ide_worker
-	url = git@github.com:numkit/ide_worker.git
+	url = ../ide_worker.git
 	branch = main
 [submodule "modules/math"]
 	path = modules/math
-	url = git@github.com:numkit/math.git
+	url = ../math.git
 	branch = main
 [submodule "modules/io"]
 	path = modules/io
-	url = git@github.com:numkit/io.git
+	url = ../io.git
 	branch = main
 [submodule "modules/hdf5"]
 	path = modules/hdf5
-	url = git@github.com:numkit/hdf5.git
+	url = ../hdf5.git
 	branch = main
 [submodule "modules/str"]
 	path = modules/str
-	url = git@github.com:numkit/str.git
+	url = ../str.git
 	branch = main
 [submodule "modules/time"]
 	path = modules/time
-	url = git@github.com:numkit/time.git
+	url = ../time.git
 	branch = main
 [submodule "modules/table"]
 	path = modules/table
-	url = git@github.com:numkit/table.git
+	url = ../table.git
 	branch = main
 [submodule "modules/pkg"]
 	path = modules/pkg
-	url = git@github.com:numkit/pkg.git
+	url = ../pkg.git
 	branch = main
 [submodule "modules/crypto"]
 	path = modules/crypto
-	url = git@github.com:numkit/crypto.git
+	url = ../crypto.git
 	branch = main

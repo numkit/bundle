@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(numkit_bundle CXX)
+project(numkit_bundle VERSION 1.0.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -10,6 +10,19 @@ option(NUMKIT_BUILD_CLI "Build numkit CLI executable" ON)
 option(NUMKIT_BUILD_CODEGEN "Build numkit_codegen AOT transpiler CLI" ON)
 option(NUMKIT_BUILD_IDE "Build NumKit desktop IDE (numkit_ide)" ON)
 option(NUMKIT_BUILD_TESTS "Build GoogleTest suites for core and all toolboxes" ON)
+set(NUMKIT_TOOLBOXES
+    "signal;control;stats;wavelet;audio;comm;image;cas"
+    CACHE STRING "Semicolon-separated list of domain plugin toolboxes to build"
+)
+set(NUMKIT_INSTALL_VERSION_REF
+    "main"
+    CACHE STRING "Version tag or git ref recorded in installed plugin manifests"
+)
+
+if(NOT DEFINED CMAKE_INSTALL_LIBDIR)
+    set(CMAKE_INSTALL_LIBDIR "lib" CACHE PATH "Library install directory")
+endif()
+include(GNUInstallDirs)
 
 # Unified output directory for executables and shared libraries
 set(CMAKE_RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin")
@@ -263,33 +276,26 @@ endif()
 # ---------------------------------------------------------------------------
 # 3. Domain plugin toolboxes
 # ---------------------------------------------------------------------------
-set(NUMKIT_TOOLBOXES
-    signal
-    control
-    stats
-    wavelet
-    audio
-    comm
-    image
-    cas
-)
+set(NKCAS_BUILD_TESTS ${NUMKIT_BUILD_TESTS} CACHE BOOL "" FORCE)
 
 set(STAGE_COMMANDS "")
 set(STAGE_DEPENDS "")
 
 foreach(tb IN LISTS NUMKIT_TOOLBOXES)
-    add_subdirectory("modules/${tb}")
-    if(TARGET numkit_${tb} AND TARGET numkit_cli)
-        list(APPEND STAGE_DEPENDS numkit_${tb} numkit_cli)
-        list(APPEND STAGE_COMMANDS
-            COMMAND ${CMAKE_COMMAND} -E make_directory "$<TARGET_FILE_DIR:numkit_cli>/modules/${tb}"
-            COMMAND ${CMAKE_COMMAND} -E copy_if_different
-                "$<TARGET_FILE:numkit_${tb}>"
-                "$<TARGET_FILE_DIR:numkit_cli>/modules/${tb}/"
-            COMMAND ${CMAKE_COMMAND} -E copy_if_different
-                "${CMAKE_CURRENT_SOURCE_DIR}/modules/${tb}/manifest.json"
-                "$<TARGET_FILE_DIR:numkit_cli>/modules/${tb}/manifest.json"
-        )
+    if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/modules/${tb}/CMakeLists.txt")
+        add_subdirectory("modules/${tb}")
+        if(TARGET numkit_${tb} AND TARGET numkit_cli)
+            list(APPEND STAGE_DEPENDS numkit_${tb} numkit_cli)
+            list(APPEND STAGE_COMMANDS
+                COMMAND ${CMAKE_COMMAND} -E make_directory "$<TARGET_FILE_DIR:numkit_cli>/modules/${tb}"
+                COMMAND ${CMAKE_COMMAND} -E copy_if_different
+                    "$<TARGET_FILE:numkit_${tb}>"
+                    "$<TARGET_FILE_DIR:numkit_cli>/modules/${tb}/"
+                COMMAND ${CMAKE_COMMAND} -E copy_if_different
+                    "${CMAKE_CURRENT_SOURCE_DIR}/modules/${tb}/manifest.json"
+                    "$<TARGET_FILE_DIR:numkit_cli>/modules/${tb}/manifest.json"
+            )
+        endif()
     endif()
 endforeach()
 
@@ -384,38 +390,40 @@ if(NUMKIT_BUILD_TESTS)
 
     # Per-toolbox GoogleTest executables
     foreach(tb IN LISTS NUMKIT_TOOLBOXES)
-        if(NOT TARGET numkit_${tb}_test)
-            file(GLOB TB_TEST_SOURCES "modules/${tb}/tests/*_test.cpp")
-            if(TB_TEST_SOURCES)
-                add_executable(numkit_${tb}_test ${TB_TEST_SOURCES})
-                target_include_directories(numkit_${tb}_test PRIVATE
-                    "${CMAKE_CURRENT_SOURCE_DIR}/modules/${tb}"
-                    "${CMAKE_CURRENT_SOURCE_DIR}/modules/${tb}/src"
-                    "${CMAKE_CURRENT_SOURCE_DIR}/modules/${tb}/tests"
-                )
-                target_link_libraries(numkit_${tb}_test PRIVATE
-                    numkit
-                    GTest::gtest_main
-                )
-                if(TARGET numkit_${tb}_core)
-                    target_link_libraries(numkit_${tb}_test PRIVATE numkit_${tb}_core)
-                else()
-                    target_link_libraries(numkit_${tb}_test PRIVATE numkit_${tb})
+        if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/modules/${tb}/CMakeLists.txt" AND TARGET numkit_${tb})
+            if(NOT TARGET numkit_${tb}_test)
+                file(GLOB TB_TEST_SOURCES "modules/${tb}/tests/*_test.cpp")
+                if(TB_TEST_SOURCES)
+                    add_executable(numkit_${tb}_test ${TB_TEST_SOURCES})
+                    target_include_directories(numkit_${tb}_test PRIVATE
+                        "${CMAKE_CURRENT_SOURCE_DIR}/modules/${tb}"
+                        "${CMAKE_CURRENT_SOURCE_DIR}/modules/${tb}/src"
+                        "${CMAKE_CURRENT_SOURCE_DIR}/modules/${tb}/tests"
+                    )
+                    target_link_libraries(numkit_${tb}_test PRIVATE
+                        numkit
+                        GTest::gtest_main
+                    )
+                    if(TARGET numkit_${tb}_core)
+                        target_link_libraries(numkit_${tb}_test PRIVATE numkit_${tb}_core)
+                    else()
+                        target_link_libraries(numkit_${tb}_test PRIVATE numkit_${tb})
+                    endif()
+                    if(tb STREQUAL "image" AND TARGET keel::compress)
+                        target_link_libraries(numkit_${tb}_test PRIVATE keel::compress)
+                    endif()
+                    add_dependencies(numkit_${tb}_test numkit_${tb})
+                    if(TARGET numkit_stage_plugins)
+                        add_dependencies(numkit_${tb}_test numkit_stage_plugins)
+                    endif()
+                    if(MSVC)
+                        target_compile_options(numkit_${tb}_test PRIVATE /W3 /MP /bigobj)
+                    endif()
+                    add_test(NAME numkit_${tb}_test COMMAND numkit_${tb}_test)
                 endif()
-                if(tb STREQUAL "image" AND TARGET keel::compress)
-                    target_link_libraries(numkit_${tb}_test PRIVATE keel::compress)
-                endif()
-                add_dependencies(numkit_${tb}_test numkit_${tb})
-                if(TARGET numkit_stage_plugins)
-                    add_dependencies(numkit_${tb}_test numkit_stage_plugins)
-                endif()
-                if(MSVC)
-                    target_compile_options(numkit_${tb}_test PRIVATE /W3 /MP /bigobj)
-                endif()
-                add_test(NAME numkit_${tb}_test COMMAND numkit_${tb}_test)
+            elseif(TARGET numkit_stage_plugins)
+                add_dependencies(numkit_${tb}_test numkit_stage_plugins)
             endif()
-        elseif(TARGET numkit_stage_plugins)
-            add_dependencies(numkit_${tb}_test numkit_stage_plugins)
         endif()
     endforeach()
 
@@ -494,3 +502,141 @@ if(NUMKIT_BUILD_TESTS)
     endif()
     add_test(NAME numkit_c_test COMMAND numkit_c_test)
 endif()
+
+# ---------------------------------------------------------------------------
+# 5. Canonical SDK & Runtime Installation Rules (cmake --install)
+# ---------------------------------------------------------------------------
+set(_NUMKIT_INSTALL_STATIC_TARGETS "")
+foreach(_st_target
+    numkit
+    numkit_engine
+    numkit_math
+    numkit_linalg
+    numkit_ode
+    numkit_optim
+    numkit_dsp
+    numkit_io
+    numkit_hdf5
+    numkit_str
+    numkit_time
+    numkit_table
+    numkit_crypto
+    numkit_pkg
+    numkit_graphics
+    numkit_ide_worker
+    numkit_codegen_core
+)
+    if(TARGET "${_st_target}")
+        list(APPEND _NUMKIT_INSTALL_STATIC_TARGETS "${_st_target}")
+    endif()
+endforeach()
+
+if(_NUMKIT_INSTALL_STATIC_TARGETS)
+    install(TARGETS ${_NUMKIT_INSTALL_STATIC_TARGETS}
+        ARCHIVE DESTINATION "${CMAKE_INSTALL_LIBDIR}"
+        LIBRARY DESTINATION "${CMAKE_INSTALL_LIBDIR}"
+        RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}"
+    )
+endif()
+
+if(TARGET numkit_c)
+    install(TARGETS numkit_c
+        RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}"
+        LIBRARY DESTINATION "${CMAKE_INSTALL_LIBDIR}"
+        ARCHIVE DESTINATION "${CMAKE_INSTALL_LIBDIR}"
+    )
+endif()
+
+set(_NUMKIT_INSTALL_EXE_TARGETS "")
+foreach(_exe_target
+    numkit_cli
+    numkit_codegen
+    numkit_ide
+    numkit_inspector
+    numkit_figure
+)
+    if(TARGET "${_exe_target}")
+        list(APPEND _NUMKIT_INSTALL_EXE_TARGETS "${_exe_target}")
+    endif()
+endforeach()
+
+if(_NUMKIT_INSTALL_EXE_TARGETS)
+    install(TARGETS ${_NUMKIT_INSTALL_EXE_TARGETS}
+        RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}"
+    )
+endif()
+
+install(DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/include/"
+    DESTINATION "${CMAKE_INSTALL_INCLUDEDIR}"
+)
+
+foreach(_hdr_mod
+    math
+    linalg
+    ode
+    optim
+    dsp
+    io
+    hdf5
+    str
+    time
+    table
+    crypto
+    engine
+    pkg
+    graphics
+    ide_worker
+    codegen
+)
+    if(IS_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/modules/${_hdr_mod}/include")
+        install(DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/modules/${_hdr_mod}/include/"
+            DESTINATION "${CMAKE_INSTALL_INCLUDEDIR}"
+        )
+    endif()
+endforeach()
+
+if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/modules/codegen/bridge/numkit_codegen_rt.h")
+    install(FILES "${CMAKE_CURRENT_SOURCE_DIR}/modules/codegen/bridge/numkit_codegen_rt.h"
+        DESTINATION "${CMAKE_INSTALL_INCLUDEDIR}"
+    )
+endif()
+
+if(IS_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/modules/codegen/generated/numkit")
+    install(DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/modules/codegen/generated/numkit"
+        DESTINATION "${CMAKE_INSTALL_INCLUDEDIR}"
+    )
+endif()
+
+include(CMakePackageConfigHelpers)
+write_basic_package_version_file(
+    "${CMAKE_CURRENT_BINARY_DIR}/numkitSdkConfigVersion.cmake"
+    VERSION ${PROJECT_VERSION}
+    COMPATIBILITY SameMajorVersion
+)
+install(FILES
+    "${CMAKE_CURRENT_SOURCE_DIR}/cmake/numkitSdkConfig.cmake"
+    "${CMAKE_CURRENT_BINARY_DIR}/numkitSdkConfigVersion.cmake"
+    DESTINATION "${CMAKE_INSTALL_LIBDIR}/cmake/numkitSdk"
+)
+
+foreach(tb IN LISTS NUMKIT_TOOLBOXES)
+    if(TARGET numkit_${tb})
+        install(TARGETS numkit_${tb}
+            RUNTIME DESTINATION "modules/${tb}"
+            LIBRARY DESTINATION "modules/${tb}"
+        )
+        if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/modules/${tb}/manifest.json")
+            install(CODE "
+                execute_process(
+                    COMMAND \"${CMAKE_COMMAND}\"
+                        \"-DSRC_MANIFEST=${CMAKE_CURRENT_SOURCE_DIR}/modules/${tb}/manifest.json\"
+                        \"-DSRC_MODULE_DIR=${CMAKE_CURRENT_SOURCE_DIR}/modules/${tb}\"
+                        \"-DDEST_MANIFEST=\$ENV{DESTDIR}\${CMAKE_INSTALL_PREFIX}/modules/${tb}/manifest.json\"
+                        \"-DPKG_NAME=${tb}\"
+                        \"-DVERSION_REF=${NUMKIT_INSTALL_VERSION_REF}\"
+                        -P \"${CMAKE_CURRENT_SOURCE_DIR}/cmake/InstallPluginManifest.cmake\"
+                )
+            ")
+        endif()
+    endif()
+endforeach()

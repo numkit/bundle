@@ -609,8 +609,10 @@ foreach(_exe_target
     numkit_cli
     numkit_codegen
     numkit_ide
-    numkit_inspector
-    numkit_figure
+    numkit_filesystem
+    numkit_workspace
+    numkit_figures
+    numkit_terminal
 )
     if(TARGET "${_exe_target}")
         list(APPEND _NUMKIT_INSTALL_EXE_TARGETS "${_exe_target}")

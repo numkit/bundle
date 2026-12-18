@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Configure and build (or clean-rebuild) the entire NumKit Bundle:
 # core runtime (`numkit`), AOT compiler (`numkit-codegen`), Desktop IDE (`numkit_ide`,
-# `numkit_inspector`, `numkit_figure`), all 8 domain plugins, and test suites.
+# `numkit_filesystem`, `numkit_workspace`, `numkit_figures`, `numkit_terminal`),
+# all 8 domain plugins, and test suites.
 #
 # Usage:
 #   scripts/linux/build.sh [Release|Debug|RelWithDebInfo] [options]
@@ -54,7 +55,7 @@ Options:
   -r, --reconfigure             Force CMake re-configuration without deleting object files
   --test, --ctest               Run CTest suite after building
   --tests / --no-tests          Enable or disable building GoogleTest & IDE tests (default: ON)
-  --no-ide                      Skip building Desktop IDE (numkit_ide, numkit_inspector, numkit_figure)
+  --no-ide                      Skip building Desktop IDE (numkit_ide, numkit_filesystem, numkit_workspace, numkit_figures, numkit_terminal)
   --no-codegen                  Skip building numkit-codegen AOT transpiler
   --no-simd                     Disable Highway SIMD acceleration
   --build-dir DIR               Override CMake build directory (default: <bundle>/build or $NUMKIT_BUILD_DIR)

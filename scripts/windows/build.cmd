@@ -3,7 +3,8 @@ setlocal EnableDelayedExpansion
 
 rem Configure and build (or clean-rebuild) the entire NumKit Bundle on Windows:
 rem core runtime (numkit.exe), AOT compiler (numkit-codegen.exe), Desktop IDE
-rem (numkit_ide.exe, numkit_inspector.exe, numkit_figure.exe), all 8 plugins, and tests.
+rem (numkit_ide.exe, numkit_filesystem.exe, numkit_workspace.exe, numkit_figures.exe,
+rem numkit_terminal.exe), all 8 plugins, and tests.
 rem
 rem Usage:
 rem   scripts\windows\build.cmd [Release|Debug|RelWithDebInfo] [options]
@@ -161,7 +162,7 @@ echo   -c, --clean                   Delete build directory before configuring ^
 echo   -r, --reconfigure             Force CMake re-configuration without deleting object files
 echo   --test, --ctest               Run CTest suite after building
 echo   --tests / --no-tests          Enable or disable building GoogleTest ^& IDE tests ^(default: ON^)
-echo   --no-ide                      Skip building Desktop IDE ^(numkit_ide, numkit_inspector, numkit_figure^)
+echo   --no-ide                      Skip building Desktop IDE ^(numkit_ide, numkit_filesystem, numkit_workspace, numkit_figures, numkit_terminal^)
 echo   --no-codegen                  Skip building numkit-codegen AOT transpiler
 echo   --no-simd                     Disable Highway SIMD acceleration
 echo   --build-dir DIR               Override CMake build directory ^(default: ^<bundle^>\build or NUMKIT_BUILD_DIR^)
@@ -180,8 +181,10 @@ echo ============================================================
 
 rem Stop running NumKit binaries if open so MSVC linker can overwrite .exe/.dll cleanly
 taskkill /F /IM numkit_ide.exe >nul 2>&1
-taskkill /F /IM numkit_inspector.exe >nul 2>&1
-taskkill /F /IM numkit_figure.exe >nul 2>&1
+taskkill /F /IM numkit_filesystem.exe >nul 2>&1
+taskkill /F /IM numkit_workspace.exe >nul 2>&1
+taskkill /F /IM numkit_figures.exe >nul 2>&1
+taskkill /F /IM numkit_terminal.exe >nul 2>&1
 taskkill /F /IM numkit.exe >nul 2>&1
 
 if "%CLEAN_BUILD%"=="1" (

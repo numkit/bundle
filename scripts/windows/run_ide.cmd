@@ -102,8 +102,8 @@ if "%NEED_BUILD%"=="1" (
             endlocal & exit /b 1
         )
     )
-    echo [numkit-ide] Building numkit_cli, numkit_ide, numkit_inspector, numkit_figure, and plugins ^(%CONFIG%^)...
-    cmake --build "%BUILD_DIR%" --config %CONFIG% --target numkit_cli numkit_ide numkit_inspector numkit_figure numkit_stage_plugins --parallel
+    echo [numkit-ide] Building numkit_cli, numkit_ide, numkit_filesystem, numkit_workspace, numkit_figures, numkit_terminal, and plugins ^(%CONFIG%^)...
+    cmake --build "%BUILD_DIR%" --config %CONFIG% --target numkit_cli numkit_ide numkit_filesystem numkit_workspace numkit_figures numkit_terminal numkit_stage_plugins --parallel
     if errorlevel 1 (
         echo [numkit-ide] ERROR: Build failed.
         endlocal & exit /b 1

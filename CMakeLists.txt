@@ -151,6 +151,7 @@ endforeach()
 # Local sibling guikit checkouts (offline / developer fast-path for modules/ide)
 foreach(_gk_pair
     "GUIKIT:guikit"
+    "GUIKIT_PLOT:plot"
     "GUIKIT_TEXT:text"
     "GUIKIT_NATIVE:native"
 )

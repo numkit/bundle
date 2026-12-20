@@ -1,3 +1,4 @@
+#include <keel/fs.h>
 #include <keel/ref.h>
 #include <keel/math.h>
 #include <gtest/gtest.h>
@@ -220,6 +221,95 @@ TEST_F(LangIntegrationTest, FmcCompatibilityFixes) {
         EXPECT_DOUBLE_EQ(elemAsDouble(emptyInPlace, 0), 0.0);
         EXPECT_DOUBLE_EQ(elemAsDouble(emptyInPlace, 1), 1.0);
     }
+}
+
+TEST_F(LangIntegrationTest, SystemRespectsSessionCdAndDualEngineIsolation) {
+    auto hostBefore = keel::fs_current_dir();
+    ASSERT_TRUE(hostBefore.is_ok());
+
+    auto tmpRes = keel::fs_create_temp_dir("nk_sys_iso_");
+    ASSERT_TRUE(tmpRes.is_ok());
+    const keel::String root = keel::path_normalize(tmpRes.value().as_ref());
+    const keel::String dirA = keel::path_normalize(keel::path_join(root.as_ref(), "dirA").as_ref());
+    const keel::String dirB = keel::path_normalize(keel::path_join(root.as_ref(), "dirB").as_ref());
+    ASSERT_TRUE(keel::fs_create_dirs(dirA.as_ref()).is_ok());
+    ASSERT_TRUE(keel::fs_create_dirs(dirB.as_ref()).is_ok());
+
+#ifdef _WIN32
+    const keel::String helperA = keel::path_join(dirA.as_ref(), "nk_probe.cmd");
+    const keel::String helperB = keel::path_join(dirB.as_ref(), "nk_probe.cmd");
+    ASSERT_TRUE(keel::fs_write_text(helperA.as_ref(), "@echo off\r\necho A_%NK_ISO_TAG%\r\n").is_ok());
+    ASSERT_TRUE(keel::fs_write_text(helperB.as_ref(), "@echo off\r\necho B_%NK_ISO_TAG%\r\n").is_ok());
+    const char *runProbe = "nk_probe.cmd";
+#else
+    const keel::String helperA = keel::path_join(dirA.as_ref(), "nk_probe.sh");
+    const keel::String helperB = keel::path_join(dirB.as_ref(), "nk_probe.sh");
+    ASSERT_TRUE(keel::fs_write_text(helperA.as_ref(), "#!/bin/sh\necho \"A_$NK_ISO_TAG\"\n").is_ok());
+    ASSERT_TRUE(keel::fs_write_text(helperB.as_ref(), "#!/bin/sh\necho \"B_$NK_ISO_TAG\"\n").is_ok());
+    const char *runProbe = "sh nk_probe.sh";
+#endif
+
+    auto engA = makeStandardEngine();
+    auto engB = makeStandardEngine();
+    engA->eval(keel::format("cd('{}'); setenv('NK_ISO_TAG', 'ONE');", dirA));
+    engB->eval(keel::format("cd('{}'); setenv('NK_ISO_TAG', 'TWO');", dirB));
+
+    engA->eval(keel::format("[st, out] = system('{}');", runProbe));
+    EXPECT_DOUBLE_EQ(engA->getVariable("st")->toScalar(), 0.0);
+    EXPECT_TRUE(engA->getVariable("out")->toString().contains("A_ONE"))
+        << engA->getVariable("out")->toString().c_str();
+
+    engB->eval(keel::format("[st, out] = system('{}');", runProbe));
+    EXPECT_DOUBLE_EQ(engB->getVariable("st")->toScalar(), 0.0);
+    EXPECT_TRUE(engB->getVariable("out")->toString().contains("B_TWO"))
+        << engB->getVariable("out")->toString().c_str();
+
+    auto hostAfter = keel::fs_current_dir();
+    ASSERT_TRUE(hostAfter.is_ok());
+    EXPECT_EQ(keel::path_normalize(hostAfter.value().as_ref()),
+              keel::path_normalize(hostBefore.value().as_ref()));
+
+    keel::discard(keel::fs_remove_all(root.as_ref()));
+}
+
+TEST_F(LangIntegrationTest, NestedScriptEarlyReturnDoesNotStopCallerScript) {
+    auto tmpRes = keel::fs_create_temp_dir("nk_nested_ret_");
+    ASSERT_TRUE(tmpRes.is_ok());
+    const keel::String root = keel::path_normalize(tmpRes.value().as_ref());
+    const keel::String innerCatch = keel::path_join(root.as_ref(), "inner_catch.m");
+    const keel::String innerTop = keel::path_join(root.as_ref(), "inner_top.m");
+    const keel::String outer = keel::path_join(root.as_ref(), "outer.m");
+
+    ASSERT_TRUE(keel::fs_write_text(
+        innerCatch.as_ref(),
+        "inner_c = 1;\n"
+        "try\n"
+        "    error('stop_inner');\n"
+        "catch ME\n"
+        "    inner_c = 2;\n"
+        "    return;\n"
+        "end\n"
+        "inner_c = 99;\n").is_ok());
+    ASSERT_TRUE(keel::fs_write_text(
+        innerTop.as_ref(),
+        "inner_t = 10;\n"
+        "return;\n"
+        "inner_t = 99;\n").is_ok());
+    ASSERT_TRUE(keel::fs_write_text(
+        outer.as_ref(),
+        "outer_step = 1;\n"
+        "inner_catch;\n"
+        "outer_step = 2;\n"
+        "run('inner_top.m');\n"
+        "outer_step = 3;\n").is_ok());
+
+    auto eng = makeStandardEngine();
+    eng->eval(keel::format("addpath('{}'); run('{}');", root, outer));
+    EXPECT_DOUBLE_EQ(eng->getVariable("inner_c")->toScalar(), 2.0);
+    EXPECT_DOUBLE_EQ(eng->getVariable("inner_t")->toScalar(), 10.0);
+    EXPECT_DOUBLE_EQ(eng->getVariable("outer_step")->toScalar(), 3.0);
+
+    keel::discard(keel::fs_remove_all(root.as_ref()));
 }
 
 

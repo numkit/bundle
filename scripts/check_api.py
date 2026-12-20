@@ -685,7 +685,7 @@ def main(argv: list[str] | None = None) -> int:
                     if re.search(r"\b(?:TreeWalker|TW)\b", raw_line):
                         violations.append((rel, lineno, "engine-purity",
                             "stale TreeWalker reference forbidden in modules/engine"))
-                    if re.search(r"\bmatlab\b(?!\.graphics\.GraphicsPlaceholder|:nargchk:(?:notEnoughInputs|tooManyInputs))", raw_line, re.IGNORECASE):
+                    if re.search(r"\bmatlab\b(?!\.graphics\.GraphicsPlaceholder|:(?:nargchk:(?:notEnoughInputs|tooManyInputs)|(?:addpath|rmpath|path):InvalidInput|mpath:nameNonexistentOrNotADirectory|rmpath:DirNotFound))", raw_line, re.IGNORECASE):
                         violations.append((rel, lineno, "ref-name",
                             "reference product name forbidden in modules/engine — use 'the reference engine' or neutral wording"))
 

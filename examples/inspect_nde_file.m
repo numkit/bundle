@@ -21,7 +21,7 @@
 %% 1. User configuration
 ndeDir       = 'C:\Users\User\Data\NDT\ndeformat';
 fileIndex    = 0;        % 0 = use `selectedFile`; 1..N = pick # from catalog
-selectedFile = 'Weld_Plate_PA-Sect_sk90-4.2.nde';
+selectedFile = 'Weld_AOD_DualTFM-Analysis-4.2.nde';
 groupIndex   = 0;        % 0 = auto (multi-group overview or 4-panel view); 1..G = specific group
 maxElements  = 12e6;     % Hyperslab striding cap per dataset for fast loading
 

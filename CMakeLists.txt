@@ -325,6 +325,34 @@ if(NUMKIT_BUILD_IDE AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/modules/ide/CMakeLis
     add_subdirectory(modules/ide)
 endif()
 
+# Embed Windows application icon PE resource into CLI executables as well
+if(WIN32 AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/modules/ide/assets/icons/numkit.ico")
+    enable_language(RC OPTIONAL)
+    if(CMAKE_RC_COMPILER)
+        file(MAKE_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/generated")
+        configure_file(
+            "${CMAKE_CURRENT_SOURCE_DIR}/modules/ide/assets/icons/numkit.ico"
+            "${CMAKE_CURRENT_BINARY_DIR}/generated/numkit.ico"
+            COPYONLY
+        )
+        set(_NUMKIT_BUNDLE_WIN32_ICON_RC "${CMAKE_CURRENT_BINARY_DIR}/generated/numkit_bundle_app_icon.rc")
+        configure_file(
+            "${CMAKE_CURRENT_SOURCE_DIR}/modules/ide/assets/icons/numkit_app_icon.rc.in"
+            "${_NUMKIT_BUNDLE_WIN32_ICON_RC}"
+            COPYONLY
+        )
+        set_source_files_properties("${_NUMKIT_BUNDLE_WIN32_ICON_RC}" PROPERTIES
+            OBJECT_DEPENDS "${CMAKE_CURRENT_BINARY_DIR}/generated/numkit.ico"
+        )
+        if(TARGET numkit_cli)
+            target_sources(numkit_cli PRIVATE "${_NUMKIT_BUNDLE_WIN32_ICON_RC}")
+        endif()
+        if(TARGET numkit_codegen)
+            target_sources(numkit_codegen PRIVATE "${_NUMKIT_BUNDLE_WIN32_ICON_RC}")
+        endif()
+    endif()
+endif()
+
 # ---------------------------------------------------------------------------
 # 3. Domain plugin toolboxes
 # ---------------------------------------------------------------------------
@@ -623,6 +651,13 @@ endforeach()
 if(_NUMKIT_INSTALL_EXE_TARGETS)
     install(TARGETS ${_NUMKIT_INSTALL_EXE_TARGETS}
         RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}" COMPONENT runtime
+    )
+endif()
+
+if(UNIX AND NOT APPLE AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/modules/ide/assets/icons/numkit.png")
+    install(FILES "${CMAKE_CURRENT_SOURCE_DIR}/modules/ide/assets/icons/numkit.png"
+        DESTINATION "share/icons/hicolor/512x512/apps"
+        COMPONENT runtime
     )
 endif()
 

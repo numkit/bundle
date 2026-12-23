@@ -3,7 +3,15 @@ project(numkit_bundle VERSION 1.0.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
-set(CMAKE_POSITION_INDEPENDENT_CODE ON)
+if(EMSCRIPTEN)
+    set(CMAKE_POSITION_INDEPENDENT_CODE OFF)
+    set(KEEL_AUDIODEVICE_ENABLE_WEBAUDIO OFF CACHE BOOL "" FORCE)
+    set(NUMKIT_STATIC_PLUGINS ON CACHE BOOL "" FORCE)
+    add_compile_options(-fwasm-exceptions -msimd128 "$<$<CONFIG:Release>:-flto>")
+    add_link_options(-fwasm-exceptions -msimd128 "$<$<CONFIG:Release>:-flto>")
+else()
+    set(CMAKE_POSITION_INDEPENDENT_CODE ON)
+endif()
 
 # Hermetic superbuild guard: never let find_package() inside subprojects pull
 # stale libraries/configs from a previously installed ~/.numkit prefix in PATH.
@@ -250,28 +258,30 @@ target_link_libraries(numkit
         keel::linalg
 )
 
-add_library(numkit_c SHARED src/c_api.cpp)
-add_library(numkit::c ALIAS numkit_c)
-target_compile_definitions(numkit_c PRIVATE NUMKIT_C_BUILD=1)
-target_include_directories(numkit_c
-    PUBLIC
-        $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
-        $<INSTALL_INTERFACE:include>
-)
-target_link_libraries(numkit_c
-    PUBLIC  numkit_value_c
-    PRIVATE numkit ${CMAKE_DL_LIBS}
-)
-if(APPLE)
-    set_target_properties(numkit_c PROPERTIES
-        BUILD_RPATH "@loader_path;@loader_path/.."
-        INSTALL_RPATH "@loader_path"
+if(NOT EMSCRIPTEN)
+    add_library(numkit_c SHARED src/c_api.cpp)
+    add_library(numkit::c ALIAS numkit_c)
+    target_compile_definitions(numkit_c PRIVATE NUMKIT_C_BUILD=1)
+    target_include_directories(numkit_c
+        PUBLIC
+            $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
+            $<INSTALL_INTERFACE:include>
     )
-elseif(UNIX)
-    set_target_properties(numkit_c PROPERTIES
-        BUILD_RPATH "$ORIGIN;$ORIGIN/.."
-        INSTALL_RPATH "$ORIGIN"
+    target_link_libraries(numkit_c
+        PUBLIC  numkit_value_c
+        PRIVATE numkit ${CMAKE_DL_LIBS}
     )
+    if(APPLE)
+        set_target_properties(numkit_c PROPERTIES
+            BUILD_RPATH "@loader_path;@loader_path/.."
+            INSTALL_RPATH "@loader_path"
+        )
+    elseif(UNIX)
+        set_target_properties(numkit_c PROPERTIES
+            BUILD_RPATH "$ORIGIN;$ORIGIN/.."
+            INSTALL_RPATH "$ORIGIN"
+        )
+    endif()
 endif()
 
 if(NUMKIT_BUILD_CLI)
@@ -323,6 +333,67 @@ endif()
 if(NUMKIT_BUILD_IDE AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/modules/ide/CMakeLists.txt")
     set(NUMKIT_IDE_BUILD_TESTS ${NUMKIT_BUILD_TESTS} CACHE BOOL "" FORCE)
     add_subdirectory(modules/ide)
+endif()
+
+# ---------------------------------------------------------------------------
+# 2d. WebAssembly Dedicated Web Worker Engine (numkit_worker) & /examples VFS
+# ---------------------------------------------------------------------------
+if(EMSCRIPTEN)
+    set(_NK_WASM_EXAMPLES_DIR "${CMAKE_CURRENT_BINARY_DIR}/wasm_examples")
+    file(REMOVE_RECURSE "${_NK_WASM_EXAMPLES_DIR}")
+    file(GLOB _NK_EXAMPLE_SCRIPTS "${CMAKE_CURRENT_SOURCE_DIR}/examples/*.m")
+    set(_NK_HAS_WASM_EXAMPLES FALSE)
+    foreach(_ex_file IN LISTS _NK_EXAMPLE_SCRIPTS)
+        get_filename_component(_ex_name "${_ex_file}" NAME)
+        if(NOT _ex_name STREQUAL "inspect_nde_file.m")
+            file(MAKE_DIRECTORY "${_NK_WASM_EXAMPLES_DIR}")
+            file(COPY "${_ex_file}" DESTINATION "${_NK_WASM_EXAMPLES_DIR}")
+            set(_NK_HAS_WASM_EXAMPLES TRUE)
+        endif()
+    endforeach()
+    file(TO_CMAKE_PATH "${_NK_WASM_EXAMPLES_DIR}" _NK_WASM_EXAMPLES_DIR)
+
+    if(TARGET numkit_ide_worker)
+        file(TO_CMAKE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/apps/numkit_worker/worker_pre.js" _NK_WORKER_PRE_JS)
+        add_executable(numkit_worker apps/numkit_worker/main.cpp)
+        set_target_properties(numkit_worker PROPERTIES
+            RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}"
+            SUFFIX ".js"
+        )
+        target_link_libraries(numkit_worker
+            PRIVATE
+                numkit
+                numkit_graphics
+                numkit_ide_worker
+                keel::ipc
+                keel::keel
+        )
+        target_link_options(numkit_worker PRIVATE
+            "-O3"
+            "$<$<CONFIG:Release>:-flto>"
+            "$<$<CONFIG:Release>:-Wl,--strip-all>"
+            "-sASSERTIONS=0"
+            # Emscripten 7.0.1 LTO can materialize fputc.o inside libc.a after archive scan.
+            "-Wl,-u,__get_tp"
+            "-Wl,-u,emscripten_futex_wake"
+            "-sSTACK_SIZE=4194304"
+            "-Wl,--stack-first"
+            "-sALLOW_MEMORY_GROWTH=1"
+            "-sINITIAL_MEMORY=67108864"
+            "-sEXIT_RUNTIME=0"
+            "-sENVIRONMENT=worker"
+            "-sEXPORTED_FUNCTIONS=['_main','_malloc','_free']"
+            "-sEXPORTED_RUNTIME_METHODS=['UTF8ToString','HEAPU8']"
+            "--pre-js" "${_NK_WORKER_PRE_JS}"
+        )
+        set_property(TARGET numkit_worker APPEND PROPERTY LINK_DEPENDS "${_NK_WORKER_PRE_JS}")
+    endif()
+
+    if(TARGET numkit_ide AND _NK_HAS_WASM_EXAMPLES)
+        target_link_options(numkit_ide PRIVATE
+            "--embed-file" "${_NK_WASM_EXAMPLES_DIR}@/.builtin_examples"
+        )
+    endif()
 endif()
 
 # Embed Windows application icon PE resource into CLI executables as well
@@ -378,6 +449,89 @@ foreach(tb IN LISTS NUMKIT_TOOLBOXES)
         endif()
     endif()
 endforeach()
+
+if(EMSCRIPTEN AND TARGET numkit_worker)
+    set(_NK_WASM_TB_INCLUDES "")
+    set(_NK_WASM_TB_REGISTRATIONS "")
+    foreach(tb IN LISTS NUMKIT_TOOLBOXES)
+        if(TARGET numkit_${tb})
+            target_link_libraries(numkit_worker PRIVATE numkit_${tb})
+            target_compile_options(numkit_${tb} PRIVATE "$<$<CONFIG:Release>:-Os>")
+            set(_tb_manifest "")
+            if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/modules/${tb}/manifest.json")
+                file(READ "${CMAKE_CURRENT_SOURCE_DIR}/modules/${tb}/manifest.json" _tb_manifest)
+            endif()
+            string(APPEND _NK_WASM_TB_INCLUDES "#include <numkit/${tb}.hpp>\n")
+            string(APPEND _NK_WASM_TB_REGISTRATIONS
+                "    numkit::PluginLoader::registerStaticModule(\"${tb}\", &numkit::${tb}::install, R\"NK_MANIFEST(${_tb_manifest})NK_MANIFEST\");\n"
+            )
+        endif()
+    endforeach()
+    set(_NK_WASM_TB_HEADER "${CMAKE_CURRENT_BINARY_DIR}/generated/numkit_wasm_static_toolboxes.hpp")
+    file(MAKE_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/generated")
+    string(CONCAT _NK_WASM_TB_CONTENT
+        "#pragma once\n\n"
+        "#include <numkit/engine/plugin_loader.hpp>\n"
+        "${_NK_WASM_TB_INCLUDES}\n"
+        "namespace numkit::wasm {\n\n"
+        "inline void registerStaticToolboxes() {\n"
+        "${_NK_WASM_TB_REGISTRATIONS}"
+        "}\n\n"
+        "} // namespace numkit::wasm\n"
+    )
+    set(_NK_WRITE_TB_HDR TRUE)
+    if(EXISTS "${_NK_WASM_TB_HEADER}")
+        file(READ "${_NK_WASM_TB_HEADER}" _NK_EXISTING_TB_HDR)
+        if(_NK_EXISTING_TB_HDR STREQUAL "${_NK_WASM_TB_CONTENT}")
+            set(_NK_WRITE_TB_HDR FALSE)
+        endif()
+    endif()
+    if(_NK_WRITE_TB_HDR)
+        file(WRITE "${_NK_WASM_TB_HEADER}" "${_NK_WASM_TB_CONTENT}")
+    endif()
+    target_include_directories(numkit_worker PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/generated")
+endif()
+
+if(EMSCRIPTEN)
+    function(_numkit_finalize_emscripten_tree _dir)
+        get_property(_dir_opts DIRECTORY "${_dir}" PROPERTY COMPILE_OPTIONS)
+        if(_dir_opts)
+            list(REMOVE_ITEM _dir_opts "-fPIC" "-fexceptions")
+            set_property(DIRECTORY "${_dir}" PROPERTY COMPILE_OPTIONS "${_dir_opts}")
+        endif()
+        get_property(_tgts DIRECTORY "${_dir}" PROPERTY BUILDSYSTEM_TARGETS)
+        foreach(_tgt IN LISTS _tgts)
+            get_property(_ttype TARGET "${_tgt}" PROPERTY TYPE)
+            get_property(_is_imp TARGET "${_tgt}" PROPERTY IMPORTED)
+            if(_is_imp OR _ttype STREQUAL "INTERFACE_LIBRARY" OR _ttype STREQUAL "UTILITY")
+                continue()
+            endif()
+            set_property(TARGET "${_tgt}" PROPERTY POSITION_INDEPENDENT_CODE OFF)
+            get_property(_t_opts TARGET "${_tgt}" PROPERTY COMPILE_OPTIONS)
+            if(_t_opts)
+                list(REMOVE_ITEM _t_opts "-fPIC" "-fexceptions")
+                set_property(TARGET "${_tgt}" PROPERTY COMPILE_OPTIONS "${_t_opts}")
+            endif()
+        endforeach()
+        get_property(_subdirs DIRECTORY "${_dir}" PROPERTY SUBDIRECTORIES)
+        foreach(_sub IN LISTS _subdirs)
+            _numkit_finalize_emscripten_tree("${_sub}")
+        endforeach()
+    endfunction()
+    _numkit_finalize_emscripten_tree("${CMAKE_CURRENT_SOURCE_DIR}")
+
+    foreach(_noeh_tgt guikit_core guikit_text guikit_plot guikit_native)
+        if(TARGET "${_noeh_tgt}")
+            target_compile_options("${_noeh_tgt}" PRIVATE -fno-exceptions)
+        endif()
+    endforeach()
+
+    foreach(_ui_tgt guikit_core guikit_text guikit_native)
+        if(TARGET "${_ui_tgt}")
+            target_compile_options("${_ui_tgt}" PRIVATE "$<$<CONFIG:Release>:-Oz>")
+        endif()
+    endforeach()
+endif()
 
 if(STAGE_COMMANDS)
     add_custom_target(numkit_stage_plugins ALL
@@ -731,6 +885,7 @@ foreach(tb IN LISTS NUMKIT_TOOLBOXES)
         install(TARGETS numkit_${tb}
             RUNTIME DESTINATION "modules/${tb}" COMPONENT runtime
             LIBRARY DESTINATION "modules/${tb}" COMPONENT runtime NAMELINK_COMPONENT runtime
+            ARCHIVE DESTINATION "modules/${tb}" COMPONENT sdk
         )
         if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/modules/${tb}/manifest.json")
             install(CODE "

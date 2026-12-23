@@ -1,0 +1,73 @@
+// apps/numkit_worker/main.cpp — Dedicated WebAssembly Web Worker hosting IdeSession over keel::ipc.
+
+#include <emscripten/emscripten.h>
+#include <keel/core.h>
+#include <keel/exception.h>
+#include <keel/fs.h>
+#include <keel/ipc.h>
+#include <numkit/ide/ide_protocol.hpp>
+#include <numkit/ide/ide_session.hpp>
+#include "numkit_wasm_static_toolboxes.hpp"
+
+namespace {
+
+struct WasmWorkerRuntime {
+    numkit::ide::IdeSession session{};
+    keel::ipc::IpcChannel channel{};
+    bool drain_scheduled = false;
+};
+
+WasmWorkerRuntime* g_runtime = nullptr;
+
+void drainIncomingFrames(void* /*arg*/) {
+    if (g_runtime == nullptr || !g_runtime->channel.is_open()) {
+        return;
+    }
+    g_runtime->drain_scheduled = false;
+    for (;;) {
+        auto got = g_runtime->channel.try_recv();
+        if (got.is_err() || !got.value().has_value()) {
+            break;
+        }
+        const keel::ipc::Frame frame = keel::move(*got.value());
+        if (!g_runtime->session.processFrame(frame, g_runtime->channel)) {
+            g_runtime->channel.close();
+            break;
+        }
+    }
+}
+
+void onWorkerChannelWake(void* /*user_data*/) noexcept {
+    if (g_runtime != nullptr && !g_runtime->drain_scheduled) {
+        g_runtime->drain_scheduled = true;
+        emscripten_async_call(&drainIncomingFrames, nullptr, 0);
+    }
+}
+
+} // namespace
+
+int main() {
+    numkit::wasm::registerStaticToolboxes();
+    static WasmWorkerRuntime runtime{};
+    g_runtime = &runtime;
+
+    keel::discard(keel::fs_create_dirs("/examples"));
+    keel::discard(keel::fs_create_dirs("/workspace"));
+    if (keel::fs_is_dir("/examples")) {
+        try {
+            runtime.session.engine().setCwd("/examples");
+        } catch (const keel::Exception&) {
+        } catch (...) {
+        }
+    }
+
+    keel::ipc::ChannelOptions opts{};
+    opts.magic = numkit::ide::kIdeMagic;
+    opts.on_wake = &onWorkerChannelWake;
+    auto ch_res = keel::ipc::IpcChannel::bind_web_worker_scope(opts);
+    if (ch_res.is_ok()) {
+        runtime.channel = keel::move(ch_res.value());
+        onWorkerChannelWake(nullptr);
+    }
+    return 0;
+}

@@ -89,7 +89,7 @@ jobs:
           if-no-files-found: error
 
   linux-x64:
-    name: Linux x86_64 (.AppImage + .tar.gz + SDK)
+    name: Linux x86_64 (.AppImage + .deb + .tar.gz + SDK)
     runs-on: ubuntu-22.04
     steps:
       - name: Checkout numkit/bundle (with submodules)
@@ -139,11 +139,15 @@ jobs:
             "${extra_args[@]}"
           ls -lh dist/
 
-      - name: Smoke-test Linux AppImage
+      - name: Smoke-test Linux AppImage and .deb
         shell: bash
         run: |
           appimg="$(ls dist/NumKit-*-linux-*.AppImage | head -n 1)"
           APPIMAGE_EXTRACT_AND_RUN=1 "$appimg" --cli --version
+          debpkg="$(ls dist/numkit_*_amd64.deb | head -n 1)"
+          test -f "$debpkg"
+          dpkg-deb --info "$debpkg"
+          dpkg-deb --contents "$debpkg" | head -n 30
 
       - name: Upload Linux artifacts
         uses: actions/upload-artifact@v4
@@ -194,7 +198,13 @@ jobs:
           - **C++/CMake SDK:** \`numkit-${tag#v}-windows-x64-sdk.zip\`.
 
           ### Linux (x86_64)
-          - **Single-file AppImage (recommended):** \`NumKit-${tag#v}-linux-x86_64.AppImage\`
+          - **Debian / Ubuntu / WSL package (`.deb`):** \`numkit_${tag#v}_amd64.deb\`
+            \`\`\`sh
+            sudo apt install ./numkit_${tag#v}_amd64.deb
+            numkit --version
+            numkit_ide
+            \`\`\`
+          - **Single-file AppImage (any distro):** \`NumKit-${tag#v}-linux-x86_64.AppImage\`
             \`\`\`sh
             chmod +x NumKit-${tag#v}-linux-x86_64.AppImage
             ./NumKit-${tag#v}-linux-x86_64.AppImage          # Launch IDE (or CLI on headless)

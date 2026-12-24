@@ -1,0 +1,213 @@
+name: Release Binaries
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version label (e.g. 0.1.0; defaults to tag name or 1.0.0-<sha>)'
+        required: false
+        default: ''
+      publish_release:
+        description: 'Create or update a GitHub Release with built artifacts'
+        type: boolean
+        required: false
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  windows-x64:
+    name: Windows x64 (.exe + .zip + SDK)
+    runs-on: windows-latest
+    steps:
+      - name: Checkout numkit/bundle (with submodules)
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          fetch-depth: 1
+
+      - name: Checkout numkit/install
+        uses: actions/checkout@v4
+        with:
+          repository: numkit/install
+          path: _install
+          fetch-depth: 1
+
+      - name: Resolve version label
+        id: ver
+        shell: pwsh
+        run: |
+          $v = "${{ inputs.version }}".Trim()
+          if ([string]::IsNullOrWhiteSpace($v) -and "${{ github.ref }}".StartsWith("refs/tags/")) {
+            $v = "${{ github.ref_name }}"
+          }
+          echo "version=$v" >> $env:GITHUB_OUTPUT
+
+      - name: Ensure Inno Setup 6 (ISCC) is available
+        shell: pwsh
+        run: |
+          $iscc = Get-Command iscc -ErrorAction SilentlyContinue
+          $defaultPath = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
+          if (-not $iscc -and -not (Test-Path $defaultPath)) {
+            choco install innosetup -y --no-progress
+          }
+
+      - name: Build & package Windows artifacts
+        shell: pwsh
+        run: |
+          $pkgArgs = @(
+            "-NoProfile", "-ExecutionPolicy", "Bypass",
+            "-File", "_install\windows\ps1\package.ps1",
+            "-SourceDir", ".",
+            "-OutDir", "dist",
+            "-Mode", "all",
+            "-Compiler", "msvc"
+          )
+          $ver = "${{ steps.ver.outputs.version }}"
+          if (-not [string]::IsNullOrWhiteSpace($ver)) {
+            $pkgArgs += @("-Version", $ver)
+          }
+          powershell.exe @pkgArgs
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $setup = Get-ChildItem dist\NumKit-*-setup.exe -ErrorAction SilentlyContinue
+          if (-not $setup) { throw "Expected Windows setup .exe was not produced!" }
+          Get-ChildItem dist | Format-Table Name, Length -AutoSize
+
+      - name: Upload Windows artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-windows-x64
+          path: dist/*
+          if-no-files-found: error
+
+  linux-x64:
+    name: Linux x86_64 (.AppImage + .tar.gz + SDK)
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Checkout numkit/bundle (with submodules)
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          fetch-depth: 1
+
+      - name: Checkout numkit/install
+        uses: actions/checkout@v4
+        with:
+          repository: numkit/install
+          path: _install
+          fetch-depth: 1
+
+      - name: Resolve version label
+        id: ver
+        shell: bash
+        run: |
+          v="${{ inputs.version }}"
+          if [ -z "$v" ] && [[ "${{ github.ref }}" == refs/tags/* ]]; then
+            v="${{ github.ref_name }}"
+          fi
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+
+      - name: Install C++20 compiler & Ninja
+        shell: bash
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y g++-12 ninja-build file
+
+      - name: Build & package Linux artifacts
+        shell: bash
+        env:
+          CC: gcc-12
+          CXX: g++-12
+        run: |
+          extra_args=()
+          if [ -n "${{ steps.ver.outputs.version }}" ]; then
+            extra_args+=(--version "${{ steps.ver.outputs.version }}")
+          fi
+          sh _install/linux/package.sh \
+            --source . \
+            --out-dir dist \
+            --mode all \
+            --compiler system \
+            "${extra_args[@]}"
+          ls -lh dist/
+
+      - name: Smoke-test Linux AppImage
+        shell: bash
+        run: |
+          appimg="$(ls dist/NumKit-*-linux-*.AppImage | head -n 1)"
+          APPIMAGE_EXTRACT_AND_RUN=1 "$appimg" --cli --version
+
+      - name: Upload Linux artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-linux-x64
+          path: dist/*
+          if-no-files-found: error
+
+  publish-release:
+    name: Publish GitHub Release
+    runs-on: ubuntu-latest
+    needs: [windows-x64, linux-x64]
+    if: startsWith(github.ref, 'refs/tags/v') || inputs.publish_release == true
+    steps:
+      - name: Download all release artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: release-assets
+          merge-multiple: true
+
+      - name: Publish Release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="${{ github.ref_name }}"
+          if [[ "${{ github.ref }}" != refs/tags/* ]]; then
+            ver="${{ inputs.version }}"
+            if [ -z "$ver" ]; then
+              ver="0.0.0-${GITHUB_SHA::7}"
+            fi
+            tag="v${ver#v}"
+          fi
+
+          prerelease_args=()
+          if [[ "$tag" == *-* ]]; then
+            prerelease_args+=(--prerelease)
+          fi
+
+          cat > release_notes.md <<EOF
+          ## NumKit ${tag}
+
+          ### Windows (x64)
+          - **Installer (recommended):** \`NumKit-${tag#v}-windows-x64-setup.exe\` — installs NumKit IDE (native GUI, no console window), NumKit CLI, AOT codegen, and all 8 official toolboxes.
+          - **Portable archive:** \`numkit-${tag#v}-windows-x64.zip\` — extract and run \`bin\numkit_ide.exe\` or \`NumKit CLI.cmd\`.
+          - **C++/CMake SDK:** \`numkit-${tag#v}-windows-x64-sdk.zip\`.
+
+          ### Linux (x86_64)
+          - **Single-file AppImage (recommended):** \`NumKit-${tag#v}-linux-x86_64.AppImage\`
+            \`\`\`sh
+            chmod +x NumKit-${tag#v}-linux-x86_64.AppImage
+            ./NumKit-${tag#v}-linux-x86_64.AppImage          # Launch IDE (or CLI on headless)
+            ./NumKit-${tag#v}-linux-x86_64.AppImage --cli    # Launch CLI / REPL
+            \`\`\`
+            *(In containers/WSL without FUSE, run with \`--appimage-extract-and-run\`.)*
+          - **Portable archive:** \`numkit-${tag#v}-linux-x86_64.tar.gz\`.
+          - **C++/CMake SDK:** \`numkit-${tag#v}-linux-x86_64-sdk.tar.gz\`.
+          EOF
+
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release upload "$tag" release-assets/* --clobber
+          else
+            gh release create "$tag" release-assets/* \
+              --title "NumKit $tag" \
+              --notes-file release_notes.md \
+              "${prerelease_args[@]}"
+          fi

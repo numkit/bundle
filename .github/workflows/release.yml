@@ -168,7 +168,9 @@ jobs:
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
         run: |
+          ls -lh release-assets/
           tag="${{ github.ref_name }}"
           if [[ "${{ github.ref }}" != refs/tags/* ]]; then
             ver="${{ inputs.version }}"
@@ -207,6 +209,7 @@ jobs:
             gh release upload "$tag" release-assets/* --clobber
           else
             gh release create "$tag" release-assets/* \
+              --target "${{ github.sha }}" \
               --title "NumKit $tag" \
               --notes-file release_notes.md \
               "${prerelease_args[@]}"

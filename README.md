@@ -1,10 +1,10 @@
-# NumKit (`numkit/bundle`)
+# numkit
 
 [![GitHub Release](https://img.shields.io/github/v/release/numkit/bundle?include_prereleases&style=for-the-badge)](https://github.com/numkit/bundle/releases)
 [![License: 0BSD](https://img.shields.io/badge/License-0BSD-blue?style=for-the-badge)](LICENSE)
 [![PVS-Studio](https://img.shields.io/badge/PVS--Studio-SAST%20Verified-01a8e5?style=for-the-badge)](https://pvs-studio.com/pvs-studio/?utm_source=website&utm_medium=github&utm_campaign=open_source)
 
-High-performance C++20 scientific computing runtime, ahead-of-time C++20 transpiler (`numkit-codegen`), native GPU-accelerated desktop IDE (`numkit_ide`), and 8 official domain plugin toolboxes — unified in a single CMake superbuild.
+**numkit** is an open-source, high-performance environment for scientific and engineering computing, designed for running `.m` numerical scripts (M-language matrix syntax). Powered by [**keelcpp**](https://github.com/keelcpp) and [**guikit**](https://github.com/guikit), it combines a fast C++20 bytecode runtime and interactive REPL (`numkit`), a native GPU-accelerated desktop IDE with interactive 2D/3D scientific plotting (`numkit_ide`), an ahead-of-time C++20 transpiler (`numkit-codegen`), SIMD-accelerated math kernels, and 8 official domain toolboxes (signal processing, control systems, statistics, wavelets, audio, communications, image processing, and symbolic math).
 
 <p align="center">
   <img src="docs/screenshots/numkit_ide.jpg" alt="NumKit IDE with interactive scientific plotting and workspace inspector" width="100%" />
@@ -26,6 +26,14 @@ Prebuilt binaries (IDE + CLI + AOT codegen + all 8 official toolboxes) are publi
     ```sh
     curl -fsSL https://raw.githubusercontent.com/numkit/install/main/install.sh | sh
     ```
+
+## Powered By
+
+**numkit** is built from scratch on a clean, zero-STL, modular C++20 open-source stack:
+
+- [**keelcpp**](https://github.com/keelcpp) — zero-STL C++20 foundation library ([`keel`](https://github.com/keelcpp/keel)), explicit allocators, SIMD-accelerated vector math ([`vmath`](https://github.com/keelcpp/vmath)), BLAS/LAPACK linear algebra ([`linalg`](https://github.com/keelcpp/linalg)), multidimensional Stockham FFT ([`fft`](https://github.com/keelcpp/fft)), sparse solvers, binary IPC, and native file/network I/O.
+- [**guikit**](https://github.com/guikit) — lightweight, native GPU-accelerated C++20 UI framework ([`guikit`](https://github.com/guikit/guikit)) and high-throughput 2D/3D scientific plotting engine ([`plot`](https://github.com/guikit/plot)) powering `numkit_ide` on Windows, Linux, macOS, and WebAssembly.
+- [**stemcpp**](https://github.com/stemcpp) — modular C++20 domain compute libraries for signal processing, control systems, statistics, wavelets, ODEs, optimization, image/audio processing, and symbolic math.
 
 ## SAST Tools
 

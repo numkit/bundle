@@ -25,19 +25,24 @@
 #ifdef NUMKIT_CLI_WITH_PKG
 #include <numkit/pkg.hpp>
 #endif
+#ifdef NUMKIT_CLI_WITH_JIT
+#include <numkit/codegen/driver.hpp>
+#endif
 
 namespace {
 
 void printUsage(keel::StringRef prog)
 {
     keel::print("Usage: {} [options] [script.m]\n"
-                "       {} build <script.m> [-o <out.exe>] [--ops-kernels] [--run]\n"
+                "       {} build <script.m> [-o <out.exe>] [--pure-keel] [--plugin [name]] [--run]\n"
                 "       {} codegen <script.m> [options]\n"
                 "       {} pkg <command> [arguments]\n\n"
                 "Options:\n"
                 "  -e, --eval <code>    evaluate inline NumKit code and exit\n"
-                "  --aot                AOT-compile and run script.m via numkit_codegen\n"
-                "  --ops-kernels        use accelerated BLAS/vmath kernels during AOT compilation\n"
+                "  --aot                AOT-compile and run script.m in-process\n"
+                "  --pure-keel          emit/compile zero-Engine pure-keel C++20\n"
+                "  --plugin [name]      build canonical ABI v3 NumKit plugin module\n"
+                "  --ops-kernels        compatibility flag (accelerated kernels enabled by default)\n"
                 "  --isolated           strict namespace mode (modules require qualified calls or import)\n"
                 "  --cwd=<path>         set working directory\n"
                 "  --ide-connect=<ep>   connect to an IDE IPC listener endpoint as a worker session\n"
@@ -57,6 +62,7 @@ void printUsage(keel::StringRef prog)
                 prog, prog, prog, prog);
 }
 
+#ifndef NUMKIT_CLI_WITH_JIT
 keel::String findCodegenBinary(keel::StringRef argv0)
 {
     const keel::String binName = keel::format("numkit_codegen{}", keel::process_exe_extension());
@@ -79,13 +85,22 @@ keel::String findCodegenBinary(keel::StringRef argv0)
     }
     return keel::String::from(binName);
 }
+#endif
 
-keel::i32 runCodegenSubcommand(keel::StringRef argv0, keel::ArrayRef<keel::String> args)
+keel::i32 runCodegenSubcommand(keel::StringRef argv0, keel::ArrayRef<keel::String> args,
+                               bool defaultBuild = false)
 {
+#ifdef NUMKIT_CLI_WITH_JIT
+    keel::Array<keel::StringRef> refs;
+    refs.reserve(args.size());
+    for (const auto &a : args) refs.push_back(a.as_ref());
+    return numkit::codegen::driver::runCodegenCli(argv0, refs.as_ref(), defaultBuild);
+#else
     const keel::String cgBin = findCodegenBinary(argv0);
     keel::Array<keel::StringRef> argv;
-    argv.reserve(args.size() + 1);
+    argv.reserve(args.size() + 2u);
     argv.push_back(cgBin.as_ref());
+    if (defaultBuild) argv.push_back("--build");
     for (const auto &a : args) {
         argv.push_back(a.as_ref());
     }
@@ -94,6 +109,7 @@ keel::i32 runCodegenSubcommand(keel::StringRef argv0, keel::ArrayRef<keel::Strin
     opts.capture_stderr = false;
     auto res = keel::process_run(argv.as_ref(), opts);
     return res.is_ok() ? res->exit_code : 1;
+#endif
 }
 
 #ifdef NUMKIT_CLI_WITH_PKG
@@ -219,9 +235,8 @@ int main(int argc, char **argv)
     }
     if (argc >= 2 && keel::StringRef(argv[1]) == "build") {
         keel::Array<keel::String> args;
-        args.push_back(keel::String::from("--build"));
         for (keel::i32 i = 2; i < argc; ++i) args.push_back(keel::String::from(argv[i]));
-        return runCodegenSubcommand(argv[0], args);
+        return runCodegenSubcommand(argv[0], args, /*defaultBuild=*/true);
     }
 
     keel::String target;

@@ -577,7 +577,7 @@ if(COMMAND keel_enforce_guidelines)
         list(GET _gt_parts 1 _gt_inc)
         if(TARGET "${_gt_target}" AND NOT TARGET "${_gt_target}_keel_guidelines")
             set(_gt_extra_args "")
-            set(_gt_excludes "c_api\\.h$" "c_api\\.cpp$" "c_api_gfx\\.cpp$" "numkit_codegen_rt\\.cpp$")
+            set(_gt_excludes "c_api\\.h$" "c_api\\.cpp$" "c_api_gfx\\.cpp$")
             if(_gt_target STREQUAL "numkit_engine")
                 set(_gt_excludes "")
             endif()
@@ -852,13 +852,6 @@ foreach(_hdr_mod
         )
     endif()
 endforeach()
-
-if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/modules/codegen/bridge/numkit_codegen_rt.h")
-    install(FILES "${CMAKE_CURRENT_SOURCE_DIR}/modules/codegen/bridge/numkit_codegen_rt.h"
-        DESTINATION "${CMAKE_INSTALL_INCLUDEDIR}"
-        COMPONENT sdk
-    )
-endif()
 
 if(IS_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/modules/codegen/generated/numkit")
     install(DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/modules/codegen/generated/numkit"

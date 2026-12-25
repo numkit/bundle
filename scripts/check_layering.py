@@ -143,6 +143,7 @@ CPP_LINE_BUDGETS = {
     "cas": 800,
     "image": 1950,
     "engine": 700,
+    "codegen": 700,
     "graphics": 700,
     "ide_worker": 700,
 }
@@ -177,6 +178,7 @@ PUBLIC_HPP_LINE_BUDGETS = {
     "stats": 1300,
     "image": 1200,
     "engine": 190,
+    "codegen": 300,
     "graphics": 190,
     "ide_worker": 190,
 }
@@ -203,6 +205,7 @@ SRC_HPP_LINE_BUDGETS = {
     "stats": 1300,
     "image": 1200,
     "engine": 300,
+    "codegen": 150,
     "graphics": 300,
     "ide_worker": 300,
 }
@@ -884,7 +887,8 @@ def main(argv: list[str] | None = None) -> int:
             rel = f.relative_to(ROOT).as_posix()
             txt = f.read_text(encoding="utf-8", errors="replace")
             is_pure_engine_tu = (mod_name == "engine")
-            for lineno, line in enumerate(txt.splitlines(), 1):
+            scan_txt = strip_comments_and_strings(txt)
+            for lineno, line in enumerate(scan_txt.splitlines(), 1):
                 m = INCLUDE_RE.search(line)
                 if m:
                     prefix = m.group(1)

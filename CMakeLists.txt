@@ -710,6 +710,7 @@ if(NUMKIT_BUILD_TESTS)
         tests/wave3_semantics_isolation_test.cpp
         tests/wave4_perf_and_debloat_test.cpp
         tests/wave5_production_hardening_test.cpp
+        tests/nk_bundle_stdmods_test.cpp
     )
     add_executable(numkit_bundle_test ${NUMKIT_BUNDLE_TEST_SOURCES})
     target_include_directories(numkit_bundle_test PRIVATE

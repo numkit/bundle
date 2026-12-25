@@ -188,6 +188,17 @@ if(DEFINED FETCHCONTENT_SOURCE_DIR_KEEL
     include("${FETCHCONTENT_SOURCE_DIR_KEEL}/cmake/KeelGuidelines.cmake")
 endif()
 
+if(NOT TARGET keel::keel AND NOT DEFINED FETCHCONTENT_SOURCE_DIR_KEEL)
+    include(FetchContent)
+    set(KEEL_BUILD_TESTS OFF CACHE BOOL "" FORCE)
+    set(KEEL_BUILD_BENCHMARKS OFF CACHE BOOL "" FORCE)
+    FetchContent_Declare(
+        keel
+        GIT_REPOSITORY https://github.com/keelcpp/keel.git
+        GIT_TAG        19b733d1cd3353813be18d1e2e939bca2d0250e6
+    )
+endif()
+
 add_subdirectory(modules/value)
 if(MSVC)
     foreach(_hwy_tgt hwy hwy_contrib hwy_test hwy_list_targets)

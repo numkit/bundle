@@ -713,7 +713,7 @@ def main(argv: list[str] | None = None) -> int:
         )
         rx_friend = re.compile(r'\bfriend\b')
         rx_engine_ref_member = re.compile(r'\bEngine\s*&\s*engine_\s*;')
-        rx_heavy_pub_inc = re.compile(r'^\s*#\s*include\s*[<"]numkit/engine/(?:ast|debug_session)\.hpp[>"]')
+        rx_heavy_pub_inc = re.compile(r'^\s*#\s*include\s*[<"]numkit/engine/(?:m_ast|nk_ast|nk_types_ast|nk_sema|nk_resolver|debug_session)\.hpp[>"]')
         rx_hash_inc = re.compile(r'^\s*#\s*include\s*[<"]keel/hash_(?:map|set)\.h[>"]')
         rx_parser_cursor = re.compile(r'\b(?:pos_|nestingDepth_|stmtOrdinal_)\b')
         rx_lexer_cursor = re.compile(r'\b(?:pos_|line_|col_|bracketStack_)\b')
@@ -722,9 +722,9 @@ def main(argv: list[str] | None = None) -> int:
             raw = hpp.read_text(encoding="utf-8", errors="replace")
             raw_lines = raw.splitlines()
             stripped = strip_comments_and_strings(raw)
-            if hpp.name == "parser.hpp" and len(raw_lines) > 45:
+            if hpp.name == "m_parser.hpp" and len(raw_lines) > 45:
                 violations.append(
-                    f"{rel}: [engine-public-opaque] sealed parser.hpp {len(raw_lines)} lines exceeds limit of 45"
+                    f"{rel}: [engine-public-opaque] sealed m_parser.hpp {len(raw_lines)} lines exceeds limit of 45"
                 )
             for idx_ln, ln in enumerate(raw_lines, 1):
                 if rx_pub_internal_inc.match(ln):
@@ -748,13 +748,13 @@ def main(argv: list[str] | None = None) -> int:
                     violations.append(
                         f"{rel}:{idx_ln}: [engine-public-opaque] unsealed Engine& engine_ member forbidden in facade"
                     )
-                if hpp.name == "parser.hpp" and rx_parser_cursor.search(ln):
+                if hpp.name in {"m_parser.hpp", "nk_parser.hpp"} and rx_parser_cursor.search(ln):
                     violations.append(
-                        f"{rel}:{idx_ln}: [engine-public-opaque] parser cursor field forbidden in public parser.hpp"
+                        f"{rel}:{idx_ln}: [engine-public-opaque] parser cursor field forbidden in public {hpp.name}"
                     )
-                if hpp.name == "lexer.hpp" and rx_lexer_cursor.search(ln):
+                if hpp.name in {"m_lexer.hpp", "nk_lexer.hpp"} and rx_lexer_cursor.search(ln):
                     violations.append(
-                        f"{rel}:{idx_ln}: [engine-public-opaque] scanner cursor field forbidden in public lexer.hpp"
+                        f"{rel}:{idx_ln}: [engine-public-opaque] scanner cursor field forbidden in public {hpp.name}"
                     )
 
     if nk_src_dir.is_dir():

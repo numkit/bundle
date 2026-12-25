@@ -10,8 +10,8 @@
 #include <keel/string.h>
 #include <keel/utf8.h>
 #include <numkit/bundle/standard_engine.hpp>
-#include <numkit/engine/lexer.hpp>
-#include <numkit/engine/parser.hpp>
+#include <numkit/engine/m_lexer.hpp>
+#include <numkit/engine/m_parser.hpp>
 #ifdef NUMKIT_CLI_WITH_GRAPHICS
 #include <numkit/graphics/library.hpp>
 #endif

@@ -15,7 +15,7 @@
 #include <keel/thread_pool.h>
 #include <keel/vmath.h>
 #include <keel/vmath_fused.h>
-#include <numkit/engine/ast.hpp>
+#include <numkit/engine/m_ast.hpp>
 #include <numkit/engine/engine.hpp>
 #include <numkit/engine/fusion_rule.hpp>
 #include <numkit/value/value.hpp>

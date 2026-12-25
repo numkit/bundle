@@ -6,7 +6,7 @@
 #include <keel/array.h>
 #include <keel/core.h>
 #include <keel/optional.h>
-#include <numkit/engine/ast.hpp>
+#include <numkit/engine/m_ast.hpp>
 
 namespace numkit::fusion_detail {
 

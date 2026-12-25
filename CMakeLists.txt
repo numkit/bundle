@@ -790,7 +790,6 @@ endif()
 set(_NUMKIT_INSTALL_EXE_TARGETS "")
 foreach(_exe_target
     numkit_cli
-    numkit_codegen
     numkit_ide
     numkit_filesystem
     numkit_workspace
@@ -805,6 +804,12 @@ endforeach()
 if(_NUMKIT_INSTALL_EXE_TARGETS)
     install(TARGETS ${_NUMKIT_INSTALL_EXE_TARGETS}
         RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}" COMPONENT runtime
+    )
+endif()
+
+if(TARGET numkit_codegen)
+    install(TARGETS numkit_codegen
+        RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}" COMPONENT sdk
     )
 endif()
 
@@ -828,6 +833,8 @@ install(DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/include/"
 )
 
 foreach(_hdr_mod
+    value
+    sys
     math
     linalg
     ode
@@ -853,12 +860,64 @@ foreach(_hdr_mod
     endif()
 endforeach()
 
-if(IS_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/modules/codegen/generated/numkit")
-    install(DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/modules/codegen/generated/numkit"
-        DESTINATION "${CMAKE_INSTALL_INCLUDEDIR}"
-        COMPONENT sdk
-    )
-endif()
+set(_NUMKIT_DEP_LIBS
+    numkit_sys
+    hwy
+    keel
+    keel_bignum
+    keel_crypto
+    keel_vmath
+    keel_linalg
+    keel_regex
+    keel_random
+    keel_sparse
+    keel_fft
+    keel_compress
+    keel_imagefile
+    keel_ipc
+    keel_font
+    keel_net
+    keel_http
+    keel_json
+    keel_csv
+    keel_xls
+    keel_hdf5
+    keel_matfile
+    stem_signal
+    stem_stats
+    stem_poly
+    stem_optim
+    stem_quad
+    stem_ode
+    stem_interp
+    stem_geom
+    stem_specfun
+    stem_image
+)
+
+foreach(_kh_tgt IN LISTS _NUMKIT_DEP_LIBS)
+    if(TARGET "${_kh_tgt}")
+        get_target_property(_kh_src "${_kh_tgt}" SOURCE_DIR)
+        if(_kh_src AND IS_DIRECTORY "${_kh_src}/include")
+            install(DIRECTORY "${_kh_src}/include/"
+                DESTINATION "${CMAKE_INSTALL_INCLUDEDIR}"
+                COMPONENT sdk
+            )
+        endif()
+    endif()
+endforeach()
+
+foreach(_dep_lib IN LISTS _NUMKIT_DEP_LIBS)
+    if(TARGET "${_dep_lib}")
+        get_target_property(_dep_type "${_dep_lib}" TYPE)
+        if(_dep_type STREQUAL "STATIC_LIBRARY")
+            install(FILES "$<TARGET_FILE:${_dep_lib}>"
+                DESTINATION "${CMAKE_INSTALL_LIBDIR}"
+                COMPONENT sdk
+            )
+        endif()
+    endif()
+endforeach()
 
 include(CMakePackageConfigHelpers)
 write_basic_package_version_file(

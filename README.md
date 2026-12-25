@@ -19,13 +19,13 @@ Prebuilt binaries (IDE + CLI + AOT codegen + all 8 official toolboxes) are publi
     ```powershell
     irm https://raw.githubusercontent.com/numkit/install/main/install.ps1 | iex
     ```
-  - Or download **`NumKit-*-windows-x64-setup.exe`** (native installer, no console window) or portable **`numkit-*-windows-x64.zip`** directly from [Releases](https://github.com/numkit/bundle/releases).
+  - Or download **`numkit-*-windows-x64-setup.exe`** (native installer, no console window) or portable **`numkit-*-windows-x64.zip`** directly from [Releases](https://github.com/numkit/bundle/releases).
 - **Linux (x86_64):**
   - **One-line install (prebuilt binary + SHA-256 verified):**
     ```sh
     curl -fsSL https://raw.githubusercontent.com/numkit/install/main/install.sh | sh
     ```
-  - Or download **`NumKit-*-linux-x86_64.AppImage`** (single-file portable app) or **`numkit_*_amd64.deb`** (Ubuntu / Debian / WSL) directly from [Releases](https://github.com/numkit/bundle/releases).
+  - Or download **`numkit-*-linux-x86_64.AppImage`** (single-file portable app) or **`numkit_*_amd64.deb`** (Ubuntu / Debian / WSL) directly from [Releases](https://github.com/numkit/bundle/releases).
 
 ## Powered By
 

@@ -77,7 +77,7 @@ jobs:
           }
           powershell.exe @pkgArgs
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          $setup = Get-ChildItem dist\NumKit-*-setup.exe -ErrorAction SilentlyContinue
+          $setup = Get-ChildItem dist\numkit-*-setup.exe -ErrorAction SilentlyContinue
           if (-not $setup) { throw "Expected Windows setup .exe was not produced!" }
           Get-ChildItem dist | Format-Table Name, Length -AutoSize
 
@@ -142,7 +142,7 @@ jobs:
       - name: Smoke-test Linux AppImage and .deb
         shell: bash
         run: |
-          appimg="$(ls dist/NumKit-*-linux-*.AppImage | head -n 1)"
+          appimg="$(ls dist/numkit-*-linux-*.AppImage | head -n 1)"
           APPIMAGE_EXTRACT_AND_RUN=1 "$appimg" --cli --version
           debpkg="$(ls dist/numkit_*_amd64.deb | head -n 1)"
           test -f "$debpkg"
@@ -193,7 +193,7 @@ jobs:
           ## NumKit ${tag}
 
           ### Windows (x64)
-          - **Installer (recommended):** \`NumKit-${tag#v}-windows-x64-setup.exe\` — installs NumKit IDE (native GUI, no console window), NumKit CLI, AOT codegen, and all 8 official toolboxes.
+          - **Installer (recommended):** \`numkit-${tag#v}-windows-x64-setup.exe\` — installs NumKit IDE (native GUI, no console window), NumKit CLI, AOT codegen, and all 8 official toolboxes.
           - **Portable archive:** \`numkit-${tag#v}-windows-x64.zip\` — extract and run \`bin\numkit_ide.exe\` or \`NumKit CLI.cmd\`.
           - **C++/CMake SDK:** \`numkit-${tag#v}-windows-x64-sdk.zip\`.
 
@@ -204,11 +204,11 @@ jobs:
             numkit --version
             numkit_ide
             \`\`\`
-          - **Single-file AppImage (any distro):** \`NumKit-${tag#v}-linux-x86_64.AppImage\`
+          - **Single-file AppImage (any distro):** \`numkit-${tag#v}-linux-x86_64.AppImage\`
             \`\`\`sh
-            chmod +x NumKit-${tag#v}-linux-x86_64.AppImage
-            ./NumKit-${tag#v}-linux-x86_64.AppImage          # Launch IDE (or CLI on headless)
-            ./NumKit-${tag#v}-linux-x86_64.AppImage --cli    # Launch CLI / REPL
+            chmod +x numkit-${tag#v}-linux-x86_64.AppImage
+            ./numkit-${tag#v}-linux-x86_64.AppImage          # Launch IDE (or CLI on headless)
+            ./numkit-${tag#v}-linux-x86_64.AppImage --cli    # Launch CLI / REPL
             \`\`\`
             *(In containers/WSL without FUSE, run with \`--appimage-extract-and-run\`.)*
           - **Portable archive:** \`numkit-${tag#v}-linux-x86_64.tar.gz\`.

@@ -1,0 +1,93 @@
+dsp = use("dsp");
+ui  = use("ui");
+
+pub SPECTRUM_BINS = 512;
+
+pub RangeConfig = struct {
+    minFreqHz: f64 = 10.0;
+    maxFreqHz: f64 = 500.0;
+
+    span = fn(self) f64 {
+        return self.maxFreqHz - self.minFreqHz;
+    }
+
+    clampToNyquist = fn(self: ref, sampleRate: f64) {
+        nyq = 0.5 * sampleRate;
+        if self.maxFreqHz > nyq {
+            self.maxFreqHz = nyq;
+        }
+    }
+}
+
+recomputeSpectrum = fn(app: ref<AnalyzerApp>) {
+    n = 1024;
+    t = (0 : n - 1) / app.sampleRate;
+    sig = sin(2.0 * pi * 120.0 * t)
+        + 0.2 * randn(1, n);
+    spec = abs(dsp.fft(sig .* dsp.hann(n).'));
+
+    db = 20.0 * log10(spec[1:SPECTRUM_BINS] + 1e-12);
+    mutedBins = (db < app.thresholdDb) & (db > -120.0);
+    db[mutedBins] = -120.0;
+    app.spectrumDb = db;
+}
+
+pub AnalyzerApp = struct {
+    sampleRate:  f64;
+    cfg:         RangeConfig;
+    thresholdDb: f64 = -40.0;
+    spectrumDb:  mat<f64, 1, SPECTRUM_BINS>;
+    paused:      bool = false;
+
+    create = fn(sampleRate: f64) AnalyzerApp {
+        if sampleRate <= 0.0 {
+            error("dsp:invalid_sr", "sampleRate must be positive");
+        }
+        cfg = RangeConfig(.minFreqHz = 20.0, .maxFreqHz = 1000.0);
+        cfg.clampToNyquist(sampleRate);
+
+        app = AnalyzerApp(
+            .sampleRate = sampleRate,
+            .cfg = cfg,
+            .spectrumDb = zeros(1, SPECTRUM_BINS),
+        );
+        recomputeSpectrum(&app);
+        return app;
+    }
+
+    view = fn(self: ref) {
+        ui.Card(.gap = 12.0, .padding = 16.0) {
+            ui.Heading("Spectrum Monitor");
+
+            if ui.Slider(&self.thresholdDb, -100.0, 0.0, .format = "{:.1f} dB") {
+                recomputeSpectrum(self);
+            }
+
+            ui.CanvasWidget(.height = 180.0, .draw = fn(canvas, rect) {
+                n = 64;
+                canvas.fillRoundedRect(rect, .radius = 6.0, .color = 0x111827FF);
+                canvas.strokePolyline(
+                    rect,
+                    self.spectrumDb,
+                    .gridDivs = n,
+                    .minY = -120.0,
+                    .maxY = 0.0,
+                    .color = 0x38BDF8FF,
+                );
+            });
+
+            ui.Row(.gap = 8.0) {
+                if ui.Button(if self.paused { "Resume" } else { "Pause" }) {
+                    self.paused = !self.paused;
+                }
+                if ui.Button("Boost +3 dB") {
+                    self.thresholdDb += 3.0;
+                    recomputeSpectrum(self);
+                }
+            }
+        }
+    }
+}
+
+app = AnalyzerApp.create(48000.0);
+ui.run(&app, .title = "Spectrum Monitor", .width = 960, .height = 640);

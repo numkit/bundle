@@ -15,6 +15,10 @@
 #ifdef NUMKIT_CLI_WITH_GRAPHICS
 #include <numkit/graphics/library.hpp>
 #endif
+#ifdef NUMKIT_CLI_WITH_GUIKIT
+#include "nk_ui_native.hpp"
+#include <numkit/engine/nk_ui_host.hpp>
+#endif
 #include <numkit/sys/env.hpp>
 #ifdef NUMKIT_CLI_WITH_JIT
 #include <numkit/codegen/jit.hpp>
@@ -260,6 +264,10 @@ void prepareCliEngine(Engine &engine, bool interactive)
 {
 #ifdef NUMKIT_CLI_WITH_GRAPHICS
     numkit::GraphicsLibrary::install(engine);
+#endif
+#ifdef NUMKIT_CLI_WITH_GUIKIT
+    static numkit::cli::NativeGuiKitUiHost gCliUiHost;
+    numkit::setNkUiHost(engine, &gCliUiHost);
 #endif
     maybeAttachCliJit(engine);
     installCliOutputHandler(engine, interactive);

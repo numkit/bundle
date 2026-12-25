@@ -346,6 +346,12 @@ if(NUMKIT_BUILD_IDE AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/modules/ide/CMakeLis
     add_subdirectory(modules/ide)
 endif()
 
+if(TARGET numkit_cli AND TARGET guikit::core AND TARGET guikit::native)
+    target_sources(numkit_cli PRIVATE apps/numkit/nk_ui_native.cpp)
+    target_link_libraries(numkit_cli PRIVATE guikit::core guikit::text guikit::native)
+    target_compile_definitions(numkit_cli PRIVATE NUMKIT_CLI_WITH_GUIKIT=1 NUMKIT_GUIKIT_WITH_NATIVE=1)
+endif()
+
 # ---------------------------------------------------------------------------
 # 2d. WebAssembly Dedicated Web Worker Engine (numkit_worker) & /examples VFS
 # ---------------------------------------------------------------------------
@@ -711,16 +717,23 @@ if(NUMKIT_BUILD_TESTS)
         tests/wave4_perf_and_debloat_test.cpp
         tests/wave5_production_hardening_test.cpp
         tests/nk_bundle_stdmods_test.cpp
+        tests/nk_stage2_ui_test.cpp
     )
     add_executable(numkit_bundle_test ${NUMKIT_BUNDLE_TEST_SOURCES})
     target_include_directories(numkit_bundle_test PRIVATE
         "${CMAKE_CURRENT_SOURCE_DIR}/tests/support"
         "${CMAKE_CURRENT_SOURCE_DIR}/modules/engine/src"
+        "${CMAKE_CURRENT_SOURCE_DIR}/apps/numkit"
     )
     target_compile_definitions(numkit_bundle_test PRIVATE NUMKIT_TEST_WITH_GRAPHICS=1)
     target_link_libraries(numkit_bundle_test PRIVATE numkit GTest::gtest)
     if(TARGET numkit_graphics)
         target_link_libraries(numkit_bundle_test PRIVATE numkit_graphics)
+    endif()
+    if(TARGET guikit::core)
+        target_sources(numkit_bundle_test PRIVATE apps/numkit/nk_ui_native.cpp)
+        target_link_libraries(numkit_bundle_test PRIVATE guikit::core)
+        target_compile_definitions(numkit_bundle_test PRIVATE NUMKIT_TEST_WITH_GUIKIT=1)
     endif()
     if(TARGET keel::compress)
         target_link_libraries(numkit_bundle_test PRIVATE keel::compress)

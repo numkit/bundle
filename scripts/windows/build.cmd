@@ -2,7 +2,7 @@
 setlocal EnableDelayedExpansion
 
 rem Configure and build (or clean-rebuild) the entire NumKit Bundle on Windows:
-rem core runtime (numkit.exe), AOT compiler (numkit-codegen.exe), Desktop IDE
+rem core runtime (numkit.exe), AOT compiler (numkit_codegen.exe), Desktop IDE
 rem (numkit_ide.exe, numkit_filesystem.exe, numkit_workspace.exe, numkit_figures.exe,
 rem numkit_terminal.exe), all 8 plugins, and tests.
 rem
@@ -163,7 +163,7 @@ echo   -r, --reconfigure             Force CMake re-configuration without deleti
 echo   --test, --ctest               Run CTest suite after building
 echo   --tests / --no-tests          Enable or disable building GoogleTest ^& IDE tests ^(default: ON^)
 echo   --no-ide                      Skip building Desktop IDE ^(numkit_ide, numkit_filesystem, numkit_workspace, numkit_figures, numkit_terminal^)
-echo   --no-codegen                  Skip building numkit-codegen AOT transpiler
+echo   --no-codegen                  Skip building numkit_codegen AOT transpiler
 echo   --no-simd                     Disable Highway SIMD acceleration
 echo   --build-dir DIR               Override CMake build directory ^(default: ^<bundle^>\build or NUMKIT_BUILD_DIR^)
 echo   -t, --target NAME             Build specific CMake target^(s^) ^(repeatable; default: all^)

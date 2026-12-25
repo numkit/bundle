@@ -36,7 +36,7 @@ void printUsage(keel::StringRef prog)
                 "       {} pkg <command> [arguments]\n\n"
                 "Options:\n"
                 "  -e, --eval <code>    evaluate inline NumKit code and exit\n"
-                "  --aot                AOT-compile and run script.m via numkit-codegen\n"
+                "  --aot                AOT-compile and run script.m via numkit_codegen\n"
                 "  --ops-kernels        use accelerated BLAS/vmath kernels during AOT compilation\n"
                 "  --isolated           strict namespace mode (modules require qualified calls or import)\n"
                 "  --cwd=<path>         set working directory\n"
@@ -45,7 +45,7 @@ void printUsage(keel::StringRef prog)
                 "  -h, --help           show this help message\n\n"
                 "AOT Compilation & Transpilation:\n"
                 "  build <file.m>       compile a .m script/function into a native executable\n"
-                "  codegen <file.m>     transpile .m to C++ (or run/build via numkit-codegen)\n\n"
+                "  codegen <file.m>     transpile .m to C++ (or run/build via numkit_codegen)\n\n"
                 "Package Management:\n"
                 "  pkg install <pkg...> install one or more packages (or --all, --head)\n"
                 "  pkg update [pkg...]  update installed packages to latest release/commit\n"
@@ -59,7 +59,7 @@ void printUsage(keel::StringRef prog)
 
 keel::String findCodegenBinary(keel::StringRef argv0)
 {
-    const keel::String binName = keel::format("numkit-codegen{}", keel::process_exe_extension());
+    const keel::String binName = keel::format("numkit_codegen{}", keel::process_exe_extension());
     if (auto exeDir = keel::fs_exe_dir(); exeDir.is_ok() && !exeDir->empty()) {
         keel::String sibling = keel::path_join(*exeDir, binName);
         if (keel::fs_exists(sibling)) return sibling;

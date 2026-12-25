@@ -1,10 +1,33 @@
-# NumKit Bundle (`numkit/bundle`)
+# NumKit (`numkit/bundle`)
 
-Unified C++20 CMake superbuild for the NumKit scientific computing runtime, AOT compiler, and domain plugin toolboxes.
+[![GitHub Release](https://img.shields.io/github/v/release/numkit/bundle?include_prereleases&style=for-the-badge)](https://github.com/numkit/bundle/releases)
+[![License: 0BSD](https://img.shields.io/badge/License-0BSD-blue?style=for-the-badge)](LICENSE)
+[![PVS-Studio](https://img.shields.io/badge/PVS--Studio-SAST%20Verified-01a8e5?style=for-the-badge)](https://pvs-studio.com/pvs-studio/?utm_source=website&utm_medium=github&utm_campaign=open_source)
+
+High-performance C++20 scientific computing runtime, ahead-of-time C++20 transpiler (`numkit-codegen`), native GPU-accelerated desktop IDE (`numkit_ide`), and 8 official domain plugin toolboxes — unified in a single CMake superbuild.
+
+<p align="center">
+  <img src="docs/screenshots/numkit_ide.jpg" alt="NumKit IDE with interactive scientific plotting and workspace inspector" width="100%" />
+</p>
+
+## Download & Install
+
+Prebuilt binaries (IDE + CLI + AOT codegen + all 8 official toolboxes) are published on [**GitHub Releases**](https://github.com/numkit/bundle/releases):
+
+- **Windows (x64):**
+  - Download **`NumKit-*-windows-x64-setup.exe`** (native installer, no console window) or portable **`numkit-*-windows-x64.zip`** from [Releases](https://github.com/numkit/bundle/releases).
+  - Or build & install from source in one line (PowerShell):
+    ```powershell
+    irm https://raw.githubusercontent.com/numkit/install/main/install.ps1 | iex
+    ```
+- **Linux (x86_64):**
+  - Download **`NumKit-*-linux-x86_64.AppImage`** (single-file portable app) or **`numkit_*_amd64.deb`** (Ubuntu / Debian / WSL) from [Releases](https://github.com/numkit/bundle/releases).
+  - Or build & install from source in one line:
+    ```sh
+    curl -fsSL https://raw.githubusercontent.com/numkit/install/main/install.sh | sh
+    ```
 
 ## SAST Tools
-
-[![PVS-Studio](https://img.shields.io/badge/PVS--Studio-SAST%20Verified-01a8e5?style=for-the-badge)](https://pvs-studio.com/pvs-studio/?utm_source=website&utm_medium=github&utm_campaign=open_source)
 
 [PVS-Studio](https://pvs-studio.com/pvs-studio/?utm_source=website&utm_medium=github&utm_campaign=open_source) - static code analyzer for Enterprise (C, C++, C#, Go, and Java) and Web (JS and TS) development.
 

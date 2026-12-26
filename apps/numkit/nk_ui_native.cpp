@@ -622,3 +622,13 @@ void NativeGuiKitUiHost::canvasWidget(keel::u64 siteId, keel::f64 width, keel::f
 }
 
 } // namespace numkit::cli
+
+namespace numkit {
+
+void runWithNativeGuiKitUiHost(keel::FunctionRef<void(NkUiHost &)> fn)
+{
+    cli::NativeGuiKitUiHost host;
+    fn(host);
+}
+
+} // namespace numkit

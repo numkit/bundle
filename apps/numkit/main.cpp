@@ -33,13 +33,13 @@ namespace {
 
 void printUsage(keel::StringRef prog)
 {
-    keel::print("Usage: {} [options] [script.m]\n"
-                "       {} build <script.m> [-o <out.exe>] [--pure-keel] [--plugin [name]] [--run]\n"
-                "       {} codegen <script.m> [options]\n"
+    keel::print("Usage: {} [options] [script.m|script.nk]\n"
+                "       {} build <script.m|script.nk> [-o <out>] [--target host|wasm32] [--pure-keel] [--plugin [name]] [--run]\n"
+                "       {} codegen <script.m|script.nk> [options]\n"
                 "       {} pkg <command> [arguments]\n\n"
                 "Options:\n"
                 "  -e, --eval <code>    evaluate inline NumKit code and exit\n"
-                "  --aot                AOT-compile and run script.m in-process\n"
+                "  --aot                AOT-compile and run script.m / script.nk in-process\n"
                 "  --pure-keel          emit/compile zero-Engine pure-keel C++20\n"
                 "  --plugin [name]      build canonical ABI v3 NumKit plugin module\n"
                 "  --ops-kernels        compatibility flag (accelerated kernels enabled by default)\n"
@@ -49,8 +49,8 @@ void printUsage(keel::StringRef prog)
                 "  -v, --version        print version information\n"
                 "  -h, --help           show this help message\n\n"
                 "AOT Compilation & Transpilation:\n"
-                "  build <file.m>       compile a .m script/function into a native executable\n"
-                "  codegen <file.m>     transpile .m to C++ (or run/build via numkit_codegen)\n\n"
+                "  build <file>         compile a .m or .nk file into a native executable or .wasm\n"
+                "  codegen <file>       transpile .m or .nk to C++ (or run/build via numkit_codegen)\n\n"
                 "Package Management:\n"
                 "  pkg install <pkg...> install one or more packages (or --all, --head)\n"
                 "  pkg update [pkg...]  update installed packages to latest release/commit\n"

@@ -346,9 +346,30 @@ if(NUMKIT_BUILD_IDE AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/modules/ide/CMakeLis
     add_subdirectory(modules/ide)
 endif()
 
-if(TARGET numkit_cli AND TARGET guikit::core AND TARGET guikit::native)
-    target_sources(numkit_cli PRIVATE apps/numkit/nk_ui_native.cpp)
-    target_link_libraries(numkit_cli PRIVATE guikit::core guikit::text guikit::native)
+if(TARGET guikit::core AND NOT TARGET numkit_ui_native)
+    add_library(numkit_ui_native STATIC apps/numkit/nk_ui_native.cpp)
+    target_include_directories(numkit_ui_native
+        PUBLIC
+            $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
+            $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/apps/numkit>
+            $<INSTALL_INTERFACE:include>
+    )
+    target_link_libraries(numkit_ui_native
+        PUBLIC
+            numkit_engine
+            guikit::core
+    )
+    if(TARGET guikit::text)
+        target_link_libraries(numkit_ui_native PUBLIC guikit::text)
+    endif()
+    if(TARGET guikit::native)
+        target_link_libraries(numkit_ui_native PUBLIC guikit::native)
+        target_compile_definitions(numkit_ui_native PUBLIC NUMKIT_GUIKIT_WITH_NATIVE=1)
+    endif()
+endif()
+
+if(TARGET numkit_cli AND TARGET numkit_ui_native AND TARGET guikit::native)
+    target_link_libraries(numkit_cli PRIVATE numkit_ui_native)
     target_compile_definitions(numkit_cli PRIVATE NUMKIT_CLI_WITH_GUIKIT=1 NUMKIT_GUIKIT_WITH_NATIVE=1)
 endif()
 
@@ -730,9 +751,8 @@ if(NUMKIT_BUILD_TESTS)
     if(TARGET numkit_graphics)
         target_link_libraries(numkit_bundle_test PRIVATE numkit_graphics)
     endif()
-    if(TARGET guikit::core)
-        target_sources(numkit_bundle_test PRIVATE apps/numkit/nk_ui_native.cpp)
-        target_link_libraries(numkit_bundle_test PRIVATE guikit::core)
+    if(TARGET numkit_ui_native)
+        target_link_libraries(numkit_bundle_test PRIVATE numkit_ui_native)
         target_compile_definitions(numkit_bundle_test PRIVATE NUMKIT_TEST_WITH_GUIKIT=1)
     endif()
     if(TARGET keel::compress)
@@ -784,6 +804,7 @@ foreach(_st_target
     numkit_graphics
     numkit_ide_worker
     numkit_codegen_core
+    numkit_ui_native
 )
     if(TARGET "${_st_target}")
         list(APPEND _NUMKIT_INSTALL_STATIC_TARGETS "${_st_target}")

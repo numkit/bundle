@@ -781,26 +781,72 @@ def main(argv: list[str] | None = None) -> int:
 
     rx_parser_cursor = re.compile(r'\b(?:pos_|nestingDepth_|stmtOrdinal_)\b')
     rx_lexer_cursor = re.compile(r'\b(?:pos_|line_|col_|bracketStack_)\b')
-    for lang_pub_dir in (m_lang_root / "include" / "numkit" / "m_lang", nk_lang_root / "include" / "numkit" / "nk_lang"):
+    rx_only_fwd = re.compile(r'^\s*(?:(?:class|struct)\s+[A-Za-z_]\w*\s*;)?\s*$')
+    for lang_mod, lang_root_dir in (("m_lang", m_lang_root), ("nk_lang", nk_lang_root)):
+        lang_src = lang_root_dir / "src"
+        if lang_src.is_dir():
+            for sf in sorted(lang_src.rglob("*")):
+                if sf.is_file() and sf.name.startswith(("m_", "nk_", "rt_nk_")):
+                    violations.append(
+                        f"{sf.relative_to(ROOT).as_posix()}: [lang-namespace-hygiene] redundant language prefix in src filename '{sf.name}'"
+                    )
+        lang_pub_dir = lang_root_dir / "include" / "numkit" / lang_mod
         if not lang_pub_dir.is_dir():
             continue
-        for hpp in sorted(lang_pub_dir.glob("*.hpp")):
+        for hpp in sorted(lang_pub_dir.rglob("*.hpp")):
             rel = hpp.relative_to(ROOT).as_posix()
             raw = hpp.read_text(encoding="utf-8", errors="replace")
             raw_lines = raw.splitlines()
             stripped = strip_comments_and_strings(raw)
-            if hpp.name == "m_parser.hpp" and len(raw_lines) > 45:
+            if hpp.name.startswith(("m_", "nk_", "rt_nk_")):
                 violations.append(
-                    f"{rel}: [lang-public-opaque] sealed m_parser.hpp {len(raw_lines)} lines exceeds limit of 45"
+                    f"{rel}: [lang-namespace-hygiene] redundant language prefix in header filename '{hpp.name}'"
                 )
+            if lang_mod == "m_lang" and hpp.name == "parser.hpp" and len(raw_lines) > 45:
+                violations.append(
+                    f"{rel}: [lang-public-opaque] sealed parser.hpp {len(raw_lines)} lines exceeds limit of 45"
+                )
+            in_root_numkit_ns = False
             for idx_ln, ln in enumerate(stripped.splitlines(), 1):
-                if hpp.name in {"m_parser.hpp", "nk_parser.hpp"} and rx_parser_cursor.search(ln):
+                if hpp.name == "parser.hpp" and rx_parser_cursor.search(ln):
                     violations.append(
                         f"{rel}:{idx_ln}: [lang-public-opaque] parser cursor field forbidden in public {hpp.name}"
                     )
-                if hpp.name in {"m_lexer.hpp", "nk_lexer.hpp"} and rx_lexer_cursor.search(ln):
+                if hpp.name == "lexer.hpp" and rx_lexer_cursor.search(ln):
                     violations.append(
                         f"{rel}:{idx_ln}: [lang-public-opaque] scanner cursor field forbidden in public {hpp.name}"
+                    )
+                if re.search(r"\bnamespace\s+numkit::codegen\b", ln):
+                    violations.append(
+                        f"{rel}:{idx_ln}: [lang-namespace-hygiene] L2 {lang_mod} header must not open L1 namespace numkit::codegen"
+                    )
+                if lang_mod == "nk_lang" and re.search(r"\b(?:Nk[A-Z]\w*|kNk[A-Z]\w*)\b", ln):
+                    violations.append(
+                        f"{rel}:{idx_ln}: [lang-namespace-hygiene] redundant Nk/kNk prefix forbidden inside namespace numkit::nk_lang"
+                    )
+                if re.match(r"^\s*namespace\s+numkit\s*\{\s*$", ln):
+                    in_root_numkit_ns = True
+                elif in_root_numkit_ns:
+                    if re.match(r"^\s*\}\s*$", ln):
+                        in_root_numkit_ns = False
+                    elif not rx_only_fwd.match(ln):
+                        violations.append(
+                            f"{rel}:{idx_ln}: [lang-namespace-hygiene] root namespace numkit in {lang_mod} public header may only contain L0/L1 forward declarations"
+                        )
+
+    rx_l01_lang_leak = re.compile(r"\b(?:UserFunction|nkMatrix|nkMatrixUninit|isNkMatrix|isNkScalar|stampNkMatrix|nkRank|Nk[A-Z]\w*|kNk[A-Z]\w*)\b")
+    for l01_mod in ("value", "sys", "engine", "codegen"):
+        l01_inc = MODULES / l01_mod / "include"
+        if not l01_inc.is_dir():
+            continue
+        for hpp in sorted(l01_inc.rglob("*.hpp")):
+            rel = hpp.relative_to(ROOT).as_posix()
+            stripped = strip_comments_and_strings(hpp.read_text(encoding="utf-8", errors="replace"))
+            for idx_ln, ln in enumerate(stripped.splitlines(), 1):
+                m_leak = rx_l01_lang_leak.search(ln)
+                if m_leak:
+                    violations.append(
+                        f"{rel}:{idx_ln}: [l0-l1-lang-agnostic] language-specific symbol '{m_leak.group(0)}' forbidden in L0/L1 public header"
                     )
 
     if nk_src_dir.is_dir():

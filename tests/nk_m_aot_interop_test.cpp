@@ -7,7 +7,7 @@
 #include <numkit/codegen/aot.hpp>
 #include <numkit/m_lang/codegen/driver.hpp>
 #include <numkit/m_lang/codegen/rt_sdk.hpp>
-#include <numkit/nk_lang/codegen/nk_aot.hpp>
+#include <numkit/nk_lang/codegen/aot.hpp>
 
 #include <keel/fs.h>
 #include <keel/process.h>
@@ -20,7 +20,7 @@ using namespace numkit::codegen;
 TEST(NkMAotInterop, UnifiedNkAndMFileSingleTu)
 {
     if (!aot::available()) GTEST_SKIP() << "no external C++ compiler configured";
-    rt::setDefaultSdkEngineFactory(&numkit::makeStandardEngine);
+    numkit::m_lang::codegen::rt::setDefaultSdkEngineFactory(&numkit::makeStandardEngine);
     numkit::m_lang::codegen::registerAotBackend();
     numkit::nk_lang::codegen::registerAotBackend();
 
@@ -36,18 +36,18 @@ TEST(NkMAotInterop, UnifiedNkAndMFileSingleTu)
         "add_bias = use(\"./add_bias.m\");\n"
         "print(add_bias(6.5));\n").is_ok());
 
-    numkit::nk_lang::codegen::NkAotOptions opts;
+    numkit::nk_lang::codegen::AotOptions opts;
     opts.mode = LowerMode::PureKeel;
     opts.emitMain = true;
     opts.enforceKeelGuidelines = true;
-    const numkit::nk_lang::codegen::NkAotResult em =
-        numkit::nk_lang::codegen::transpileNkFile(nkPath, opts);
+    const numkit::nk_lang::codegen::AotResult em =
+        numkit::nk_lang::codegen::transpileFile(nkPath, opts);
     EXPECT_FALSE(em.requiresSdk);
     EXPECT_TRUE(aot::validateGeneratedKeelGuidelines(em.cppSource).empty());
     EXPECT_NE(em.cppSource.find("namespace nk_m_"), keel::kInvalidIndex) << em.cppSource.c_str();
 
     const keel::String exePath = keel::path_join(*tmp, keel::format("main{}", keel::process_exe_extension()));
-    const aot::CompileOptions copts = numkit::nk_lang::codegen::defaultNkCompileOptions(
+    const aot::CompileOptions copts = numkit::nk_lang::codegen::defaultCompileOptions(
         em.requiresSdk, em.requiresUi, em.usesJson, em.usesDsp);
     const aot::CompileResult cr = aot::compileToExecutable(em.cppSource, exePath, copts);
     ASSERT_TRUE(cr.ok()) << cr.log.c_str() << "\ncpp:\n" << em.cppSource.c_str();

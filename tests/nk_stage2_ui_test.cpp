@@ -8,7 +8,7 @@
 #include <keel/string.h>
 #include <guikit/testing/test_driver.hpp>
 #include <numkit/bundle/standard_engine.hpp>
-#include <numkit/nk_lang/nk_runtime.hpp>
+#include <numkit/nk_lang/runtime.hpp>
 #include "nk_ui_native.hpp"
 
 namespace {
@@ -32,7 +32,7 @@ TEST(NkStage2UiTest, AnalyzerAppRunsInteractivelyWithZeroLagSettle)
 
     numkit::StandardEngine eng;
     numkit::cli::NativeGuiKitUiHost host;
-    numkit::setNkUiHost(eng, &host);
+    numkit::nk_lang::setUiHost(eng, &host);
 
     bool sawTitle = false;
     bool sawPause = false;
@@ -53,9 +53,9 @@ TEST(NkStage2UiTest, AnalyzerAppRunsInteractivelyWithZeroLagSettle)
         sawBoostedSlider = d.ContainsText("-37.0 dB");
     });
 
-    auto res = numkit::evalNkSourceSafe(eng, src.as_ref());
+    auto res = numkit::nk_lang::evalSourceSafe(eng, src.as_ref());
     host.clearHeadlessDriver();
-    numkit::setNkUiHost(eng, nullptr);
+    numkit::nk_lang::setUiHost(eng, nullptr);
 
     ASSERT_TRUE(res.ok) << res.errorMessage.c_str();
     EXPECT_TRUE(sawTitle);

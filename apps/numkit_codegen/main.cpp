@@ -4,14 +4,14 @@
 #include <numkit/codegen/lang_aot_backend.hpp>
 #include <numkit/m_lang/codegen/driver.hpp>
 #include <numkit/m_lang/codegen/rt_sdk.hpp>
-#include <numkit/nk_lang/codegen/nk_aot.hpp>
+#include <numkit/nk_lang/codegen/aot.hpp>
 
 #include <keel/array.h>
 #include <keel/ref.h>
 
 int main(int argc, char **argv)
 {
-    numkit::codegen::rt::setDefaultSdkEngineFactory(&numkit::makeStandardEngine);
+    numkit::m_lang::codegen::rt::setDefaultSdkEngineFactory(&numkit::makeStandardEngine);
     numkit::m_lang::codegen::registerAotBackend();
     numkit::nk_lang::codegen::registerAotBackend();
 

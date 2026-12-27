@@ -4,7 +4,7 @@
 
 #include <keel/string.h>
 #include <numkit/bundle/standard_engine.hpp>
-#include <numkit/nk_lang/nk_runtime.hpp>
+#include <numkit/nk_lang/runtime.hpp>
 #include <numkit/value/fn_handle.hpp>
 
 namespace {
@@ -28,7 +28,7 @@ TEST(NkBundleStdModsTest, DspLinalgOdeOptimAndIo)
         xopt = optim.fminsearch(fn(x: f64) f64 { return (x - 3.0) * (x - 3.0); }, 0.0);
         print(numel(w), d, length(t) > 1, abs(xopt - 3.0) < 0.05);
     )";
-    auto r = evalNkSourceSafe(eng, src);
+    auto r = nk_lang::evalSourceSafe(eng, src);
     eng.setOutputFunc(keel::move(prev));
     ASSERT_TRUE(r.ok) << r.errorMessage.c_str();
     EXPECT_EQ(out, "8 8 true true\n");

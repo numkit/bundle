@@ -6,9 +6,9 @@
 #include <keel/math.h>
 #include <keel/array.h>
 #include "reactive/dependency_graph.hpp"
-#include "runtime/m_dep_facts.hpp"
-#include <numkit/m_lang/m_lexer.hpp>
-#include <numkit/m_lang/m_parser.hpp>
+#include "runtime/dep_facts.hpp"
+#include <numkit/m_lang/lexer.hpp>
+#include <numkit/m_lang/parser.hpp>
 
 #include <gtest/gtest.h>
 #include <sstream>
@@ -17,17 +17,17 @@ using namespace numkit;
 
 namespace {
 
-keel::Array<MStatementFacts> factsOf(const std::string &src)
+keel::Array<m_lang::StatementFacts> factsOf(const std::string &src)
 {
-    Lexer lexer(src);
-    Parser p(lexer.tokenize());
+    m_lang::Lexer lexer(src);
+    m_lang::Parser p(lexer.tokenize());
     auto prog = p.parse();
-    return computeStatementFacts(prog.get());
+    return m_lang::computeStatementFacts(prog.get());
 }
 
-keel::Array<StatementFacts> toEngineFacts(keel::ArrayRef<MStatementFacts> mf)
+keel::Array<StatementFacts> toEngineFacts(keel::ArrayRef<m_lang::StatementFacts> mf)
 {
-    auto rf = toReactiveFacts(mf);
+    auto rf = m_lang::toReactiveFacts(mf);
     keel::Array<StatementFacts> out;
     out.reserve(rf.size());
     for (const auto &r : rf) {
@@ -191,19 +191,19 @@ TEST(ElemRegions, LiteralExtractionForms)
     ASSERT_EQ(f.size(), 7u);
     ASSERT_NE(f[0].elemReads.get("C"), nullptr);
     EXPECT_TRUE(f[0].elemReads.get("C")->rects.size() == 1u);
-    MElemRegion r0 = f[0].elemReads.get("C")->rects[0];
+    m_lang::ElemRegion r0 = f[0].elemReads.get("C")->rects[0];
     EXPECT_FALSE(f[0].elemReads.get("C")->all);
     EXPECT_EQ(r0.r0, 5u); EXPECT_EQ(r0.r1, 5u);
     EXPECT_EQ(r0.c0, 2u); EXPECT_EQ(r0.c1, 2u);
     ASSERT_NE(f[1].elemReads.get("C"), nullptr);
-    MElemRegion r1 = f[1].elemReads.get("C")->rects[0];
+    m_lang::ElemRegion r1 = f[1].elemReads.get("C")->rects[0];
     EXPECT_EQ(r1.r0, 1u); EXPECT_EQ(r1.r1, 5u);
     EXPECT_EQ(r1.c0, 3u); EXPECT_EQ(r1.c1, 3u);
     ASSERT_NE(f[2].elemReads.get("C"), nullptr);
-    MElemRegion r2 = f[2].elemReads.get("C")->rects[0];
+    m_lang::ElemRegion r2 = f[2].elemReads.get("C")->rects[0];
     EXPECT_EQ(r2.r1, 9u);
     ASSERT_NE(f[3].elemReads.get("C"), nullptr);
-    MElemRegion r3 = f[3].elemReads.get("C")->rects[0];
+    m_lang::ElemRegion r3 = f[3].elemReads.get("C")->rects[0];
     EXPECT_EQ(r3.r1, (keel::usize)-1);
     EXPECT_EQ(r3.c0, 2u);
     EXPECT_FALSE(f[4].elemReads.contains("C"));
@@ -218,7 +218,7 @@ TEST(ElemRegions, MergeWriteRecordsWriteRegionOnly)
     ASSERT_EQ(f.size(), 1u);
     ASSERT_NE(f[0].elemWrites.get("C"), nullptr);
     EXPECT_FALSE(f[0].elemWrites.get("C")->all);
-    MElemRegion w = f[0].elemWrites.get("C")->rects[0];
+    m_lang::ElemRegion w = f[0].elemWrites.get("C")->rects[0];
     EXPECT_EQ(w.r0, 5u); EXPECT_EQ(w.c0, 2u);
     EXPECT_FALSE(f[0].elemReads.contains("C"));
     EXPECT_TRUE(f[0].lhsMergeBases.contains("C"));
@@ -277,10 +277,10 @@ TEST(DepGraph, BareCallChainsThroughFigureState)
         "title('envelope');\n"
         "grid on;\n");
     ASSERT_EQ(f.size(), 6u);
-    EXPECT_FALSE(f[0].reads.contains(kMFigureStateVar));
+    EXPECT_FALSE(f[0].reads.contains(m_lang::kFigureStateVar));
     for (keel::usize i = 1; i < 6; ++i) {
-        EXPECT_TRUE(f[i].reads.contains(kMFigureStateVar)) << "stmt " << i;
-        EXPECT_TRUE(f[i].writes.contains(kMFigureStateVar)) << "stmt " << i;
+        EXPECT_TRUE(f[i].reads.contains(m_lang::kFigureStateVar)) << "stmt " << i;
+        EXPECT_TRUE(f[i].writes.contains(m_lang::kFigureStateVar)) << "stmt " << i;
     }
 
     DependencyGraph g(toEngineFacts(f.as_ref()));

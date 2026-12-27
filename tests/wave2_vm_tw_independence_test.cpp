@@ -12,7 +12,7 @@
 
 #include "common/bytecode.hpp"
 #include "common/code_registry.hpp"
-#include "runtime/m_runtime.hpp"
+#include "runtime/runtime.hpp"
 
 #include <chrono>
 #include <filesystem>
@@ -22,9 +22,10 @@
 #include <thread>
 
 using namespace m_test;
+using namespace numkit::m_lang;
 
-static_assert(sizeof(numkit::Instruction) == 16, "Instruction must be 16 bytes");
-static_assert(numkit::kInvalidReg == 0xFFFF, "kInvalidReg must be 0xFFFF");
+static_assert(sizeof(numkit::m_lang::Instruction) == 16, "Instruction must be 16 bytes");
+static_assert(numkit::m_lang::kInvalidReg == 0xFFFF, "kInvalidReg must be 0xFFFF");
 
 class Wave2VmTwIndependenceTest : public DualEngineTest {};
 
@@ -54,8 +55,8 @@ TEST_P(Wave2VmTwIndependenceTest, Over350LocalRegistersNativeExecution)
     eval(fn.str());
 
     if (GetParam() == BackendParam::VM) {
-        ASSERT_NE(mRuntime(engine).codeReg.get(), nullptr);
-        const BytecodeChunk *chunk = mRuntime(engine).codeReg->find("big_locals_fn");
+        ASSERT_NE(runtime(engine).codeReg.get(), nullptr);
+        const BytecodeChunk *chunk = runtime(engine).codeReg->find("big_locals_fn");
         ASSERT_NE(chunk, nullptr);
         EXPECT_GT(chunk->numRegisters, 350u);
     }

@@ -1,5 +1,5 @@
 // apps/numkit/nk_ui_native.hpp
-// Native GuiKit implementation of numkit::NkUiHost for `numkit app.nk` and headless TestDriver tests.
+// Native GuiKit implementation of numkit::nk_lang::UiHost for `numkit app.nk` and headless TestDriver tests.
 #pragma once
 
 #include <guikit/context.hpp>
@@ -10,7 +10,7 @@
 #include <keel/function_ref.h>
 #include <keel/hash_map.h>
 #include <keel/string.h>
-#include <numkit/nk_lang/nk_ui_host.hpp>
+#include <numkit/nk_lang/ui_host.hpp>
 
 namespace guikit {
 class MainWindow;
@@ -19,7 +19,7 @@ class TabBarScope;
 
 namespace numkit::cli {
 
-class NativeGuiKitUiHost final : public numkit::NkUiHost
+class NativeGuiKitUiHost final : public numkit::nk_lang::UiHost
 {
 public:
     NativeGuiKitUiHost() = default;
@@ -35,19 +35,19 @@ public:
 
     void renderFrame(guikit::Context &ui, keel::FunctionRef<void()> viewPass);
 
-    void run(const NkUiRunOpts &opts, keel::FunctionRef<void()> viewPass) override;
+    void run(const nk_lang::UiRunOpts &opts, keel::FunctionRef<void()> viewPass) override;
     void wake() noexcept override;
     void toast(keel::StringRef message, keel::StringRef variant) override;
 
-    void card(keel::u64 siteId, const NkUiBoxOpts &opts, keel::FunctionRef<void()> body) override;
-    void row(keel::u64 siteId, const NkUiBoxOpts &opts, keel::FunctionRef<void()> body) override;
-    void column(keel::u64 siteId, const NkUiBoxOpts &opts, keel::FunctionRef<void()> body) override;
+    void card(keel::u64 siteId, const nk_lang::UiBoxOpts &opts, keel::FunctionRef<void()> body) override;
+    void row(keel::u64 siteId, const nk_lang::UiBoxOpts &opts, keel::FunctionRef<void()> body) override;
+    void column(keel::u64 siteId, const nk_lang::UiBoxOpts &opts, keel::FunctionRef<void()> body) override;
     void splitView(keel::u64 siteId, keel::f64 ratio, bool vertical, keel::FunctionRef<void()> body) override;
     void tabBar(keel::u64 siteId, keel::FunctionRef<void()> body) override;
     void tab(keel::u64 siteId, keel::StringRef title, keel::FunctionRef<void()> body) override;
     void modal(keel::u64 siteId, keel::StringRef title,
                keel::FunctionRef<void()> onClose, keel::FunctionRef<void()> body) override;
-    void scrollArea(keel::u64 siteId, const NkUiBoxOpts &opts, keel::FunctionRef<void()> body) override;
+    void scrollArea(keel::u64 siteId, const nk_lang::UiBoxOpts &opts, keel::FunctionRef<void()> body) override;
 
     void heading(keel::u64 siteId, keel::StringRef text, keel::i64 level) override;
     void label(keel::u64 siteId, keel::StringRef text) override;
@@ -66,7 +66,7 @@ public:
                               keel::ArrayRef<keel::String> items,
                               keel::StringRef placeholder) override;
     void canvasWidget(keel::u64 siteId, keel::f64 width, keel::f64 height,
-                      keel::FunctionRef<void(NkUiCanvas &, const NkUiRect &)> draw) override;
+                      keel::FunctionRef<void(nk_lang::UiCanvas &, const nk_lang::UiRect &)> draw) override;
 
     void invokeCanvasDraw(keel::usize idx, guikit::ICanvas &canvas, guikit::Rect bounds);
 
@@ -82,7 +82,7 @@ private:
     struct RecCanvasCmd
     {
         RecCanvasCmdKind kind = RecCanvasCmdKind::FillRect;
-        NkUiRect rect{};
+        nk_lang::UiRect rect{};
         keel::f64 radius = 0.0;
         keel::f64 minY = 0.0;
         keel::f64 maxY = 1.0;
@@ -112,7 +112,7 @@ private:
     bool skipCanvasCallbacks_ = false;
     keel::Array<RecCanvasCmd> recordedCmds_;
     keel::Array<CanvasSlice> frameCanvases_;
-    keel::HashMap<keel::u64, NkUiRect> canvasSizes_;
+    keel::HashMap<keel::u64, nk_lang::UiRect> canvasSizes_;
     keel::Array<guikit::TabBarScope *> tabBarStack_;
     keel::HashMap<keel::u64, keel::f32> splitRatios_;
     keel::HashMap<keel::u64, bool> modalOpen_;

@@ -417,7 +417,7 @@ namespace numkit {
 void installTreeFusion(Engine &engine)
 {
     numkit::m_lang::setTreeFusion(engine, 
-        [](const ASTNode *node) { return tree_fusion_detail::matchTreeExpr(node); },
+        [](const m_lang::ASTNode *node) { return tree_fusion_detail::matchTreeExpr(node); },
         [](keel::usize planId, const Value *operands, keel::usize nOperands,
            Value &out, keel::Allocator *mr) {
             return tree_fusion_detail::execTreePlan(planId, operands, nOperands, out, mr);

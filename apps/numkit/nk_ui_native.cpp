@@ -1,5 +1,5 @@
 // apps/numkit/nk_ui_native.cpp
-// Native GuiKit implementation of numkit::NkUiHost with 0-lag immediate settle pass (§13.1).
+// Native GuiKit implementation of numkit::nk_lang::UiHost with 0-lag immediate settle pass (§13.1).
 #include "nk_ui_native.hpp"
 
 #include <guikit/actions/button.hpp>
@@ -78,26 +78,26 @@ guikit::Color colorFromRgba(keel::u32 rgba) noexcept
     return guikit::Color::Hex(rgba, true);
 }
 
-class GuiKitCanvasAdapter final : public numkit::NkUiCanvas
+class GuiKitCanvasAdapter final : public numkit::nk_lang::UiCanvas
 {
 public:
     explicit GuiKitCanvasAdapter(guikit::ICanvas &canvas) noexcept : c_(canvas) {}
 
-    void fillRect(const NkUiRect &rect, keel::u32 rgba) override
+    void fillRect(const nk_lang::UiRect &rect, keel::u32 rgba) override
     {
         c_.DrawRect({keel::as<keel::f32>(rect.x), keel::as<keel::f32>(rect.y),
                      keel::as<keel::f32>(rect.w), keel::as<keel::f32>(rect.h)},
                     colorFromRgba(rgba));
     }
 
-    void fillRoundedRect(const NkUiRect &rect, keel::f64 radius, keel::u32 rgba) override
+    void fillRoundedRect(const nk_lang::UiRect &rect, keel::f64 radius, keel::u32 rgba) override
     {
         c_.DrawRoundRect({keel::as<keel::f32>(rect.x), keel::as<keel::f32>(rect.y),
                           keel::as<keel::f32>(rect.w), keel::as<keel::f32>(rect.h)},
                          keel::as<keel::f32>(radius), colorFromRgba(rgba));
     }
 
-    void strokePolyline(const NkUiRect &rect, keel::ArrayRef<keel::f64> samples,
+    void strokePolyline(const nk_lang::UiRect &rect, keel::ArrayRef<keel::f64> samples,
                         keel::i64 gridDivs, keel::f64 minY, keel::f64 maxY,
                         keel::u32 rgba, keel::f64 lineWidth) override
     {
@@ -135,7 +135,7 @@ public:
         c_.PopClip();
     }
 
-    void drawText(const NkUiRect &rect, keel::StringRef text, keel::u32 rgba,
+    void drawText(const nk_lang::UiRect &rect, keel::StringRef text, keel::u32 rgba,
                   keel::f64 fontSize, keel::StringRef align) override
     {
         keel::f32 ax = 0.0f;
@@ -188,7 +188,7 @@ void NativeGuiKitUiHost::invokeCanvasDraw(keel::usize idx, guikit::ICanvas &canv
     const keel::f64 bw = keel::as<keel::f64>(bounds.w);
     const keel::f64 bh = keel::as<keel::f64>(bounds.h);
     if (bw > 1.0 && bh > 1.0) {
-        canvasSizes_.put(sl.siteId, NkUiRect{0.0, 0.0, bw, bh});
+        canvasSizes_.put(sl.siteId, nk_lang::UiRect{0.0, 0.0, bw, bh});
     }
     const keel::f64 sx = (sl.virtW > 0.0) ? (bw / sl.virtW) : 1.0;
     const keel::f64 sy = (sl.virtH > 0.0) ? (bh / sl.virtH) : 1.0;
@@ -197,7 +197,7 @@ void NativeGuiKitUiHost::invokeCanvasDraw(keel::usize idx, guikit::ICanvas &canv
     GuiKitCanvasAdapter adapter(canvas);
     for (keel::usize i = sl.begin; i < sl.end && i < recordedCmds_.size(); ++i) {
         const RecCanvasCmd &cmd = recordedCmds_[i];
-        const NkUiRect mapped{
+        const nk_lang::UiRect mapped{
             bx + cmd.rect.x * sx,
             by + cmd.rect.y * sy,
             cmd.rect.w * sx,
@@ -262,7 +262,7 @@ void NativeGuiKitUiHost::renderFrame(guikit::Context &ui, keel::FunctionRef<void
     ui_ = nullptr;
 }
 
-void NativeGuiKitUiHost::run(const NkUiRunOpts &opts, keel::FunctionRef<void()> viewPass)
+void NativeGuiKitUiHost::run(const nk_lang::UiRunOpts &opts, keel::FunctionRef<void()> viewPass)
 {
     if (headlessDriver_) {
         guikit::TestDriver &drv = *headlessDriver_;
@@ -321,7 +321,7 @@ void NativeGuiKitUiHost::toast(keel::StringRef message, keel::StringRef variant)
     guikit::ShowToast(*ui_, {.message = ui_->AllocText(message), .variant = mapVariant(variant)});
 }
 
-void NativeGuiKitUiHost::card(keel::u64 siteId, const NkUiBoxOpts &opts, keel::FunctionRef<void()> body)
+void NativeGuiKitUiHost::card(keel::u64 siteId, const nk_lang::UiBoxOpts &opts, keel::FunctionRef<void()> body)
 {
     if (!ui_) return;
     auto id = ui_->IdScope(siteId);
@@ -338,7 +338,7 @@ void NativeGuiKitUiHost::card(keel::u64 siteId, const NkUiBoxOpts &opts, keel::F
     if (auto scope = guikit::Card(*ui_, co)) body();
 }
 
-void NativeGuiKitUiHost::row(keel::u64 siteId, const NkUiBoxOpts &opts, keel::FunctionRef<void()> body)
+void NativeGuiKitUiHost::row(keel::u64 siteId, const nk_lang::UiBoxOpts &opts, keel::FunctionRef<void()> body)
 {
     if (!ui_) return;
     auto id = ui_->IdScope(siteId);
@@ -350,7 +350,7 @@ void NativeGuiKitUiHost::row(keel::u64 siteId, const NkUiBoxOpts &opts, keel::Fu
     if (auto scope = guikit::Row(*ui_, ro)) body();
 }
 
-void NativeGuiKitUiHost::column(keel::u64 siteId, const NkUiBoxOpts &opts, keel::FunctionRef<void()> body)
+void NativeGuiKitUiHost::column(keel::u64 siteId, const nk_lang::UiBoxOpts &opts, keel::FunctionRef<void()> body)
 {
     if (!ui_) return;
     auto id = ui_->IdScope(siteId);
@@ -418,7 +418,7 @@ void NativeGuiKitUiHost::modal(keel::u64 siteId, keel::StringRef title,
     }
 }
 
-void NativeGuiKitUiHost::scrollArea(keel::u64 siteId, const NkUiBoxOpts &opts, keel::FunctionRef<void()> body)
+void NativeGuiKitUiHost::scrollArea(keel::u64 siteId, const nk_lang::UiBoxOpts &opts, keel::FunctionRef<void()> body)
 {
     if (!ui_) return;
     auto id = ui_->IdScope(siteId);
@@ -537,7 +537,7 @@ bool NativeGuiKitUiHost::select(keel::u64 siteId, keel::i64 &ioIndex1,
 }
 
 void NativeGuiKitUiHost::canvasWidget(keel::u64 siteId, keel::f64 width, keel::f64 height,
-                                      keel::FunctionRef<void(NkUiCanvas &, const NkUiRect &)> draw)
+                                      keel::FunctionRef<void(nk_lang::UiCanvas &, const nk_lang::UiRect &)> draw)
 {
     if (!ui_) return;
     auto id = ui_->IdScope(siteId);
@@ -548,18 +548,18 @@ void NativeGuiKitUiHost::canvasWidget(keel::u64 siteId, keel::f64 width, keel::f
                          height >= 0.0 ? keel::as<keel::f32>(height) : 180.0f};
     keel::f64 virtW = (width > 0.0) ? width : 640.0;
     keel::f64 virtH = (height > 0.0) ? height : 180.0;
-    if (const NkUiRect *cached = canvasSizes_.get(siteId)) {
+    if (const nk_lang::UiRect *cached = canvasSizes_.get(siteId)) {
         if (cached->w > 1.0 && cached->h > 1.0) {
             virtW = cached->w;
             virtH = cached->h;
         }
     }
-    struct NativeCanvasRecorder final : public NkUiCanvas
+    struct NativeCanvasRecorder final : public nk_lang::UiCanvas
     {
         keel::Array<RecCanvasCmd> &out;
         explicit NativeCanvasRecorder(keel::Array<RecCanvasCmd> &cmds) noexcept : out(cmds) {}
 
-        void fillRect(const NkUiRect &rect, keel::u32 rgba) override
+        void fillRect(const nk_lang::UiRect &rect, keel::u32 rgba) override
         {
             RecCanvasCmd cmd{};
             cmd.kind = RecCanvasCmdKind::FillRect;
@@ -568,7 +568,7 @@ void NativeGuiKitUiHost::canvasWidget(keel::u64 siteId, keel::f64 width, keel::f
             out.push_back(keel::move(cmd));
         }
 
-        void fillRoundedRect(const NkUiRect &rect, keel::f64 radius, keel::u32 rgba) override
+        void fillRoundedRect(const nk_lang::UiRect &rect, keel::f64 radius, keel::u32 rgba) override
         {
             RecCanvasCmd cmd{};
             cmd.kind = RecCanvasCmdKind::FillRoundRect;
@@ -578,7 +578,7 @@ void NativeGuiKitUiHost::canvasWidget(keel::u64 siteId, keel::f64 width, keel::f
             out.push_back(keel::move(cmd));
         }
 
-        void strokePolyline(const NkUiRect &rect, keel::ArrayRef<keel::f64> samples,
+        void strokePolyline(const nk_lang::UiRect &rect, keel::ArrayRef<keel::f64> samples,
                             keel::i64 gridDivs, keel::f64 minY, keel::f64 maxY,
                             keel::u32 rgba, keel::f64 lineWidth) override
         {
@@ -597,7 +597,7 @@ void NativeGuiKitUiHost::canvasWidget(keel::u64 siteId, keel::f64 width, keel::f
             out.push_back(keel::move(cmd));
         }
 
-        void drawText(const NkUiRect &rect, keel::StringRef text, keel::u32 rgba,
+        void drawText(const nk_lang::UiRect &rect, keel::StringRef text, keel::u32 rgba,
                       keel::f64 fontSize, keel::StringRef align) override
         {
             RecCanvasCmd cmd{};
@@ -613,7 +613,7 @@ void NativeGuiKitUiHost::canvasWidget(keel::u64 siteId, keel::f64 width, keel::f
     const keel::usize begin = recordedCmds_.size();
     if (!skipCanvasCallbacks_ && draw) {
         NativeCanvasRecorder rec(recordedCmds_);
-        draw(rec, NkUiRect{0.0, 0.0, virtW, virtH});
+        draw(rec, nk_lang::UiRect{0.0, 0.0, virtW, virtH});
     }
     const keel::usize end = recordedCmds_.size();
     const keel::usize idx = frameCanvases_.size();
@@ -625,7 +625,7 @@ void NativeGuiKitUiHost::canvasWidget(keel::u64 siteId, keel::f64 width, keel::f
 
 namespace numkit {
 
-void runWithNativeGuiKitUiHost(keel::FunctionRef<void(NkUiHost &)> fn)
+void runWithNativeGuiKitUiHost(keel::FunctionRef<void(nk_lang::UiHost &)> fn)
 {
     cli::NativeGuiKitUiHost host;
     fn(host);

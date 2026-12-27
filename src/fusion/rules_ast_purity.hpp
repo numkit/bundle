@@ -6,9 +6,19 @@
 #include <keel/array.h>
 #include <keel/core.h>
 #include <keel/optional.h>
-#include <numkit/m_lang/m_ast.hpp>
+#include <numkit/m_lang/ast.hpp>
+#include <numkit/m_lang/fusion_rule.hpp>
+#include <numkit/m_lang/lang.hpp>
 
 namespace numkit::fusion_detail {
+
+using m_lang::ASTNode;
+using m_lang::NodeType;
+using m_lang::FusionRule;
+using m_lang::TreeFusionMatch;
+using m_lang::isBuiltinConstant;
+using m_lang::isPseudoVar;
+using m_lang::isBuiltinName;
 
 // A leaf whose re-evaluation is free and side-effect-free, so that a declined
 // kernel can fall back to the normal per-op path without re-running effects.

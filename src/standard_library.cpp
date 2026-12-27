@@ -12,9 +12,9 @@
 #include <numkit/hdf5.hpp>
 #include <numkit/io.hpp>
 #include <numkit/linalg.hpp>
-#include <numkit/m_lang/m_lang.hpp>
+#include <numkit/m_lang/lang.hpp>
 #include <numkit/math.hpp>
-#include <numkit/nk_lang/nk_lang.hpp>
+#include <numkit/nk_lang/lang.hpp>
 #include <numkit/ode.hpp>
 #include <numkit/optim.hpp>
 #include <numkit/pkg.hpp>
@@ -30,7 +30,7 @@ void StandardLibrary::install(Engine &engine)
 {
     m_lang::install(engine);
     nk_lang::install(engine);
-    installLanguageRuntime(engine);
+    m_lang::installLanguageRuntime(engine);
     crypto::install(engine);
     str::install(engine);
     time::install(engine);

@@ -5,10 +5,10 @@
 #include <keel/string.h>
 #include <numkit/engine/debug_session.hpp>
 #include <numkit/engine/engine.hpp>
-#include <numkit/m_lang/m_lang.hpp>
-#include <numkit/nk_lang/nk_lang.hpp>
-#include <numkit/nk_lang/nk_resolver.hpp>
-#include <numkit/nk_lang/nk_runtime.hpp>
+#include <numkit/m_lang/lang.hpp>
+#include <numkit/nk_lang/lang.hpp>
+#include <numkit/nk_lang/resolver.hpp>
+#include <numkit/nk_lang/runtime.hpp>
 
 namespace {
 
@@ -24,20 +24,20 @@ TEST(NkInteropDebugTest, NkCallsMFunctionAndRejectsNone)
             y = [x(1) + s, x(2) + s, x(3) + s];
         end
     )");
-    NkVirtualSourceMap vfs;
+    nk_lang::VirtualSourceMap vfs;
     vfs.add("nk_add_scale.m", "function y = nk_add_scale(x, s)\ny = [x(1) + s, x(2) + s, x(3) + s];\nend\n");
     vfs.add("entry.nk", R"(
         addScale = use("./nk_add_scale");
         v = addScale([1.0, 2.0, 3.0], i64(10));
         print(v[1], v[3]);
     )");
-    NkExecOptions opts;
+    nk_lang::ExecOptions opts;
     opts.entryVirtualPath = keel::String::from("entry.nk");
     opts.virtualFiles = &vfs;
 
     keel::String out;
     auto prev = eng.swapOutputFunc([&out](keel::StringRef s) { out.append(s); });
-    auto r = evalNkSourceSafe(eng, *vfs.find("entry.nk"), opts);
+    auto r = nk_lang::evalSourceSafe(eng, *vfs.find("entry.nk"), opts);
     eng.setOutputFunc(keel::move(prev));
     ASSERT_TRUE(r.ok) << r.errorMessage.c_str();
     EXPECT_EQ(out, "11 13\n");
@@ -48,7 +48,7 @@ TEST(NkInteropDebugTest, NkCallsMFunctionAndRejectsNone)
         v = addScale(x, 1.0);
     )");
     opts.entryVirtualPath = keel::String::from("bad.nk");
-    auto bad = evalNkSourceSafe(eng, *vfs.find("bad.nk"), opts);
+    auto bad = nk_lang::evalSourceSafe(eng, *vfs.find("bad.nk"), opts);
     EXPECT_FALSE(bad.ok);
     EXPECT_EQ(bad.errorId, "nk:unexpected_none");
 }
@@ -109,7 +109,7 @@ TEST(NkInteropDebugTest, MStructCoercesToTypedNkStruct)
             c.maxHz = 500;
         end
     )");
-    NkVirtualSourceMap vfs;
+    nk_lang::VirtualSourceMap vfs;
     vfs.add("nk_get_cfg.m", "function c = nk_get_cfg()\nc.minHz = 10;\nc.maxHz = 500;\nend\n");
     vfs.add("entry.nk", R"(
         Cfg = struct { minHz: f64; maxHz: f64; };
@@ -117,13 +117,13 @@ TEST(NkInteropDebugTest, MStructCoercesToTypedNkStruct)
         cfg: Cfg = getCfg();
         print(isa<Cfg>(cfg), cfg.minHz, cfg.maxHz);
     )");
-    NkExecOptions opts;
+    nk_lang::ExecOptions opts;
     opts.entryVirtualPath = keel::String::from("entry.nk");
     opts.virtualFiles = &vfs;
 
     keel::String out;
     auto prev = eng.swapOutputFunc([&out](keel::StringRef s) { out.append(s); });
-    auto r = evalNkSourceSafe(eng, *vfs.find("entry.nk"), opts);
+    auto r = nk_lang::evalSourceSafe(eng, *vfs.find("entry.nk"), opts);
     eng.setOutputFunc(keel::move(prev));
     ASSERT_TRUE(r.ok) << r.errorMessage.c_str();
     EXPECT_STREQ(out.c_str(), "true 10 500\n");

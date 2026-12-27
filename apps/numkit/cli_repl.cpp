@@ -10,14 +10,14 @@
 #include <keel/string.h>
 #include <keel/utf8.h>
 #include <numkit/bundle/standard_engine.hpp>
-#include <numkit/m_lang/m_lexer.hpp>
-#include <numkit/m_lang/m_parser.hpp>
+#include <numkit/m_lang/lexer.hpp>
+#include <numkit/m_lang/parser.hpp>
 #ifdef NUMKIT_CLI_WITH_GRAPHICS
 #include <numkit/graphics/library.hpp>
 #endif
 #ifdef NUMKIT_CLI_WITH_GUIKIT
 #include "nk_ui_native.hpp"
-#include <numkit/nk_lang/nk_ui_host.hpp>
+#include <numkit/nk_lang/ui_host.hpp>
 #endif
 #include <numkit/sys/env.hpp>
 #ifdef NUMKIT_CLI_WITH_JIT
@@ -113,39 +113,39 @@ bool isIncompleteInput(keel::StringRef src)
     keel::i32 bracket = 0;
     keel::i32 blockOpen = 0;
     try {
-        Lexer lex(src);
+        m_lang::Lexer lex(src);
         const auto toks = lex.tokenize();
         bool prevWasDot = false;
         for (const auto &t : toks) {
-            if (t.type == TokenType::COMMENT)
+            if (t.type == m_lang::TokenType::COMMENT)
                 continue;
             switch (t.type) {
-            case TokenType::LPAREN:
-            case TokenType::LBRACKET:
-            case TokenType::LBRACE:
+            case m_lang::TokenType::LPAREN:
+            case m_lang::TokenType::LBRACKET:
+            case m_lang::TokenType::LBRACE:
                 ++bracket;
                 break;
-            case TokenType::RPAREN:
-            case TokenType::RBRACKET:
-            case TokenType::RBRACE:
+            case m_lang::TokenType::RPAREN:
+            case m_lang::TokenType::RBRACKET:
+            case m_lang::TokenType::RBRACE:
                 if (bracket > 0)
                     --bracket;
                 break;
-            case TokenType::KW_IF:
-            case TokenType::KW_FOR:
-            case TokenType::KW_WHILE:
-            case TokenType::KW_FUNCTION:
-            case TokenType::KW_SWITCH:
-            case TokenType::KW_TRY:
-            case TokenType::KW_CLASSDEF:
+            case m_lang::TokenType::KW_IF:
+            case m_lang::TokenType::KW_FOR:
+            case m_lang::TokenType::KW_WHILE:
+            case m_lang::TokenType::KW_FUNCTION:
+            case m_lang::TokenType::KW_SWITCH:
+            case m_lang::TokenType::KW_TRY:
+            case m_lang::TokenType::KW_CLASSDEF:
                 if (bracket == 0 && !prevWasDot)
                     ++blockOpen;
                 break;
-            case TokenType::KW_END:
+            case m_lang::TokenType::KW_END:
                 if (bracket == 0 && !prevWasDot && blockOpen > 0)
                     --blockOpen;
                 break;
-            case TokenType::IDENTIFIER:
+            case m_lang::TokenType::IDENTIFIER:
                 if (bracket == 0 && !prevWasDot) {
                     if (t.value == "spmd") {
                         ++blockOpen;
@@ -159,7 +159,7 @@ bool isIncompleteInput(keel::StringRef src)
             default:
                 break;
             }
-            prevWasDot = (t.type == TokenType::DOT);
+            prevWasDot = (t.type == m_lang::TokenType::DOT);
         }
     } catch (...) {
         return false;
@@ -250,10 +250,10 @@ void maybeAttachCliJit(Engine &engine)
     const keel::String jitEnv = numkit::sys::envGet("NUMKIT_JIT");
     if (jitEnv == "0" || jitEnv == "off" || jitEnv == "false")
         return;
-    numkit::codegen::jit::JitOptions opts;
+    numkit::m_lang::codegen::jit::JitOptions opts;
     if (jitEnv == "eager" || jitEnv == "1")
         opts.hotThreshold = 1;
-    numkit::codegen::jit::JitSession session(keel::move(opts));
+    numkit::m_lang::codegen::jit::JitSession session(keel::move(opts));
     session.attachToEngine(engine);
 #else
     (void)engine;
@@ -267,7 +267,7 @@ void prepareCliEngine(Engine &engine, bool interactive)
 #endif
 #ifdef NUMKIT_CLI_WITH_GUIKIT
     static numkit::cli::NativeGuiKitUiHost gCliUiHost;
-    numkit::setNkUiHost(engine, &gCliUiHost);
+    numkit::nk_lang::setUiHost(engine, &gCliUiHost);
 #endif
     maybeAttachCliJit(engine);
     installCliOutputHandler(engine, interactive);

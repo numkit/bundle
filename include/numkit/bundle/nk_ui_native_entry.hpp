@@ -3,7 +3,7 @@
 // Engine-free entry point launching a native GuiKit window backing numkit::NkUiHost.
 
 #include <keel/function_ref.h>
-#include <numkit/engine/nk_ui_host.hpp>
+#include <numkit/nk_lang/nk_ui_host.hpp>
 
 namespace numkit {
 

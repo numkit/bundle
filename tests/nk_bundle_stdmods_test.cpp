@@ -4,7 +4,7 @@
 
 #include <keel/string.h>
 #include <numkit/bundle/standard_engine.hpp>
-#include <numkit/engine/nk_runtime.hpp>
+#include <numkit/nk_lang/nk_runtime.hpp>
 #include <numkit/value/fn_handle.hpp>
 
 namespace {

@@ -8,7 +8,7 @@
 #include <keel/string.h>
 #include <guikit/testing/test_driver.hpp>
 #include <numkit/bundle/standard_engine.hpp>
-#include <numkit/engine/nk_runtime.hpp>
+#include <numkit/nk_lang/nk_runtime.hpp>
 #include "nk_ui_native.hpp"
 
 namespace {

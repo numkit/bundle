@@ -10,18 +10,18 @@
 #include <keel/string.h>
 #include <keel/utf8.h>
 #include <numkit/bundle/standard_engine.hpp>
-#include <numkit/engine/m_lexer.hpp>
-#include <numkit/engine/m_parser.hpp>
+#include <numkit/m_lang/m_lexer.hpp>
+#include <numkit/m_lang/m_parser.hpp>
 #ifdef NUMKIT_CLI_WITH_GRAPHICS
 #include <numkit/graphics/library.hpp>
 #endif
 #ifdef NUMKIT_CLI_WITH_GUIKIT
 #include "nk_ui_native.hpp"
-#include <numkit/engine/nk_ui_host.hpp>
+#include <numkit/nk_lang/nk_ui_host.hpp>
 #endif
 #include <numkit/sys/env.hpp>
 #ifdef NUMKIT_CLI_WITH_JIT
-#include <numkit/codegen/jit.hpp>
+#include <numkit/m_lang/codegen/jit.hpp>
 #endif
 
 namespace numkit::cli {

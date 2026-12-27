@@ -227,9 +227,18 @@ if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/modules/crypto/CMakeLists.txt")
 endif()
 
 # ---------------------------------------------------------------------------
-# 2. Pure L2 Engine, Pkg, L3 Bundle Composition, C-ABI & CLI
+# 2. Pure L1 Engine, Codegen Core, L2 Language Modules (m_lang, nk_lang), Pkg, L3 Bundle
 # ---------------------------------------------------------------------------
 add_subdirectory(modules/engine)
+
+if(NUMKIT_BUILD_CODEGEN AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/modules/codegen/CMakeLists.txt")
+    add_subdirectory(modules/codegen)
+endif()
+
+set(NUMKIT_M_LANG_BUILD_CODEGEN ${NUMKIT_BUILD_CODEGEN} CACHE BOOL "" FORCE)
+set(NUMKIT_NK_LANG_BUILD_CODEGEN ${NUMKIT_BUILD_CODEGEN} CACHE BOOL "" FORCE)
+add_subdirectory(modules/m_lang)
+add_subdirectory(modules/nk_lang)
 
 if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/modules/pkg/CMakeLists.txt")
     add_subdirectory(modules/pkg)
@@ -251,6 +260,8 @@ target_include_directories(numkit
 target_link_libraries(numkit
     PUBLIC
         numkit_engine
+        numkit_m_lang
+        numkit_nk_lang
         numkit_crypto
         numkit_str
         numkit_time
@@ -328,12 +339,25 @@ if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/modules/ide_worker/CMakeLists.txt")
 endif()
 
 # ---------------------------------------------------------------------------
-# 2b. AOT C++ Transpiler & Static Type Inference (numkit/codegen)
+# 2b. Unified Multi-Language AOT Transpiler CLI (numkit_codegen)
 # ---------------------------------------------------------------------------
-if(NUMKIT_BUILD_CODEGEN AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/modules/codegen/CMakeLists.txt")
-    add_subdirectory(modules/codegen)
-    if(TARGET numkit_cli AND TARGET numkit_codegen_core)
-        target_link_libraries(numkit_cli PRIVATE numkit_codegen_core)
+if(NUMKIT_BUILD_CODEGEN AND TARGET numkit_codegen_core AND NOT EMSCRIPTEN)
+    add_executable(numkit_codegen apps/numkit_codegen/main.cpp)
+    set_target_properties(numkit_codegen PROPERTIES
+        ARCHIVE_OUTPUT_NAME numkit_codegen_cli
+    )
+    target_link_libraries(numkit_codegen PRIVATE
+        numkit
+        numkit_codegen_core
+        numkit_m_lang_codegen
+        numkit_nk_lang_codegen
+    )
+    if(TARGET numkit_cli)
+        target_link_libraries(numkit_cli PRIVATE
+            numkit_codegen_core
+            numkit_m_lang_codegen
+            numkit_nk_lang_codegen
+        )
         target_compile_definitions(numkit_cli PRIVATE NUMKIT_CLI_WITH_JIT=1)
     endif()
 endif()
@@ -357,6 +381,7 @@ if(TARGET guikit::core AND NOT TARGET numkit_ui_native)
     target_link_libraries(numkit_ui_native
         PUBLIC
             numkit_engine
+            numkit_nk_lang
             guikit::core
     )
     if(TARGET guikit::text)
@@ -598,6 +623,10 @@ if(COMMAND keel_enforce_guidelines)
         "numkit_crypto:modules/crypto/include"
         "numkit_pkg:modules/pkg/include"
         "numkit_engine:modules/engine/include"
+        "numkit_m_lang:modules/m_lang/include"
+        "numkit_m_lang_codegen:modules/m_lang/include"
+        "numkit_nk_lang:modules/nk_lang/include"
+        "numkit_nk_lang_codegen:modules/nk_lang/include"
         "numkit:include"
         "numkit_graphics:modules/graphics/include"
         "numkit_ide_worker:modules/ide_worker/include"
@@ -739,12 +768,15 @@ if(NUMKIT_BUILD_TESTS)
         tests/wave5_production_hardening_test.cpp
         tests/nk_bundle_stdmods_test.cpp
         tests/nk_stage2_ui_test.cpp
+        tests/nk_m_interop_test.cpp
+        tests/dep_graph_test.cpp
     )
     add_executable(numkit_bundle_test ${NUMKIT_BUNDLE_TEST_SOURCES})
     target_include_directories(numkit_bundle_test PRIVATE
         "${CMAKE_CURRENT_SOURCE_DIR}/tests/support"
-        "${CMAKE_CURRENT_SOURCE_DIR}/modules/engine/src"
         "${CMAKE_CURRENT_SOURCE_DIR}/apps/numkit"
+        "${CMAKE_CURRENT_SOURCE_DIR}/modules/engine/src"
+        "${CMAKE_CURRENT_SOURCE_DIR}/modules/m_lang/src"
     )
     target_compile_definitions(numkit_bundle_test PRIVATE NUMKIT_TEST_WITH_GRAPHICS=1)
     target_link_libraries(numkit_bundle_test PRIVATE numkit GTest::gtest)
@@ -780,6 +812,35 @@ if(NUMKIT_BUILD_TESTS)
         target_compile_options(numkit_c_test PRIVATE /W3 /MP /bigobj)
     endif()
     add_test(NAME numkit_c_test COMMAND numkit_c_test)
+
+    if(NUMKIT_BUILD_CODEGEN AND TARGET numkit_m_lang_codegen AND TARGET numkit_nk_lang_codegen)
+        add_executable(numkit_m_lang_codegen_e2e_test
+            modules/m_lang/tests/codegen/wave_c3_emitter_test.cpp
+            modules/m_lang/tests/sdk_e2e/aot_test.cpp
+            modules/m_lang/tests/sdk_e2e/driver_test.cpp
+            modules/m_lang/tests/sdk_e2e/tiered_test.cpp
+            modules/m_lang/tests/sdk_e2e/transfer_diff_test.cpp
+            modules/m_lang/tests/sdk_e2e/wave_c4_differential_e2e_test.cpp
+            modules/m_lang/tests/sdk_e2e/wave_c5_polish_test.cpp
+            tests/nk_m_aot_interop_test.cpp
+        )
+        target_include_directories(numkit_m_lang_codegen_e2e_test PRIVATE
+            "${CMAKE_CURRENT_SOURCE_DIR}/modules/m_lang/src"
+        )
+        target_link_libraries(numkit_m_lang_codegen_e2e_test PRIVATE
+            numkit
+            numkit_m_lang_codegen
+            numkit_nk_lang_codegen
+            GTest::gtest_main
+        )
+        if(TARGET numkit_stage_plugins)
+            add_dependencies(numkit_m_lang_codegen_e2e_test numkit_stage_plugins)
+        endif()
+        if(MSVC)
+            target_compile_options(numkit_m_lang_codegen_e2e_test PRIVATE /W3 /MP /bigobj)
+        endif()
+        add_test(NAME numkit_m_lang_codegen_e2e_test COMMAND numkit_m_lang_codegen_e2e_test)
+    endif()
 endif()
 
 # ---------------------------------------------------------------------------
@@ -789,6 +850,10 @@ set(_NUMKIT_INSTALL_STATIC_TARGETS "")
 foreach(_st_target
     numkit
     numkit_engine
+    numkit_m_lang
+    numkit_m_lang_codegen
+    numkit_nk_lang
+    numkit_nk_lang_codegen
     numkit_math
     numkit_linalg
     numkit_ode
@@ -893,6 +958,8 @@ foreach(_hdr_mod
     table
     crypto
     engine
+    m_lang
+    nk_lang
     pkg
     graphics
     ide_worker

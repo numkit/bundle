@@ -10,7 +10,7 @@
 #include <keel/function_ref.h>
 #include <keel/hash_map.h>
 #include <keel/string.h>
-#include <numkit/engine/nk_ui_host.hpp>
+#include <numkit/nk_lang/nk_ui_host.hpp>
 
 namespace guikit {
 class MainWindow;

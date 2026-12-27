@@ -653,7 +653,7 @@ def main(argv: list[str] | None = None) -> int:
             rel = path.relative_to(ROOT).as_posix()
             src = path.read_text(encoding="utf-8", errors="replace")
             clean = strip_non_code(src)
-            is_numkit_engine = rel.startswith("modules/engine/")
+            is_numkit_engine = rel.startswith(("modules/engine/", "modules/m_lang/", "modules/nk_lang/"))
             for m in RX_STL_INCLUDE.finditer(clean):
                 hdr = m.group(1).strip()
                 if hdr in FORBIDDEN_STL_HEADERS or (is_numkit_engine and hdr in {"exception", "initializer_list"}):

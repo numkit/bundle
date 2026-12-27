@@ -26,7 +26,11 @@
 #include <numkit/pkg.hpp>
 #endif
 #ifdef NUMKIT_CLI_WITH_JIT
-#include <numkit/codegen/driver.hpp>
+#include <numkit/bundle/standard_library.hpp>
+#include <numkit/codegen/lang_aot_backend.hpp>
+#include <numkit/m_lang/codegen/driver.hpp>
+#include <numkit/m_lang/codegen/rt_sdk.hpp>
+#include <numkit/nk_lang/codegen/nk_aot.hpp>
 #endif
 
 namespace {
@@ -91,6 +95,9 @@ keel::i32 runCodegenSubcommand(keel::StringRef argv0, keel::ArrayRef<keel::Strin
                                bool defaultBuild = false)
 {
 #ifdef NUMKIT_CLI_WITH_JIT
+    numkit::codegen::rt::setDefaultSdkEngineFactory(&numkit::makeStandardEngine);
+    numkit::m_lang::codegen::registerAotBackend();
+    numkit::nk_lang::codegen::registerAotBackend();
     keel::Array<keel::StringRef> refs;
     refs.reserve(args.size());
     for (const auto &a : args) refs.push_back(a.as_ref());

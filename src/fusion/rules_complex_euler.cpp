@@ -339,7 +339,7 @@ void registerFusionRulesComplexEuler(Engine &engine) {
                 keel::mem_zero(out.dataMut<keel::c64>(), targetD.numel() * sizeof(keel::c64));
             return true;
         };
-        engine.addFusionRule(keel::move(complexZeros));
+        numkit::m_lang::addFusionRule(engine, keel::move(complexZeros));
     }
     for (bool isSub : {false, true}) {
         FusionRule ewiseBlend;
@@ -485,7 +485,7 @@ void registerFusionRulesComplexEuler(Engine &engine) {
         realSumConjMul.name = "real_sum_conj_mul";
         realSumConjMul.match = matchRealSumConjMul;
         realSumConjMul.execute = execRealSumConjMul;
-        engine.addFusionRule(keel::move(realSumConjMul));
+        numkit::m_lang::addFusionRule(engine, keel::move(realSumConjMul));
     }
 }
 

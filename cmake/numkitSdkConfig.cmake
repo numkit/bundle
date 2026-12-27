@@ -225,6 +225,10 @@ if(_NUMKIT_SDK_LIB_VALUE
     # Import all installed NumKit L2/L3 static libraries
     foreach(_nk_lib
         numkit_pkg
+        numkit_nk_lang_codegen
+        numkit_m_lang_codegen
+        numkit_nk_lang
+        numkit_m_lang
         numkit_engine
         numkit_crypto
         numkit_table
@@ -241,6 +245,19 @@ if(_NUMKIT_SDK_LIB_VALUE
     )
         _numkit_sdk_import_static(${_nk_lib} ${_nk_lib})
     endforeach()
+
+    if(TARGET numkit_m_lang AND NOT TARGET numkit::m_lang)
+        add_library(numkit::m_lang ALIAS numkit_m_lang)
+    endif()
+    if(TARGET numkit_nk_lang AND NOT TARGET numkit::nk_lang)
+        add_library(numkit::nk_lang ALIAS numkit_nk_lang)
+    endif()
+    if(TARGET numkit_m_lang_codegen AND NOT TARGET numkit::m_lang_codegen)
+        add_library(numkit::m_lang_codegen ALIAS numkit_m_lang_codegen)
+    endif()
+    if(TARGET numkit_nk_lang_codegen AND NOT TARGET numkit::nk_lang_codegen)
+        add_library(numkit::nk_lang_codegen ALIAS numkit_nk_lang_codegen)
+    endif()
 
     if(TARGET numkit_math AND TARGET keel::linalg
        AND TARGET stem::poly AND TARGET stem::interp AND TARGET stem::quad
@@ -277,7 +294,7 @@ if(_NUMKIT_SDK_LIB_VALUE
     # Topological DAG order for full L3 bundle & hybrid SDK linking
     set(_NUMKIT_BUNDLE_LINK_LIBS "")
     foreach(_dag_dep
-        numkit_pkg numkit_engine numkit_crypto numkit_table numkit_time
+        numkit_pkg numkit_m_lang numkit_nk_lang numkit_engine numkit_crypto numkit_table numkit_time
         numkit_str numkit_hdf5 numkit_io numkit_dsp numkit_optim numkit_ode
         numkit_linalg numkit_math numkit_sys numkit_value
         stem::image stem::signal stem::optim stem::ode stem::stats

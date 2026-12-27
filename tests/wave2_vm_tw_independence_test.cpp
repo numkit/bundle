@@ -12,7 +12,7 @@
 
 #include "common/bytecode.hpp"
 #include "common/code_registry.hpp"
-#include "engine/engine_impl.hpp"
+#include "runtime/m_runtime.hpp"
 
 #include <chrono>
 #include <filesystem>
@@ -54,8 +54,8 @@ TEST_P(Wave2VmTwIndependenceTest, Over350LocalRegistersNativeExecution)
     eval(fn.str());
 
     if (GetParam() == BackendParam::VM) {
-        ASSERT_NE(engineImpl(engine).codeReg.get(), nullptr);
-        const BytecodeChunk *chunk = engineImpl(engine).codeReg->find("big_locals_fn");
+        ASSERT_NE(mRuntime(engine).codeReg.get(), nullptr);
+        const BytecodeChunk *chunk = mRuntime(engine).codeReg->find("big_locals_fn");
         ASSERT_NE(chunk, nullptr);
         EXPECT_GT(chunk->numRegisters, 350u);
     }
@@ -446,7 +446,7 @@ y = a + 1000;
 function z = extra_step(b)
 z = b * 3;
 )");
-    engine.rehashMFiles();
+    engine.rehashFiles();
     eval("[va2, h_alpha2] = alpha_s6(5);");
     EXPECT_DOUBLE_EQ(getVar("va2"), (5.0 * 2.0 + 1000.0) + (5.0 * 3.0)); // 1025
     EXPECT_DOUBLE_EQ(evalScalar("h_alpha2(7)"), 1007.0);

@@ -374,7 +374,7 @@ struct TreeBuilder {
 
 } // namespace
 
-keel::Optional<Engine::TreeFusionMatch> matchTreeExpr(const ASTNode *node)
+keel::Optional<TreeFusionMatch> matchTreeExpr(const ASTNode *node)
 {
     if (!node) return keel::kNullOpt;
     if (node->type != NodeType::BINARY_OP && node->type != NodeType::CALL
@@ -404,7 +404,7 @@ keel::Optional<Engine::TreeFusionMatch> matchTreeExpr(const ASTNode *node)
     b.plan.nOperands = b.operands.size();
     b.assignSlots();
 
-    Engine::TreeFusionMatch m;
+    TreeFusionMatch m;
     m.planId = globalTreeRegistry().addPlan(keel::move(b.plan));
     m.operands = keel::move(b.operands);
     return m;
@@ -416,7 +416,7 @@ namespace numkit {
 
 void installTreeFusion(Engine &engine)
 {
-    engine.setTreeFusion(
+    numkit::m_lang::setTreeFusion(engine, 
         [](const ASTNode *node) { return tree_fusion_detail::matchTreeExpr(node); },
         [](keel::usize planId, const Value *operands, keel::usize nOperands,
            Value &out, keel::Allocator *mr) {

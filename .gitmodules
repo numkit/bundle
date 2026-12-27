@@ -106,3 +106,11 @@
 	path = modules/crypto
 	url = ../crypto.git
 	branch = main
+[submodule "modules/m_lang"]
+	path = modules/m_lang
+	url = ../m_lang.git
+	branch = main
+[submodule "modules/nk_lang"]
+	path = modules/nk_lang
+	url = ../nk_lang.git
+	branch = main

@@ -1,18 +1,20 @@
 // src/standard_library.cpp
 //
-// StandardLibrary::install — composes language runtime, domain toolboxes,
-// and domain fusion extensions into an Engine.
+// StandardLibrary::install — composes language backends (m_lang, nk_lang),
+// domain toolboxes, and domain fusion extensions into an Engine.
 
 #include <keel/memory.h>
 #include <keel/smart_ptr.h>
 #include <numkit/bundle/standard_library.hpp>
-#include <numkit/engine/engine.hpp>
 #include <numkit/crypto.hpp>
 #include <numkit/dsp.hpp>
+#include <numkit/engine/engine.hpp>
 #include <numkit/hdf5.hpp>
 #include <numkit/io.hpp>
 #include <numkit/linalg.hpp>
+#include <numkit/m_lang/m_lang.hpp>
 #include <numkit/math.hpp>
+#include <numkit/nk_lang/nk_lang.hpp>
 #include <numkit/ode.hpp>
 #include <numkit/optim.hpp>
 #include <numkit/pkg.hpp>
@@ -26,6 +28,8 @@ namespace numkit {
 
 void StandardLibrary::install(Engine &engine)
 {
+    m_lang::install(engine);
+    nk_lang::install(engine);
     installLanguageRuntime(engine);
     crypto::install(engine);
     str::install(engine);

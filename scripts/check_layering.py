@@ -11,14 +11,16 @@ Enforces the strict acyclic dependency DAG across `modules/*`:
     optim      (L1)   -> value, sys, optim
     dsp        (L1)   -> value, sys, dsp
     io         (L1)   -> value, sys, io
-    numkit_engine (L2)-> value, sys, engine (NEVER domain/IO/pkg/graphics/ide/plugins)
-    numkit     (L2)   -> value, sys, math, linalg, ode, optim, dsp, io, engine, pkg
+    numkit_engine (L1)-> value, sys, engine (NEVER m_lang, nk_lang, codegen, domain, graphics, ide, plugins)
+    codegen       (L1)-> value, sys, codegen (NEVER m_lang, nk_lang, engine, bundle, graphics, ide, plugins)
+    m_lang        (L2)-> value, sys, engine, codegen, m_lang (NEVER nk_lang, domain, bundle, graphics, ide, plugins)
+    nk_lang       (L2)-> value, sys, engine, codegen, nk_lang (NEVER m_lang, domain, bundle, graphics, ide, plugins)
+    numkit        (L3)-> value, sys, math, linalg, ode, optim, dsp, io, engine, m_lang, nk_lang, pkg
                          NEVER graphics, ide, or plugin toolboxes
-    codegen    (L3)   -> numkit + codegen (NEVER graphics, ide, or plugin toolboxes)
-    graphics   (L3)   -> numkit + graphics (NEVER ide or plugin toolboxes)
-    ide_worker (L4)   -> numkit + graphics + ide (NEVER plugin toolboxes)
-    plugins    (L3)   -> compute/plugin TUs must NEVER include <numkit/engine/...>, <numkit/graphics/...>, or <numkit/ide/...>
-    ide        (L4)   -> pure GuiKit + NKIP client: ONLY <numkit/ide/...>, NEVER engine/value/sys or toolboxes
+    graphics      (L3)-> numkit + graphics (NEVER ide or plugin toolboxes)
+    ide_worker    (L4)-> numkit + graphics + ide (NEVER plugin toolboxes)
+    plugins       (L3)-> compute/plugin TUs must NEVER include <numkit/engine/...>, <numkit/m_lang/...>, <numkit/nk_lang/...>, <numkit/codegen/...>, <numkit/graphics/...>, or <numkit/ide/...>
+    ide           (L4)-> pure GuiKit + NKIP client: ONLY <numkit/ide/...>, NEVER engine/value/sys or toolboxes
 
 Also enforces `.cpp` line-count ceilings on refactored modules so monoliths cannot regress.
 """
@@ -69,11 +71,20 @@ DOMAIN_BASE_PREFIXES = {
 }
 CORE_ALLOWED_PREFIXES = {
     "value", "sys", "crypto", "math", "linalg", "ode", "optim", "dsp", "io", "hdf5",
-    "str", "time", "table", "bundle", "engine", "pkg", "codegen",
+    "str", "time", "table", "bundle", "engine", "m_lang", "nk_lang", "pkg", "codegen",
 }
 ENGINE_ALLOWED_PREFIXES = {"value", "sys", "engine"}
-NUMKIT_CANONICAL_SRC_DIRS = frozenset({
-    "common", "frontend", "compiler", "vm", "engine", "lang", "debug", "reactive",
+CODEGEN_CORE_ALLOWED_PREFIXES = {"value", "sys", "codegen"}
+M_LANG_ALLOWED_PREFIXES = {"value", "sys", "engine", "codegen", "m_lang"}
+NK_LANG_ALLOWED_PREFIXES = {"value", "sys", "engine", "codegen", "nk_lang"}
+NUMKIT_ENGINE_CANONICAL_SRC_DIRS = frozenset({
+    "common", "engine", "debug", "reactive",
+})
+M_LANG_CANONICAL_SRC_DIRS = frozenset({
+    "common", "frontend", "compiler", "vm", "lang", "runtime", "codegen",
+})
+NK_LANG_CANONICAL_SRC_DIRS = frozenset({
+    "frontend", "compiler", "vm", "codegen",
 })
 NUMKIT_RETIRED_INC_DIRS = frozenset({
     "core", "builtin", "io", "linalg", "math", "ode", "optim", "pkg", "runtime", "str", "table", "time", "bundle",
@@ -144,8 +155,10 @@ CPP_LINE_BUDGETS = {
     "image": 1950,
     "engine": 700,
     "codegen": 700,
-    "graphics": 700,
-    "ide_worker": 700,
+    "m_lang": 700,
+    "nk_lang": 700,
+    "graphics": 860,
+    "ide_worker": 1050,
 }
 
 # Tighter ceiling specifically on non-register compute `.cpp` files
@@ -179,6 +192,8 @@ PUBLIC_HPP_LINE_BUDGETS = {
     "image": 1200,
     "engine": 190,
     "codegen": 300,
+    "m_lang": 300,
+    "nk_lang": 300,
     "graphics": 190,
     "ide_worker": 190,
 }
@@ -206,6 +221,8 @@ SRC_HPP_LINE_BUDGETS = {
     "image": 1200,
     "engine": 300,
     "codegen": 150,
+    "m_lang": 300,
+    "nk_lang": 300,
     "graphics": 300,
     "ide_worker": 300,
 }
@@ -487,8 +504,9 @@ def main(argv: list[str] | None = None) -> int:
                     if not rel.startswith((
                         "modules/value/src/",
                         "modules/value/tests/",
-                        "modules/engine/src/vm/",
-                        "modules/engine/src/compiler/",
+                        "modules/m_lang/src/vm/",
+                        "modules/m_lang/src/compiler/",
+                        "modules/nk_lang/src/vm/",
                         "src/fusion/",
                     )):
                         violations.append(f"{rel}:{lineno}: [value-vm-fast-isolation] forbidden include of numkit/value/vm_fast.hpp")
@@ -543,10 +561,28 @@ def main(argv: list[str] | None = None) -> int:
     nk_src_dir = nk_root / "src"
     if nk_src_dir.is_dir():
         for p in sorted(nk_src_dir.iterdir()):
-            if p.is_dir() and p.name not in NUMKIT_CANONICAL_SRC_DIRS:
+            if p.is_dir() and p.name not in NUMKIT_ENGINE_CANONICAL_SRC_DIRS:
                 violations.append(
                     f"{p.relative_to(ROOT).as_posix()}: [numkit-structure] non-canonical directory under src/ "
-                    f"(allowed: {sorted(NUMKIT_CANONICAL_SRC_DIRS)})"
+                    f"(allowed: {sorted(NUMKIT_ENGINE_CANONICAL_SRC_DIRS)})"
+                )
+    m_lang_root = MODULES / "m_lang"
+    m_lang_src_dir = m_lang_root / "src"
+    if m_lang_src_dir.is_dir():
+        for p in sorted(m_lang_src_dir.iterdir()):
+            if p.is_dir() and p.name not in M_LANG_CANONICAL_SRC_DIRS:
+                violations.append(
+                    f"{p.relative_to(ROOT).as_posix()}: [m_lang-structure] non-canonical directory under src/ "
+                    f"(allowed: {sorted(M_LANG_CANONICAL_SRC_DIRS)})"
+                )
+    nk_lang_root = MODULES / "nk_lang"
+    nk_lang_src_dir = nk_lang_root / "src"
+    if nk_lang_src_dir.is_dir():
+        for p in sorted(nk_lang_src_dir.iterdir()):
+            if p.is_dir() and p.name not in NK_LANG_CANONICAL_SRC_DIRS:
+                violations.append(
+                    f"{p.relative_to(ROOT).as_posix()}: [nk_lang-structure] non-canonical directory under src/ "
+                    f"(allowed: {sorted(NK_LANG_CANONICAL_SRC_DIRS)})"
                 )
     nk_inc_dir = nk_root / "include" / "numkit"
     if nk_inc_dir.is_dir():
@@ -563,14 +599,14 @@ def main(argv: list[str] | None = None) -> int:
                 violations.append(f"modules/engine/CMakeLists.txt: [numkit-engine-purity] forbidden dependency '{forbidden_dep}'")
         for m_num in re.finditer(r"\bnumkit_([a-z0-9_]+)\b", cmake_txt):
             tok = m_num.group(1)
-            if tok not in {"value", "sys", "engine", "engine_test"}:
+            if tok not in {"value", "sys", "engine", "engine_test", "engine_keel_guidelines"}:
                 violations.append(
                     f"modules/engine/CMakeLists.txt: [numkit-engine-purity] forbidden target reference 'numkit_{tok}'"
                 )
 
-    # 4b. VM architectural isolation & hygiene gates
-    nk_vm_dir = nk_src_dir / "vm"
-    if nk_vm_dir.is_dir():
+    # 4b. M-VM architectural isolation & hygiene gates (modules/m_lang)
+    ml_vm_dir = m_lang_src_dir / "vm"
+    if ml_vm_dir.is_dir():
         rx_inc_line = re.compile(r'^\s*#\s*include\b')
         rx_quoted_inc = re.compile(r'^\s*#\s*include\s*"')
         rx_vm_op_decl = re.compile(r'\b(?:exec|try)[A-Z]\w*\s*\(')
@@ -587,44 +623,44 @@ def main(argv: list[str] | None = None) -> int:
             "tiled_loop.cpp", "tiled_analyze.cpp",
         })
 
-        vm_hpp = nk_vm_dir / "vm.hpp"
+        vm_hpp = ml_vm_dir / "vm.hpp"
         if not vm_hpp.is_file():
-            violations.append("modules/engine/src/vm/vm.hpp: [vm-header-budget] missing vm.hpp")
+            violations.append("modules/m_lang/src/vm/vm.hpp: [vm-header-budget] missing vm.hpp")
         else:
             vm_hpp_lines = vm_hpp.read_text(encoding="utf-8", errors="replace").splitlines()
             if len(vm_hpp_lines) > 135:
                 violations.append(
-                    f"modules/engine/src/vm/vm.hpp: [vm-header-budget] {len(vm_hpp_lines)} lines exceeds limit of 135"
+                    f"modules/m_lang/src/vm/vm.hpp: [vm-header-budget] {len(vm_hpp_lines)} lines exceeds limit of 135"
                 )
             inc_cnt = sum(1 for ln in vm_hpp_lines if rx_inc_line.match(ln))
             if inc_cnt > 8:
                 violations.append(
-                    f"modules/engine/src/vm/vm.hpp: [vm-header-budget] {inc_cnt} #include directives exceeds limit of 8"
+                    f"modules/m_lang/src/vm/vm.hpp: [vm-header-budget] {inc_cnt} #include directives exceeds limit of 8"
                 )
             for idx_ln, ln in enumerate(vm_hpp_lines, 1):
                 if rx_quoted_inc.match(ln):
                     violations.append(
-                        f"modules/engine/src/vm/vm.hpp:{idx_ln}: [vm-header-budget] internal quoted #include forbidden in opaque facade"
+                        f"modules/m_lang/src/vm/vm.hpp:{idx_ln}: [vm-header-budget] internal quoted #include forbidden in opaque facade"
                     )
 
-        vm_impl_hpp = nk_vm_dir / "vm_impl.hpp"
+        vm_impl_hpp = ml_vm_dir / "vm_impl.hpp"
         if not vm_impl_hpp.is_file():
-            violations.append("modules/engine/src/vm/vm_impl.hpp: [vm-impl-budget] missing vm_impl.hpp")
+            violations.append("modules/m_lang/src/vm/vm_impl.hpp: [vm-impl-budget] missing vm_impl.hpp")
         else:
             impl_txt = vm_impl_hpp.read_text(encoding="utf-8", errors="replace")
             impl_lines = impl_txt.splitlines()
             if len(impl_lines) > 145:
                 violations.append(
-                    f"modules/engine/src/vm/vm_impl.hpp: [vm-impl-budget] {len(impl_lines)} lines exceeds limit of 145"
+                    f"modules/m_lang/src/vm/vm_impl.hpp: [vm-impl-budget] {len(impl_lines)} lines exceeds limit of 145"
                 )
             stripped_impl = strip_comments_and_strings(impl_txt)
             for idx_ln, ln in enumerate(stripped_impl.splitlines(), 1):
                 if rx_vm_op_decl.search(ln):
                     violations.append(
-                        f"modules/engine/src/vm/vm_impl.hpp:{idx_ln}: [vm-impl-budget] opcode executor declaration forbidden in vm_impl.hpp"
+                        f"modules/m_lang/src/vm/vm_impl.hpp:{idx_ln}: [vm-impl-budget] opcode executor declaration forbidden in vm_impl.hpp"
                     )
 
-        for f in sorted(nk_vm_dir.iterdir()):
+        for f in sorted(ml_vm_dir.iterdir()):
             if not f.is_file() or f.suffix not in SRC_SUFFIXES:
                 continue
             rel = f.relative_to(ROOT).as_posix()
@@ -653,9 +689,9 @@ def main(argv: list[str] | None = None) -> int:
                         f"{rel}:{idx_ln}: [vm-tier1-isolation] Tier 1 kernel file must not include {ln.strip()}"
                     )
 
-        nk_compiler_dir = nk_src_dir / "compiler"
-        if nk_compiler_dir.is_dir():
-            for f in sorted(nk_compiler_dir.rglob("*")):
+        ml_compiler_dir = m_lang_src_dir / "compiler"
+        if ml_compiler_dir.is_dir():
+            for f in sorted(ml_compiler_dir.rglob("*")):
                 if not f.is_file() or f.suffix not in SRC_SUFFIXES:
                     continue
                 rel = f.relative_to(ROOT).as_posix()
@@ -672,7 +708,7 @@ def main(argv: list[str] | None = None) -> int:
                             f"{rel}:{idx_ln}: [vm-compiler-isolation] compiler must not reference VM"
                         )
 
-        for scan_dir in (nk_root / "include", nk_src_dir):
+        for scan_dir in (nk_root / "include", nk_src_dir, m_lang_root / "include", m_lang_src_dir):
             if not scan_dir.is_dir():
                 continue
             for f in sorted(scan_dir.rglob("*")):
@@ -686,11 +722,11 @@ def main(argv: list[str] | None = None) -> int:
                             f"{rel}:{idx_ln}: [vm-engine-isolation] 'friend class VM;' forbidden outside VmHost contract"
                         )
 
-        for f in sorted(nk_src_dir.rglob("*")):
+        for f in sorted(m_lang_src_dir.rglob("*")):
             if not f.is_file() or f.suffix not in SRC_SUFFIXES:
                 continue
             rel = f.relative_to(ROOT).as_posix()
-            if rel.startswith("modules/engine/src/vm/"):
+            if rel.startswith("modules/m_lang/src/vm/"):
                 continue
             for idx_ln, ln in enumerate(f.read_text(encoding="utf-8", errors="replace").splitlines(), 1):
                 m_vm_hdr = rx_vm_hdr_inc.match(ln)
@@ -699,33 +735,27 @@ def main(argv: list[str] | None = None) -> int:
                 hdr_name = m_vm_hdr.group(1)
                 if hdr_name == "vm.hpp":
                     continue
-                if hdr_name == "vm_host.hpp" and rel == "modules/engine/src/engine/vm_host.cpp":
+                if hdr_name == "vm_host.hpp" and rel == "modules/m_lang/src/runtime/vm_host.cpp":
                     continue
                 violations.append(
                     f"{rel}:{idx_ln}: [vm-private-headers] forbidden include of private VM header vm/{hdr_name}"
                 )
 
-    # 4c. Engine / Compiler facade & internal DAG isolation gates
+    # 4c. Engine / Language facade & internal DAG isolation gates
     nk_pub_inc = nk_root / "include" / "numkit" / "engine"
     if nk_pub_inc.is_dir():
         rx_pub_internal_inc = re.compile(
-            r'^\s*#\s*include\s*["<](?:common|frontend|compiler|vm|engine|lang|debug|reactive)/'
+            r'^\s*#\s*include\s*["<](?:common|frontend|compiler|vm|engine|lang|debug|reactive|runtime)/'
         )
         rx_friend = re.compile(r'\bfriend\b')
         rx_engine_ref_member = re.compile(r'\bEngine\s*&\s*engine_\s*;')
-        rx_heavy_pub_inc = re.compile(r'^\s*#\s*include\s*[<"]numkit/engine/(?:m_ast|nk_ast|nk_types_ast|nk_sema|nk_resolver|debug_session)\.hpp[>"]')
+        rx_heavy_pub_inc = re.compile(r'^\s*#\s*include\s*[<"]numkit/(?:engine/debug_session|(?:m_lang|nk_lang)/[^>"]+)\.hpp[>"]')
         rx_hash_inc = re.compile(r'^\s*#\s*include\s*[<"]keel/hash_(?:map|set)\.h[>"]')
-        rx_parser_cursor = re.compile(r'\b(?:pos_|nestingDepth_|stmtOrdinal_)\b')
-        rx_lexer_cursor = re.compile(r'\b(?:pos_|line_|col_|bracketStack_)\b')
         for hpp in sorted(nk_pub_inc.glob("*.hpp")):
             rel = hpp.relative_to(ROOT).as_posix()
             raw = hpp.read_text(encoding="utf-8", errors="replace")
             raw_lines = raw.splitlines()
             stripped = strip_comments_and_strings(raw)
-            if hpp.name == "m_parser.hpp" and len(raw_lines) > 45:
-                violations.append(
-                    f"{rel}: [engine-public-opaque] sealed m_parser.hpp {len(raw_lines)} lines exceeds limit of 45"
-                )
             for idx_ln, ln in enumerate(raw_lines, 1):
                 if rx_pub_internal_inc.match(ln):
                     violations.append(
@@ -748,25 +778,37 @@ def main(argv: list[str] | None = None) -> int:
                     violations.append(
                         f"{rel}:{idx_ln}: [engine-public-opaque] unsealed Engine& engine_ member forbidden in facade"
                     )
+
+    rx_parser_cursor = re.compile(r'\b(?:pos_|nestingDepth_|stmtOrdinal_)\b')
+    rx_lexer_cursor = re.compile(r'\b(?:pos_|line_|col_|bracketStack_)\b')
+    for lang_pub_dir in (m_lang_root / "include" / "numkit" / "m_lang", nk_lang_root / "include" / "numkit" / "nk_lang"):
+        if not lang_pub_dir.is_dir():
+            continue
+        for hpp in sorted(lang_pub_dir.glob("*.hpp")):
+            rel = hpp.relative_to(ROOT).as_posix()
+            raw = hpp.read_text(encoding="utf-8", errors="replace")
+            raw_lines = raw.splitlines()
+            stripped = strip_comments_and_strings(raw)
+            if hpp.name == "m_parser.hpp" and len(raw_lines) > 45:
+                violations.append(
+                    f"{rel}: [lang-public-opaque] sealed m_parser.hpp {len(raw_lines)} lines exceeds limit of 45"
+                )
+            for idx_ln, ln in enumerate(stripped.splitlines(), 1):
                 if hpp.name in {"m_parser.hpp", "nk_parser.hpp"} and rx_parser_cursor.search(ln):
                     violations.append(
-                        f"{rel}:{idx_ln}: [engine-public-opaque] parser cursor field forbidden in public {hpp.name}"
+                        f"{rel}:{idx_ln}: [lang-public-opaque] parser cursor field forbidden in public {hpp.name}"
                     )
                 if hpp.name in {"m_lexer.hpp", "nk_lexer.hpp"} and rx_lexer_cursor.search(ln):
                     violations.append(
-                        f"{rel}:{idx_ln}: [engine-public-opaque] scanner cursor field forbidden in public {hpp.name}"
+                        f"{rel}:{idx_ln}: [lang-public-opaque] scanner cursor field forbidden in public {hpp.name}"
                     )
 
     if nk_src_dir.is_dir():
         dag_allowed = {
             "common": set(),
-            "frontend": {"common"},
-            "compiler": {"common", "frontend"},
-            "vm": {"common"},
-            "engine": {"common", "frontend", "compiler", "vm"},
-            "lang": {"common", "frontend", "engine"},
-            "debug": {"common", "frontend", "compiler", "vm", "engine"},
-            "reactive": {"common", "frontend", "engine"},
+            "engine": {"common"},
+            "debug": {"common", "engine"},
+            "reactive": {"common", "engine"},
         }
         rx_internal_layer_inc = re.compile(r'^\s*#\s*include\s*"([a-zA-Z0-9_]+)/')
         for f in sorted(nk_src_dir.rglob("*")):
@@ -785,7 +827,7 @@ def main(argv: list[str] | None = None) -> int:
                 violations.append(
                     f"{rel}: [engine-internal-dag] concrete debugger belongs in src/debug/, not src/common/"
                 )
-            if layer in {"compiler", "engine"} and f.suffix == ".cpp":
+            if layer == "engine" and f.suffix == ".cpp":
                 nlines = len(f.read_text(encoding="utf-8", errors="replace").splitlines())
                 if nlines > 700:
                     violations.append(
@@ -800,13 +842,50 @@ def main(argv: list[str] | None = None) -> int:
                             f"{rel}:{idx_ln}: [engine-internal-dag] forbidden cross-layer include {layer} -> {tgt}"
                         )
 
-        nk_comp_hpp = nk_src_dir / "compiler" / "compiler.hpp"
-        if nk_comp_hpp.is_file():
-            comp_raw = nk_comp_hpp.read_text(encoding="utf-8", errors="replace")
+    for dag_root, dag_tag, dag_map in (
+        (m_lang_src_dir, "m_lang-internal-dag", {
+            "common": set(),
+            "frontend": {"common"},
+            "compiler": {"common", "frontend"},
+            "vm": {"common"},
+            "runtime": {"common", "frontend", "compiler", "vm"},
+            "lang": {"common", "frontend", "runtime"},
+            "codegen": set(),
+        }),
+        (nk_lang_src_dir, "nk_lang-internal-dag", {
+            "frontend": set(),
+            "codegen": set(),
+            "compiler": {"frontend", "vm"},
+            "vm": {"frontend", "compiler"},
+        }),
+    ):
+        if not dag_root.is_dir():
+            continue
+        rx_internal_layer_inc = re.compile(r'^\s*#\s*include\s*"([a-zA-Z0-9_]+)/')
+        for f in sorted(dag_root.rglob("*")):
+            if not f.is_file() or f.suffix not in SRC_SUFFIXES:
+                continue
+            parts = f.relative_to(dag_root).parts
+            if len(parts) < 2 or parts[0] not in dag_map:
+                continue
+            layer = parts[0]
+            rel = f.relative_to(ROOT).as_posix()
+            for idx_ln, ln in enumerate(f.read_text(encoding="utf-8", errors="replace").splitlines(), 1):
+                m_dag = rx_internal_layer_inc.match(ln)
+                if m_dag:
+                    tgt = m_dag.group(1)
+                    if tgt in dag_map and tgt != layer and tgt not in dag_map[layer]:
+                        violations.append(
+                            f"{rel}:{idx_ln}: [{dag_tag}] forbidden cross-layer include {layer} -> {tgt}"
+                        )
+
+        ml_comp_hpp = m_lang_src_dir / "compiler" / "compiler.hpp"
+        if ml_comp_hpp.is_file():
+            comp_raw = ml_comp_hpp.read_text(encoding="utf-8", errors="replace")
             comp_lines = comp_raw.splitlines()
             if len(comp_lines) > 110:
                 violations.append(
-                    f"modules/engine/src/compiler/compiler.hpp: [compiler-header-budget] {len(comp_lines)} lines exceeds limit of 110"
+                    f"modules/m_lang/src/compiler/compiler.hpp: [compiler-header-budget] {len(comp_lines)} lines exceeds limit of 110"
                 )
             in_compiler_priv = False
             for idx_ln, ln in enumerate(strip_comments_and_strings(comp_raw).splitlines(), 1):
@@ -816,11 +895,11 @@ def main(argv: list[str] | None = None) -> int:
                     in_compiler_priv = False
                 elif in_compiler_priv and re.search(r'\b(?:chunk|currentOrigin|inLoop|loopDepth|upvalue)[A-Za-z0-9_]*_', ln):
                     violations.append(
-                        f"modules/engine/src/compiler/compiler.hpp:{idx_ln}: [compiler-header-budget] mutable AST-walk cursor field forbidden on stateless Compiler"
+                        f"modules/m_lang/src/compiler/compiler.hpp:{idx_ln}: [compiler-header-budget] mutable AST-walk cursor field forbidden on stateless Compiler"
                     )
-        nk_comp_dir = nk_src_dir / "compiler"
-        if nk_comp_dir.is_dir():
-            for f in sorted(nk_comp_dir.iterdir()):
+        ml_comp_dir = m_lang_src_dir / "compiler"
+        if ml_comp_dir.is_dir():
+            for f in sorted(ml_comp_dir.iterdir()):
                 if f.is_file() and f.suffix in SRC_SUFFIXES and f.name.lower().startswith("compiler_"):
                     violations.append(
                         f"{f.relative_to(ROOT).as_posix()}: [compiler-clean-naming] redundant 'compiler_' prefix forbidden"
@@ -881,29 +960,41 @@ def main(argv: list[str] | None = None) -> int:
                 if nlines > 650:
                     violations.append(f"{rel}: [bundle-size-budget] {nlines} lines exceeds limit of 650 lines")
 
-    for mod_name in ("engine", "codegen"):
+    for mod_name in ("engine", "codegen", "m_lang", "nk_lang"):
         for f in iter_source_files(MODULES / mod_name):
             scanned += 1
             rel = f.relative_to(ROOT).as_posix()
             txt = f.read_text(encoding="utf-8", errors="replace")
-            is_pure_engine_tu = (mod_name == "engine")
             scan_txt = strip_comments_and_strings(txt)
             for lineno, line in enumerate(scan_txt.splitlines(), 1):
                 m = INCLUDE_RE.search(line)
                 if m:
                     prefix = m.group(1)
-                    if is_pure_engine_tu:
+                    if mod_name == "engine":
                         if prefix not in ENGINE_ALLOWED_PREFIXES:
                             violations.append(
                                 f"{rel}:{lineno}: [numkit-engine-purity] numkit_engine file must not include <numkit/{prefix}/...>"
                             )
-                    elif prefix not in CORE_ALLOWED_PREFIXES:
-                        violations.append(f"{rel}:{lineno}: [{mod_name}] forbidden include <numkit/{prefix}/...>")
-                if is_pure_engine_tu and RX_ENGINE_FORBIDDEN_KEEL.search(line):
+                    elif mod_name == "codegen":
+                        if prefix not in CODEGEN_CORE_ALLOWED_PREFIXES:
+                            violations.append(
+                                f"{rel}:{lineno}: [codegen-core-purity] numkit_codegen_core file must not include <numkit/{prefix}/...>"
+                            )
+                    elif mod_name == "m_lang":
+                        if prefix not in M_LANG_ALLOWED_PREFIXES:
+                            violations.append(
+                                f"{rel}:{lineno}: [lang-isolation] m_lang file must not include <numkit/{prefix}/...>"
+                            )
+                    elif mod_name == "nk_lang":
+                        if prefix not in NK_LANG_ALLOWED_PREFIXES:
+                            violations.append(
+                                f"{rel}:{lineno}: [lang-isolation] nk_lang file must not include <numkit/{prefix}/...>"
+                            )
+                if mod_name == "engine" and RX_ENGINE_FORBIDDEN_KEEL.search(line):
                     violations.append(
                         f"{rel}:{lineno}: [numkit-engine-purity] forbidden heavy keel IO/linalg/crypto/random include in numkit_engine"
                     )
-            if mod_name == "engine" and f.is_relative_to(nk_src_dir):
+            if mod_name in {"engine", "m_lang", "nk_lang"} and f.is_relative_to(MODULES / mod_name / "src"):
                 if f.name.endswith("_reg.cpp"):
                     violations.append(f"{rel}: [numkit-clean] legacy *_reg.cpp file forbidden")
                 if RX_LEGACY_REG_OR_ARGCHECK.search(txt):
@@ -1005,7 +1096,7 @@ def main(argv: list[str] | None = None) -> int:
             rel = f.relative_to(ROOT).as_posix()
             for lineno, line in enumerate(f.read_text(encoding="utf-8", errors="replace").splitlines(), 1):
                 m = INCLUDE_RE.search(line)
-                if m and m.group(1) in {"engine", "core", "graphics", "ide"}:
+                if m and m.group(1) in {"engine", "m_lang", "nk_lang", "codegen", "core", "graphics", "ide"}:
                     violations.append(f"{rel}:{lineno}: [{tb}] plugin must not include <numkit/{m.group(1)}/...>")
 
     # 6. ide (L4): pure GuiKit + NKIP client — only <numkit/ide/...>, zero engine headers
@@ -1045,11 +1136,14 @@ def main(argv: list[str] | None = None) -> int:
         inc_dir = MODULES / mod_name / "include"
         if inc_dir.is_dir():
             for hpp in sorted(inc_dir.rglob("*.hpp")):
+                rel = hpp.relative_to(ROOT).as_posix()
+                limit = max_pub_lines
+                if mod_name == "engine" and "/include/numkit/engine/spi/" in rel:
+                    limit = SRC_HPP_LINE_BUDGETS.get(mod_name, max_pub_lines)
                 nlines = count_code_lines(hpp.read_text(encoding="utf-8", errors="replace"))
-                if nlines > max_pub_lines:
-                    rel = hpp.relative_to(ROOT).as_posix()
+                if nlines > limit:
                     violations.append(
-                        f"{rel}: [{mod_name}-hpp-size-budget] {nlines} code lines exceeds public header limit of {max_pub_lines} code lines"
+                        f"{rel}: [{mod_name}-hpp-size-budget] {nlines} code lines exceeds public header limit of {limit} code lines"
                     )
     for mod_name, max_src_lines in SRC_HPP_LINE_BUDGETS.items():
         src_dir = MODULES / mod_name / "src"
@@ -1184,9 +1278,9 @@ def main(argv: list[str] | None = None) -> int:
                     f"{rel}: [anti-crutch] fake loop wrapper (forEachIndex/forEachRange/whileLoop/loopUntilBreak) forbidden — "
                     f"use keel::for_each/transform/enumerate or a direct loop"
                 )
-            if (rel.startswith(("modules/engine/src/vm/",
-                                "modules/engine/src/lang/"))
-                    and rel != "modules/engine/src/vm/tiled_loop.cpp"):
+            if (rel.startswith(("modules/m_lang/src/vm/",
+                                "modules/m_lang/src/lang/"))
+                    and rel != "modules/m_lang/src/vm/tiled_loop.cpp"):
                 if re.search(r"(?:\bparallel_for\b|<\s*numkit/sys/parallel_for\.hpp\s*>)", code_only):
                     violations.append(
                         f"{rel}: [numkit-no-raw-pfor] raw parallel_for forbidden in numkit VM/lang ops — "

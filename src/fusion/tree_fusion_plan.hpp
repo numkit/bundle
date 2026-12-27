@@ -248,7 +248,7 @@ inline T *prepareOutputBuffer(const TreePlan &plan, const Value *operands, const
     return out.dataMut<T>();
 }
 
-keel::Optional<Engine::TreeFusionMatch> matchTreeExpr(const ASTNode *node);
+keel::Optional<TreeFusionMatch> matchTreeExpr(const ASTNode *node);
 
 template <typename T>
 bool executeTreeTyped(const TreePlan &plan, const Value *operands, Value &out,

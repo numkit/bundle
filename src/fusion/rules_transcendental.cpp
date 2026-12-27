@@ -383,14 +383,14 @@ void registerFusionRulesTranscendental(Engine &engine) {
         absSqSumDim.name = "abs_sq_sum_dim";
         absSqSumDim.match = matchAbsSqSumDim;
         absSqSumDim.execute = execAbsSqSumDim;
-        engine.addFusionRule(keel::move(absSqSumDim));
+        numkit::m_lang::addFusionRule(engine, keel::move(absSqSumDim));
     }
     {
         FusionRule absSq;
         absSq.name = "abs_sq";
         absSq.match = matchAbsSq;
         absSq.execute = execAbsSq;
-        engine.addFusionRule(keel::move(absSq));
+        numkit::m_lang::addFusionRule(engine, keel::move(absSq));
     }
 }
 

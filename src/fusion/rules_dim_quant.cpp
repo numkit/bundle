@@ -354,7 +354,7 @@ void registerFusionRulesDimQuant(Engine &engine) {
         r.execute = [](const Value *ops, keel::usize n, Value &out, keel::Allocator *mr) {
             return execMulSumDim(ops, n, out, mr, /*squareA=*/true);
         };
-        engine.addFusionRule(keel::move(r));
+        numkit::m_lang::addFusionRule(engine, keel::move(r));
     }
     {
         FusionRule r;
@@ -375,7 +375,7 @@ void registerFusionRulesDimQuant(Engine &engine) {
             r.execute = [minOuter, hasScale](const Value *ops, keel::usize n, Value &out, keel::Allocator *mr) {
                 return execRatioSubClampScale(ops, n, out, mr, minOuter, hasScale);
             };
-            engine.addFusionRule(keel::move(r));
+            numkit::m_lang::addFusionRule(engine, keel::move(r));
         }
     }
     for (bool isSub : {false, true}) {
@@ -402,14 +402,14 @@ void registerFusionRulesDimQuant(Engine &engine) {
         r.execute = [isSub](const Value *ops, keel::usize n, Value &out, keel::Allocator *mr) {
             return execBlend2DDiv(ops, n, out, mr, isSub ? -1.0 : +1.0, false, false, false);
         };
-        engine.addFusionRule(keel::move(r));
+        numkit::m_lang::addFusionRule(engine, keel::move(r));
     }
     {
         FusionRule r;
         r.name = "uint8_shift_scale";
         r.match = matchUInt8ShiftScale;
         r.execute = execUInt8ShiftScale;
-        engine.addFusionRule(keel::move(r));
+        numkit::m_lang::addFusionRule(engine, keel::move(r));
     }
     for (InnerKind kind : kAllInnerKinds) {
         FusionRule r;
@@ -418,7 +418,7 @@ void registerFusionRulesDimQuant(Engine &engine) {
         r.execute = [kind](const Value *ops, keel::usize n, Value &out, keel::Allocator *mr) {
             return execUInt8Affine(ops, n, out, mr, kind);
         };
-        engine.addFusionRule(keel::move(r));
+        numkit::m_lang::addFusionRule(engine, keel::move(r));
     }
     for (bool minOuter : {false, true}) {
         FusionRule r;
@@ -427,7 +427,7 @@ void registerFusionRulesDimQuant(Engine &engine) {
         r.execute = [minOuter](const Value *ops, keel::usize n, Value &out, keel::Allocator *mr) {
             return execUInt16FloorClamp(ops, n, out, mr, minOuter);
         };
-        engine.addFusionRule(keel::move(r));
+        numkit::m_lang::addFusionRule(engine, keel::move(r));
     }
     for (bool isSub : {true, false}) {
         FusionRule r;
@@ -438,7 +438,7 @@ void registerFusionRulesDimQuant(Engine &engine) {
         r.execute = [isSub](const Value *ops, keel::usize n, Value &out, keel::Allocator *mr) {
             return execUInt16FloorShift(ops, n, out, mr, isSub ? -1.0 : +1.0);
         };
-        engine.addFusionRule(keel::move(r));
+        numkit::m_lang::addFusionRule(engine, keel::move(r));
     }
 
     using FilterCmpOp = keel::vmath::FilterCmpOp;
@@ -571,7 +571,7 @@ void registerFusionRulesDimQuant(Engine &engine) {
                     return runFilterTyped(vm::doubleDataFast(xVal), ValueType::DOUBLE);
                 return runFilterTyped(xVal.data<keel::f32>(), ValueType::SINGLE);
             };
-            engine.addFusionRule(keel::move(r));
+            numkit::m_lang::addFusionRule(engine, keel::move(r));
         }
     }
 }

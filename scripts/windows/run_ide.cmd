@@ -49,7 +49,7 @@ if /I "%~1"=="--build" (
 if /I "%~1"=="--build-dir" (
     if "%~2"=="" (
         echo [numkit-ide] ERROR: --build-dir requires a path
-        exit /b 2
+        endlocal & exit /b 2
     )
     set "BUILD_DIR=%~2"
     shift
@@ -91,10 +91,27 @@ call :resolve_binaries
 
 set "NEED_BUILD=%FORCE_BUILD%"
 if not defined IDE_BIN set "NEED_BUILD=1"
+if "%ALL_IDE_BINS_OK%"=="0" set "NEED_BUILD=1"
 if "%HAS_EXPLICIT_EXE%"=="0" if not defined ENGINE_BIN set "NEED_BUILD=1"
 
 if "%NEED_BUILD%"=="1" (
+    taskkill /F /IM numkit_ide.exe >nul 2>&1
+    taskkill /F /IM numkit_filesystem.exe >nul 2>&1
+    taskkill /F /IM numkit_workspace.exe >nul 2>&1
+    taskkill /F /IM numkit_figures.exe >nul 2>&1
+    taskkill /F /IM numkit_terminal.exe >nul 2>&1
+    taskkill /F /IM numkit.exe >nul 2>&1
+
+    set "NEED_CONFIGURE=0"
     if not exist "%BUILD_DIR%\CMakeCache.txt" (
+        set "NEED_CONFIGURE=1"
+    ) else (
+        findstr /B /C:"NUMKIT_BUILD_IDE:BOOL=ON" "%BUILD_DIR%\CMakeCache.txt" >nul 2>&1 || set "NEED_CONFIGURE=1"
+        if "%HAS_EXPLICIT_EXE%"=="0" (
+            findstr /B /C:"NUMKIT_BUILD_CLI:BOOL=ON" "%BUILD_DIR%\CMakeCache.txt" >nul 2>&1 || set "NEED_CONFIGURE=1"
+        )
+    )
+    if "!NEED_CONFIGURE!"=="1" (
         echo [numkit-ide] Configuring CMake in "%BUILD_DIR%" ^(%CONFIG%^)...
         cmake -S "%BUNDLE_DIR%" -B "%BUILD_DIR%" -DCMAKE_BUILD_TYPE=%CONFIG% -DNUMKIT_BUILD_CLI=ON -DNUMKIT_BUILD_IDE=ON
         if errorlevel 1 (
@@ -130,11 +147,21 @@ endlocal & exit /b %EXIT_CODE%
 
 :resolve_binaries
 set "IDE_BIN="
+set "IDE_BIN_DIR="
+set "ALL_IDE_BINS_OK=0"
 set "ENGINE_BIN="
 if exist "%BUILD_DIR%\bin\%CONFIG%\numkit_ide.exe" (
-    set "IDE_BIN=%BUILD_DIR%\bin\%CONFIG%\numkit_ide.exe"
+    set "IDE_BIN_DIR=%BUILD_DIR%\bin\%CONFIG%"
+    set "IDE_BIN=!IDE_BIN_DIR!\numkit_ide.exe"
 ) else if exist "%BUILD_DIR%\bin\numkit_ide.exe" (
-    set "IDE_BIN=%BUILD_DIR%\bin\numkit_ide.exe"
+    set "IDE_BIN_DIR=%BUILD_DIR%\bin"
+    set "IDE_BIN=!IDE_BIN_DIR!\numkit_ide.exe"
+)
+if defined IDE_BIN_DIR (
+    set "ALL_IDE_BINS_OK=1"
+    for %%B in (numkit_ide.exe numkit_filesystem.exe numkit_workspace.exe numkit_figures.exe numkit_terminal.exe) do (
+        if not exist "!IDE_BIN_DIR!\%%B" set "ALL_IDE_BINS_OK=0"
+    )
 )
 if exist "%BUILD_DIR%\bin\%CONFIG%\numkit.exe" (
     set "ENGINE_BIN=%BUILD_DIR%\bin\%CONFIG%\numkit.exe"

@@ -11,6 +11,9 @@
 .PARAMETER Clean
     Remove build_wasm/ and dist/web/ before building.
 
+.PARAMETER Reconfigure
+    Force CMake re-configuration even if CMakeCache.txt already exists.
+
 .PARAMETER Serve
     Start a local HTTP server after building to preview the WebAssembly bundle.
 
@@ -28,6 +31,7 @@ param(
     [string]$BuildType = "Release",
     [switch]$InstallEmsdk,
     [switch]$Clean,
+    [switch]$Reconfigure,
     [switch]$Serve,
     [switch]$OpenBrowser,
     [switch]$SkipBuildIfPresent,
@@ -115,11 +119,19 @@ Find-Or-Activate-Emsdk
 $IndexHtml  = Join-Path $OutDir "index.html"
 $IdeWasm    = Join-Path $OutDir "numkit_ide.wasm"
 $WorkerWasm = Join-Path $OutDir "numkit_worker.wasm"
-$NeedBuild  = (-not $SkipBuildIfPresent) -or (-not (Test-Path $IndexHtml)) -or (-not (Test-Path $IdeWasm)) -or (-not (Test-Path $WorkerWasm))
+$NeedBuild  = $Reconfigure -or (-not $SkipBuildIfPresent) -or (-not (Test-Path $IndexHtml)) -or (-not (Test-Path $IdeWasm)) -or (-not (Test-Path $WorkerWasm))
 
 if ($NeedBuild) {
     $CacheFile = Join-Path $BuildDir "CMakeCache.txt"
-    if (-not (Test-Path $CacheFile)) {
+    $NeedConfigure = $Reconfigure -or (-not (Test-Path $CacheFile))
+    if (-not $NeedConfigure) {
+        $CacheLines = Get-Content $CacheFile -ErrorAction SilentlyContinue
+        $CachedType = ($CacheLines | Where-Object { $_ -like "CMAKE_BUILD_TYPE:STRING=*" } | Select-Object -First 1)
+        $CachedTbx  = ($CacheLines | Where-Object { $_ -like "NUMKIT_TOOLBOXES:STRING=*" } | Select-Object -First 1)
+        if ($CachedType -and $CachedType -ne "CMAKE_BUILD_TYPE:STRING=$BuildType") { $NeedConfigure = $true }
+        if ($CachedTbx  -and $CachedTbx  -ne "NUMKIT_TOOLBOXES:STRING=$Toolboxes") { $NeedConfigure = $true }
+    }
+    if ($NeedConfigure) {
         Write-Host "[WASM] Configuring CMake ($BuildType, targets=numkit_ide numkit_worker) ..." -ForegroundColor Cyan
         & emcmake cmake -G Ninja -S $RepoRoot -B $BuildDir `
             "-DCMAKE_BUILD_TYPE=$BuildType" `

@@ -85,12 +85,26 @@ done
 
 resolve_binaries() {
     IDE_BIN=""
+    IDE_BIN_DIR=""
+    ALL_IDE_BINS_OK=0
     ENGINE_BIN=""
 
     if [[ -x "${BUILD_DIR}/bin/${CONFIG}/numkit_ide" ]]; then
-        IDE_BIN="${BUILD_DIR}/bin/${CONFIG}/numkit_ide"
+        IDE_BIN_DIR="${BUILD_DIR}/bin/${CONFIG}"
+        IDE_BIN="${IDE_BIN_DIR}/numkit_ide"
     elif [[ -x "${BUILD_DIR}/bin/numkit_ide" ]]; then
-        IDE_BIN="${BUILD_DIR}/bin/numkit_ide"
+        IDE_BIN_DIR="${BUILD_DIR}/bin"
+        IDE_BIN="${IDE_BIN_DIR}/numkit_ide"
+    fi
+
+    if [[ -n "${IDE_BIN_DIR}" ]]; then
+        ALL_IDE_BINS_OK=1
+        for bin_name in numkit_ide numkit_filesystem numkit_workspace numkit_figures numkit_terminal; do
+            if [[ ! -x "${IDE_BIN_DIR}/${bin_name}" ]]; then
+                ALL_IDE_BINS_OK=0
+                break
+            fi
+        done
     fi
 
     if [[ -x "${BUILD_DIR}/bin/${CONFIG}/numkit" ]]; then
@@ -103,7 +117,7 @@ resolve_binaries() {
 resolve_binaries
 
 NEED_BUILD="${FORCE_BUILD}"
-if [[ -z "${IDE_BIN}" ]]; then
+if [[ -z "${IDE_BIN}" || "${ALL_IDE_BINS_OK}" -eq 0 ]]; then
     NEED_BUILD=1
 fi
 if [[ "${HAS_EXPLICIT_EXE}" -eq 0 && -z "${ENGINE_BIN}" ]]; then
@@ -111,7 +125,16 @@ if [[ "${HAS_EXPLICIT_EXE}" -eq 0 && -z "${ENGINE_BIN}" ]]; then
 fi
 
 if [[ "${NEED_BUILD}" -eq 1 ]]; then
+    NEED_CONFIGURE=0
     if [[ ! -f "${BUILD_DIR}/CMakeCache.txt" ]]; then
+        NEED_CONFIGURE=1
+    else
+        grep -qx "NUMKIT_BUILD_IDE:BOOL=ON" "${BUILD_DIR}/CMakeCache.txt" || NEED_CONFIGURE=1
+        if [[ "${HAS_EXPLICIT_EXE}" -eq 0 ]]; then
+            grep -qx "NUMKIT_BUILD_CLI:BOOL=ON" "${BUILD_DIR}/CMakeCache.txt" || NEED_CONFIGURE=1
+        fi
+    fi
+    if [[ "${NEED_CONFIGURE}" -eq 1 ]]; then
         echo "[numkit-ide] Configuring CMake in ${BUILD_DIR} (${CONFIG})..."
         cmake -S "${BUNDLE_DIR}" -B "${BUILD_DIR}" \
             -DCMAKE_BUILD_TYPE="${CONFIG}" \

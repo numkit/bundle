@@ -47,6 +47,8 @@ struct LazyAotCliHostState {
     static void initSdkProfile(codegen::SdkHostProfile &outProfile,
                                void *userData);
 
+    static const Engine *getHostEngine(void *userData) noexcept;
+
     [[nodiscard]] codegen::AotCliHost asCliHost() noexcept;
 };
 #endif

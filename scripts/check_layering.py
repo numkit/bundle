@@ -80,6 +80,8 @@ M_CODEGEN_ALLOWED_PREFIXES = {"value", "sys", "engine", "codegen", "m_lang", "m_
 NK_LANG_ALLOWED_PREFIXES = {"value", "sys", "engine", "nk_lang"}
 NK_CODEGEN_ALLOWED_PREFIXES = {"value", "sys", "engine", "codegen", "nk_lang", "nk_codegen"}
 NK_UI_ALLOWED_PREFIXES = {"value", "sys", "engine", "nk_lang", "nk_ui"}
+NK_UI_AOT_ALLOWED_PREFIXES = NK_UI_ALLOWED_PREFIXES | {"codegen", "nk_codegen"}
+NK_UI_AOT_FILES = frozenset({"aot_host.hpp", "aot_host.cpp", "rt_aot.hpp", "ui_aot_codegen.cpp"})
 NUMKIT_ENGINE_CANONICAL_SRC_DIRS = frozenset({
     "common", "engine", "debug", "reactive",
 })
@@ -1014,6 +1016,41 @@ def main(argv: list[str] | None = None) -> int:
                 if nlines > 650:
                     violations.append(f"{rel}: [bundle-size-budget] {nlines} lines exceeds limit of 650 lines")
 
+    # 4e. Permanent UI decoupling gate: nk_lang & nk_codegen must remain 100% UI-free
+    rx_nk_ui_inc = re.compile(r'(?:ui_host\.hpp|<\s*numkit/nk_ui/)')
+    rx_nk_ui_sym = re.compile(
+        r'\b(?:UiHost|UiCanvas|UiRect|UiBorder|UiBoxOpts|UiRunOpts|requiresUi|hasUiRun|setUiHost|getUiHost)\b'
+    )
+    rx_nk_ui_str = re.compile(r'"ui(?:\.[A-Za-z0-9_]+)?"')
+    for ui_free_mod in ("nk_lang", "nk_codegen"):
+        for sub_name in ("include", "src", "tests"):
+            sub_dir = MODULES / ui_free_mod / sub_name
+            if not sub_dir.is_dir():
+                continue
+            for f in sorted(sub_dir.rglob("*")):
+                if not f.is_file() or f.suffix not in SRC_SUFFIXES:
+                    continue
+                rel = f.relative_to(ROOT).as_posix()
+                txt = f.read_text(encoding="utf-8", errors="replace")
+                for lineno, line in enumerate(txt.splitlines(), 1):
+                    if rx_nk_ui_inc.search(line):
+                        violations.append(f"{rel}:{lineno}: [nk-ui-decoupling] forbidden UI header reference")
+                code_only = strip_comments_and_strings(txt)
+                for lineno, line in enumerate(code_only.splitlines(), 1):
+                    m_ui = rx_nk_ui_sym.search(line)
+                    if m_ui:
+                        violations.append(
+                            f"{rel}:{lineno}: [nk-ui-decoupling] forbidden UI symbol '{m_ui.group(0)}'"
+                        )
+                if sub_name in ("include", "src"):
+                    no_comments = RX_COMMENTS.sub("", txt)
+                    for lineno, line in enumerate(no_comments.splitlines(), 1):
+                        m_str = rx_nk_ui_str.search(line)
+                        if m_str:
+                            violations.append(
+                                f"{rel}:{lineno}: [nk-ui-decoupling] forbidden UI module literal {m_str.group(0)}"
+                            )
+
     for mod_name in ("engine", "codegen", "m_lang", "m_codegen", "nk_lang", "nk_codegen", "nk_ui"):
         for f in iter_source_files(MODULES / mod_name):
             scanned += 1
@@ -1055,7 +1092,8 @@ def main(argv: list[str] | None = None) -> int:
                                 f"{rel}:{lineno}: [lang-isolation] nk_codegen file must not include <numkit/{prefix}/...>"
                             )
                     elif mod_name == "nk_ui":
-                        if prefix not in NK_UI_ALLOWED_PREFIXES:
+                        allowed_ui = NK_UI_AOT_ALLOWED_PREFIXES if f.name in NK_UI_AOT_FILES else NK_UI_ALLOWED_PREFIXES
+                        if prefix not in allowed_ui:
                             violations.append(
                                 f"{rel}:{lineno}: [lang-isolation] nk_ui file must not include <numkit/{prefix}/...>"
                             )
@@ -1177,8 +1215,6 @@ def main(argv: list[str] | None = None) -> int:
         allowed_aot_prefixes = {"codegen", mod_name}
         if mod_name == "signal":
             allowed_aot_prefixes.add("dsp")
-        if mod_name == "nk_ui":
-            allowed_aot_prefixes.add("nk_lang")
         for p in sorted(aot_dir.rglob("*")):
             if not p.is_file():
                 continue

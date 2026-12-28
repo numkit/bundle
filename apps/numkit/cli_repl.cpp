@@ -18,7 +18,7 @@
 #endif
 #ifdef NUMKIT_CLI_WITH_GUIKIT
 #include <numkit/nk_ui/guikit_ui_host.hpp>
-#include <numkit/nk_lang/ui_host.hpp>
+#include <numkit/nk_ui/ui_host.hpp>
 #endif
 #include <numkit/sys/env.hpp>
 #ifdef NUMKIT_CLI_WITH_JIT
@@ -267,7 +267,7 @@ void prepareCliEngine(Engine &engine, bool interactive)
     numkit::cli_host::installCliModules(engine);
 #ifdef NUMKIT_CLI_WITH_GUIKIT
     static numkit::nk_ui::GuiKitUiHost gCliUiHost;
-    numkit::nk_lang::setUiHost(engine, &gCliUiHost);
+    numkit::nk_ui::install(engine, &gCliUiHost);
 #endif
     maybeAttachCliJit(engine);
     installCliOutputHandler(engine, interactive);

@@ -256,7 +256,9 @@ if(_NUMKIT_SDK_LIB_VALUE
         numkit_pkg
         numkit_nk_codegen
         numkit_m_codegen
+        numkit_nk_ui_core
         numkit_nk_ui
+        numkit_nk_ui_aot
         numkit_nk_lang
         numkit_m_lang
         numkit_engine
@@ -307,8 +309,19 @@ if(_NUMKIT_SDK_LIB_VALUE
             add_library(numkit::nk_lang ALIAS numkit_nk_lang)
         endif()
     endif()
+    if(TARGET numkit_nk_ui_core)
+        set_target_properties(numkit_nk_ui_core PROPERTIES
+            INTERFACE_LINK_LIBRARIES "numkit_engine;numkit_nk_lang;keel::keel"
+        )
+        if(NOT TARGET numkit::nk_ui_core)
+            add_library(numkit::nk_ui_core ALIAS numkit_nk_ui_core)
+        endif()
+    endif()
     if(TARGET numkit_nk_ui)
         set(_NUMKIT_NK_UI_LIBS "numkit_engine;numkit_nk_lang")
+        if(TARGET numkit_nk_ui_core)
+            list(APPEND _NUMKIT_NK_UI_LIBS "numkit_nk_ui_core")
+        endif()
         foreach(_gk_dep guikit::core guikit::text guikit::native)
             if(TARGET "${_gk_dep}")
                 list(APPEND _NUMKIT_NK_UI_LIBS "${_gk_dep}")
@@ -319,6 +332,18 @@ if(_NUMKIT_SDK_LIB_VALUE
         )
         if(NOT TARGET numkit::nk_ui)
             add_library(numkit::nk_ui ALIAS numkit_nk_ui)
+        endif()
+    endif()
+    if(TARGET numkit_nk_ui_aot AND TARGET numkit_nk_ui_core AND TARGET numkit_nk_codegen)
+        set(_NUMKIT_NK_UI_AOT_LIBS "numkit_nk_ui_core;numkit_nk_codegen")
+        if(TARGET numkit_nk_ui)
+            list(APPEND _NUMKIT_NK_UI_AOT_LIBS "numkit_nk_ui")
+        endif()
+        set_target_properties(numkit_nk_ui_aot PROPERTIES
+            INTERFACE_LINK_LIBRARIES "${_NUMKIT_NK_UI_AOT_LIBS}"
+        )
+        if(NOT TARGET numkit::nk_ui_aot)
+            add_library(numkit::nk_ui_aot ALIAS numkit_nk_ui_aot)
         endif()
     endif()
 
@@ -445,7 +470,7 @@ if(_NUMKIT_SDK_LIB_VALUE
     endif()
     if(TARGET numkit_ide_worker)
         set_target_properties(numkit_ide_worker PROPERTIES
-            INTERFACE_LINK_LIBRARIES "numkit_engine;numkit_graphics;numkit_m_lang;numkit_nk_lang;numkit_io;numkit_hdf5;keel::ipc;keel::imagefile"
+            INTERFACE_LINK_LIBRARIES "numkit_engine;numkit_graphics;numkit_m_lang;numkit_nk_lang;numkit_nk_ui_core;numkit_io;numkit_hdf5;keel::ipc;keel::imagefile"
         )
         if(NOT TARGET numkit::ide_worker)
             add_library(numkit::ide_worker ALIAS numkit_ide_worker)

@@ -28,7 +28,7 @@
 #ifdef NUMKIT_CLI_WITH_CODEGEN
 #include "cli_sdk_aot_paths.hpp"
 #endif
-#ifdef NUMKIT_CLI_WITH_GUIKIT
+#if defined(NUMKIT_CLI_WITH_GUIKIT) || defined(NUMKIT_CLI_WITH_NK_UI_AOT)
 #include <numkit/nk_ui/aot_host.hpp>
 #endif
 
@@ -79,7 +79,7 @@ void ensureHostEngine(LazyAotCliHostState &self)
     if (!self.engine) {
         self.engine = keel::make_unique<Engine>();
         installCliModules(*self.engine);
-#ifdef NUMKIT_CLI_WITH_GUIKIT
+#if defined(NUMKIT_CLI_WITH_GUIKIT) || defined(NUMKIT_CLI_WITH_NK_UI_AOT)
         numkit::nk_ui::installAot(*self.engine);
 #endif
     }
@@ -260,9 +260,15 @@ void LazyAotCliHostState::initSdkProfile(codegen::SdkHostProfile &outProfile,
     outProfile = cliSdkHostProfile();
 }
 
+const Engine *LazyAotCliHostState::getHostEngine(void *userData) noexcept
+{
+    const auto *self = static_cast<const LazyAotCliHostState *>(userData);
+    return self ? self->engine.get() : nullptr;
+}
+
 codegen::AotCliHost LazyAotCliHostState::asCliHost() noexcept
 {
-    return codegen::AotCliHost{this, &initModules, &autoloadFn, &initSdkProfile};
+    return codegen::AotCliHost{this, &initModules, &autoloadFn, &initSdkProfile, &getHostEngine};
 }
 
 #endif // NUMKIT_CLI_WITH_CODEGEN

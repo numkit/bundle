@@ -247,6 +247,11 @@ if(NUMKIT_BUILD_CODEGEN AND TARGET numkit_codegen_core)
     endif()
 endif()
 
+if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/modules/nk_ui/CMakeLists.txt")
+    set(NUMKIT_NK_UI_DEFER_OPTIONAL_TARGETS ON)
+    add_subdirectory(modules/nk_ui)
+endif()
+
 if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/modules/pkg/CMakeLists.txt")
     add_subdirectory(modules/pkg)
 endif()
@@ -255,6 +260,7 @@ set(NUMKIT_DIST_MODULES
     numkit_engine
     numkit_m_lang
     numkit_nk_lang
+    numkit_nk_ui_core
     numkit_crypto
     numkit_str
     numkit_time
@@ -363,8 +369,16 @@ if(NUMKIT_BUILD_IDE AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/modules/ide/CMakeLis
     add_subdirectory(modules/ide)
 endif()
 
-if(TARGET guikit::core AND NOT TARGET numkit_nk_ui)
-    add_subdirectory(modules/nk_ui)
+if(COMMAND numkit_nk_ui_enable_optional_targets)
+    numkit_nk_ui_enable_optional_targets()
+endif()
+if(COMMAND numkit_nk_ui_enable_tests)
+    numkit_nk_ui_enable_tests()
+endif()
+
+if(TARGET numkit_cli AND TARGET numkit::nk_ui_aot)
+    target_link_libraries(numkit_cli PRIVATE numkit::nk_ui_aot)
+    target_compile_definitions(numkit_cli PRIVATE NUMKIT_CLI_WITH_NK_UI_AOT=1)
 endif()
 
 if(TARGET numkit_cli AND TARGET numkit::nk_ui AND TARGET guikit::native)
@@ -812,6 +826,9 @@ if(NUMKIT_BUILD_TESTS)
             numkit_nk_codegen
             GTest::gtest_main
         )
+        if(TARGET numkit_nk_ui_aot)
+            target_link_libraries(numkit_aot_interop_test PRIVATE numkit_nk_ui_aot)
+        endif()
         if(TARGET numkit_nk_ui AND TARGET guikit::native)
             target_link_libraries(numkit_aot_interop_test PRIVATE numkit_nk_ui)
             target_compile_definitions(numkit_aot_interop_test PRIVATE NUMKIT_TEST_WITH_GUIKIT=1 NUMKIT_GUIKIT_WITH_NATIVE=1)
@@ -851,7 +868,9 @@ foreach(_st_target
     numkit_graphics
     numkit_ide_worker
     numkit_codegen_core
+    numkit_nk_ui_core
     numkit_nk_ui
+    numkit_nk_ui_aot
 )
     if(TARGET "${_st_target}")
         list(APPEND _NUMKIT_INSTALL_STATIC_TARGETS "${_st_target}")

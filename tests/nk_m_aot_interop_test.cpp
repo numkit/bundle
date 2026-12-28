@@ -13,6 +13,7 @@
 #include <numkit/m_codegen/driver.hpp>
 #include <numkit/m_codegen/jit.hpp>
 #include <numkit/nk_codegen/aot.hpp>
+#include <numkit/nk_codegen/module_codegen.hpp>
 
 #include <keel/env.h>
 #include <keel/fs.h>
@@ -502,9 +503,10 @@ TEST(NkMAotInterop, StandalonePureKeelUiAndDspExecutableRunsHeadless)
     numkit::nk_codegen::AotOptions opts;
     opts.mode = LowerMode::PureKeel;
     opts.emitMain = true;
+    numkit::nk_codegen::bindEngineAotOptions(*host.engine, opts);
     opts.aotModules = keel::move(mods);
     const numkit::nk_codegen::AotResult em = numkit::nk_codegen::transpileFile(nkPath, opts);
-    EXPECT_TRUE(em.requiresUi);
+    EXPECT_TRUE(em.usesModuleContext);
     EXPECT_FALSE(em.requiresSdk);
     EXPECT_NE(em.cppSource.find("<numkit/nk_ui/aot.hpp>"), keel::kInvalidIndex) << em.cppSource.c_str();
     EXPECT_NE(em.cppSource.find("<numkit/dsp/aot.hpp>"), keel::kInvalidIndex) << em.cppSource.c_str();

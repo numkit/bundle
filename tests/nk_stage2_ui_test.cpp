@@ -10,6 +10,7 @@
 #include "test_engine.hpp"
 #include <numkit/nk_lang/runtime.hpp>
 #include <numkit/nk_ui/guikit_ui_host.hpp>
+#include <numkit/nk_ui/ui_host.hpp>
 
 namespace {
 
@@ -32,7 +33,7 @@ TEST(NkStage2UiTest, AnalyzerAppRunsInteractivelyWithZeroLagSettle)
 
     numkit::test_support::TestEngine eng;
     numkit::nk_ui::GuiKitUiHost host;
-    numkit::nk_lang::setUiHost(eng, &host);
+    numkit::nk_ui::install(eng, &host);
 
     bool sawTitle = false;
     bool sawPause = false;
@@ -55,7 +56,7 @@ TEST(NkStage2UiTest, AnalyzerAppRunsInteractivelyWithZeroLagSettle)
 
     auto res = numkit::nk_lang::evalSourceSafe(eng, src.as_ref());
     host.clearHeadlessDriver();
-    numkit::nk_lang::setUiHost(eng, nullptr);
+    numkit::nk_ui::setUiHost(eng, nullptr);
 
     ASSERT_TRUE(res.ok) << res.errorMessage.c_str();
     EXPECT_TRUE(sawTitle);

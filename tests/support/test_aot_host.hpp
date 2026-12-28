@@ -93,9 +93,15 @@ struct TestAotHost {
         return false;
     }
 
+    static const Engine *getHostEngine(void *userData) noexcept
+    {
+        const auto *self = static_cast<const TestAotHost *>(userData);
+        return self ? self->engine.get() : nullptr;
+    }
+
     [[nodiscard]] codegen::AotCliHost asCliHost() noexcept
     {
-        return codegen::AotCliHost{this, &initModules, &autoloadFn, nullptr};
+        return codegen::AotCliHost{this, &initModules, &autoloadFn, nullptr, &getHostEngine};
     }
 };
 

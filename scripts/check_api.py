@@ -636,11 +636,11 @@ def main(argv: list[str] | None = None) -> int:
     stl_files_scanned = 0
     stl_roots: list[tuple[Path, str]] = []
     for mod_dir in sorted(p for p in MODULES.iterdir() if p.is_dir()):
-        for sub in ("include", "src", "bridge", "apps"):
+        for sub in ("include", "src", "aot", "bridge", "apps"):
             sub_dir = mod_dir / sub
             if sub_dir.is_dir():
                 stl_roots.append((sub_dir, sub))
-    for sub in ("include", "src", "apps"):
+    for sub in ("include", "aot_include", "src", "apps"):
         sub_dir = ROOT / sub
         if sub_dir.is_dir():
             stl_roots.append((sub_dir, sub))

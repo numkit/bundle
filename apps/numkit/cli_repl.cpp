@@ -21,6 +21,7 @@
 #endif
 #include <numkit/sys/env.hpp>
 #ifdef NUMKIT_CLI_WITH_JIT
+#include <numkit/bundle/aot_cli_host.hpp>
 #include <numkit/m_codegen/jit.hpp>
 #endif
 
@@ -251,6 +252,7 @@ void maybeAttachCliJit(Engine &engine)
     if (jitEnv == "0" || jitEnv == "off" || jitEnv == "false")
         return;
     numkit::m_codegen::jit::JitOptions opts;
+    opts.sdkProfile = numkit::bundle::bundleSdkHostProfile();
     if (jitEnv == "eager" || jitEnv == "1")
         opts.hotThreshold = 1;
     numkit::m_codegen::jit::JitSession session(keel::move(opts));

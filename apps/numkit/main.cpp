@@ -26,11 +26,9 @@
 #include <numkit/pkg.hpp>
 #endif
 #ifdef NUMKIT_CLI_WITH_JIT
-#include <numkit/bundle/nk_aot_modules.hpp>
-#include <numkit/bundle/standard_library.hpp>
+#include <numkit/bundle/aot_cli_host.hpp>
 #include <numkit/codegen/lang_aot_backend.hpp>
 #include <numkit/m_codegen/driver.hpp>
-#include <numkit/m_codegen/rt_sdk.hpp>
 #include <numkit/nk_codegen/aot.hpp>
 #endif
 
@@ -96,14 +94,14 @@ keel::i32 runCodegenSubcommand(keel::StringRef argv0, keel::ArrayRef<keel::Strin
                                bool defaultBuild = false)
 {
 #ifdef NUMKIT_CLI_WITH_JIT
-    numkit::m_codegen::rt::setDefaultSdkEngineFactory(&numkit::makeStandardEngine);
     numkit::m_codegen::registerAotBackend();
     numkit::nk_codegen::registerAotBackend();
-    numkit::registerStandardAotModules();
     keel::Array<keel::StringRef> refs;
     refs.reserve(args.size());
     for (const auto &a : args) refs.push_back(a.as_ref());
-    return numkit::codegen::driver::runCodegenCli(argv0, refs.as_ref(), defaultBuild);
+    numkit::bundle::LazyAotCliHostState hostState;
+    return numkit::codegen::driver::runCodegenCli(argv0, refs.as_ref(), defaultBuild,
+                                                  hostState.asCliHost());
 #else
     const keel::String cgBin = findCodegenBinary(argv0);
     keel::Array<keel::StringRef> argv;

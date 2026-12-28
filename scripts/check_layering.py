@@ -97,7 +97,7 @@ RX_ENGINE_FORBIDDEN_KEEL = re.compile(
 )
 RX_IO_FORBIDDEN_KEEL = re.compile(r'#\s*include\s*<keel/(?:hdf5|crypto)\b')
 SYS_ALLOWED_PUBLIC_HEADERS = frozenset({
-    "bind.hpp", "env.hpp", "fs_context.hpp", "host_hooks.hpp", "lite_context.hpp",
+    "aot_module.hpp", "bind.hpp", "env.hpp", "fs_context.hpp", "host_hooks.hpp", "lite_context.hpp",
     "plugin.hpp", "process.hpp", "rng_context.hpp", "toolchain.hpp", "vfs.hpp",
 })
 RX_SYS_FORBIDDEN_KEEL = re.compile(
@@ -492,7 +492,7 @@ def main(argv: list[str] | None = None) -> int:
     # 1b. Value internal isolation ([value-detail-isolation], [value-vm-fast-isolation])
     rx_detail_inc = re.compile(r'^\s*#\s*include\s*[<"]numkit/value/detail/[^>"]+[>"]')
     rx_vm_fast_inc = re.compile(r'^\s*#\s*include\s*[<"]numkit/value/vm_fast\.hpp[>"]')
-    iso_roots = [ROOT / "include", ROOT / "src", ROOT / "apps"]
+    iso_roots = [ROOT / "include", ROOT / "aot_include", ROOT / "src", ROOT / "apps"]
     for mod_dir in sorted(MODULES.glob("*")):
         if mod_dir.is_dir():
             for sub in ("include", "src", "tests"):
@@ -1170,6 +1170,42 @@ def main(argv: list[str] | None = None) -> int:
                 if m and m.group(1) in {"engine", "m_lang", "m_codegen", "nk_lang", "nk_codegen", "nk_ui", "codegen", "core", "graphics", "ide"}:
                     violations.append(f"{rel}:{lineno}: [{tb}] plugin must not include <numkit/{m.group(1)}/...>")
 
+    # 5b. Domain/plugin AOT wrapper headers (`modules/<mod>/aot/numkit/<mod>/*.hpp`)
+    for mod_dir in sorted(MODULES.glob("*")):
+        aot_dir = mod_dir / "aot"
+        if not aot_dir.is_dir():
+            continue
+        mod_name = mod_dir.name
+        allowed_aot_prefixes = {"codegen", mod_name}
+        if mod_name == "signal":
+            allowed_aot_prefixes.add("dsp")
+        if mod_name == "nk_ui":
+            allowed_aot_prefixes.add("nk_lang")
+        for p in sorted(aot_dir.rglob("*")):
+            if not p.is_file():
+                continue
+            scanned += 1
+            rel = p.relative_to(ROOT).as_posix()
+            rel_aot = p.relative_to(aot_dir).as_posix()
+            if p.suffix != ".hpp" or not rel_aot.startswith(f"numkit/{mod_name}/"):
+                violations.append(
+                    f"{rel}: [aot-layout] expected canonical path modules/{mod_name}/aot/numkit/{mod_name}/*.hpp"
+                )
+                continue
+            txt = p.read_text(encoding="utf-8", errors="replace")
+            code_only = strip_comments_and_strings(txt)
+            for lineno, line in enumerate(code_only.splitlines(), 1):
+                m = INCLUDE_RE.search(line)
+                if m and m.group(1) not in allowed_aot_prefixes:
+                    violations.append(f"{rel}:{lineno}: [aot-layering] forbidden include <numkit/{m.group(1)}/...>")
+            if re.search(r"\bnamespace\s*\{", code_only):
+                violations.append(f"{rel}: [header-hygiene] anonymous namespace {{ forbidden inside AOT header")
+            if re.search(r"\[\[maybe_unused\]\]\s*(?:(?:inline|static|constexpr)\s+)*(?:Value|void|bool|char|keel::|int|double|float)", code_only):
+                violations.append(f"{rel}: [header-hygiene] [[maybe_unused]] free function forbidden inside AOT header")
+            nlines = count_code_lines(txt)
+            if nlines > 300:
+                violations.append(f"{rel}: [aot-hpp-size-budget] {nlines} code lines exceeds limit of 300 code lines")
+
     # 6. ide (L4): pure GuiKit + NKIP client — only <numkit/ide/...>, zero engine headers
     ide_dir = MODULES / "ide"
     if ide_dir.exists():
@@ -1281,7 +1317,7 @@ def main(argv: list[str] | None = None) -> int:
         if cm.is_file() and rx_retired_ops.search(cm.read_text(encoding="utf-8", errors="replace")):
             rel_cm = cm.relative_to(ROOT).as_posix()
             violations.append(f"{rel_cm}: [retired-ops] reference to removed numkit/ops target/repo is forbidden")
-    for root_sub in (ROOT / "include", ROOT / "src", ROOT / "apps"):
+    for root_sub in (ROOT / "include", ROOT / "aot_include", ROOT / "src", ROOT / "apps"):
         if root_sub.is_dir():
             for p in sorted(root_sub.rglob("*")):
                 if p.is_file() and p.suffix in SRC_SUFFIXES:

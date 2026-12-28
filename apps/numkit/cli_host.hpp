@@ -1,7 +1,7 @@
 #pragma once
-// apps/common/cli_host.hpp
+// apps/numkit/cli_host.hpp
 //
-// Consumer-owned module wiring for NumKit CLI apps (`numkit`, `numkit_codegen`)
+// Consumer-owned module wiring for NumKit CLI apps (`numkit`)
 // and E2E tests. Zero umbrella `StandardEngine` or `bundle` library.
 
 #include <keel/smart_ptr.h>

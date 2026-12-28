@@ -4,7 +4,7 @@
 
 #include <gtest/gtest.h>
 
-#include "cli_host.hpp"
+#include "test_aot_host.hpp"
 #include "test_engine.hpp"
 #include <numkit/codegen/aot.hpp>
 #include <keel_guidelines_test_helper.hpp>
@@ -384,7 +384,7 @@ TEST(NkMAotInterop, LazyCliHostAutoloadsSignalAndSkipsBuiltinDspScan)
     ASSERT_TRUE(tmp.is_ok());
 
     struct CountingAutoloadCtx {
-        numkit::cli_host::LazyAotCliHostState *state = nullptr;
+        numkit::test_support::TestAotHost *state = nullptr;
         keel::usize calls = 0u;
     };
     auto countingAutoload = [](keel::StringRef sym, bool isMod,
@@ -392,12 +392,12 @@ TEST(NkMAotInterop, LazyCliHostAutoloadsSignalAndSkipsBuiltinDspScan)
                                void *ud) -> bool {
         auto *c = static_cast<CountingAutoloadCtx *>(ud);
         ++c->calls;
-        return numkit::cli_host::LazyAotCliHostState::autoloadFn(sym, isMod, mods, c->state);
+        return numkit::test_support::TestAotHost::autoloadFn(sym, isMod, mods, c->state);
     };
 
     // 1. Built-in dsp::fft must NOT invoke autoloadFn.
     {
-        numkit::cli_host::LazyAotCliHostState host;
+        numkit::test_support::TestAotHost host;
         keel::Array<numkit::sys::AotModuleDef> mods;
         host.asCliHost().initModules({}, mods, &host);
         CountingAutoloadCtx ctx{&host, 0u};
@@ -414,7 +414,7 @@ TEST(NkMAotInterop, LazyCliHostAutoloadsSignalAndSkipsBuiltinDspScan)
 
     // 2. .nk use("signal") autoloads with zero --pkg flags.
     {
-        numkit::cli_host::LazyAotCliHostState host;
+        numkit::test_support::TestAotHost host;
         keel::Array<numkit::sys::AotModuleDef> mods;
         host.asCliHost().initModules({}, mods, &host);
         const keel::String nkPath = keel::path_join(*tmp, "lazy_sig.nk");
@@ -426,7 +426,7 @@ TEST(NkMAotInterop, LazyCliHostAutoloadsSignalAndSkipsBuiltinDspScan)
         numkit::nk_codegen::AotOptions opts;
         opts.mode = LowerMode::PureKeel;
         opts.aotModules = keel::move(mods);
-        opts.autoloadFn = numkit::cli_host::LazyAotCliHostState::autoloadFn;
+        opts.autoloadFn = numkit::test_support::TestAotHost::autoloadFn;
         opts.autoloadCtx = &host;
         const numkit::nk_codegen::AotResult em = numkit::nk_codegen::transpileFile(nkPath, opts);
         EXPECT_FALSE(em.requiresSdk) << em.cppSource.c_str();
@@ -441,14 +441,14 @@ TEST(NkMAotInterop, LazyCliHostAutoloadsSignalAndSkipsBuiltinDspScan)
 
     // 3. .m bare kaiser(8, 4.0) autoloads with zero --pkg flags.
     {
-        numkit::cli_host::LazyAotCliHostState host;
+        numkit::test_support::TestAotHost host;
         keel::Array<numkit::sys::AotModuleDef> mods;
         host.asCliHost().initModules({}, mods, &host);
 
         numkit::m_codegen::driver::BuildOptions opts;
         opts.mode = LowerMode::PureKeel;
         opts.aotModules = keel::move(mods);
-        opts.autoloadFn = numkit::cli_host::LazyAotCliHostState::autoloadFn;
+        opts.autoloadFn = numkit::test_support::TestAotHost::autoloadFn;
         opts.autoloadCtx = &host;
         const auto em = numkit::m_codegen::driver::transpileSource(
             "k = kaiser(8, 4.0);\n"
@@ -467,14 +467,14 @@ TEST(NkMAotInterop, LazyCliHostAutoloadsSignalAndSkipsBuiltinDspScan)
     keel::discard(keel::fs_remove_all(*tmp));
 }
 
-#ifdef NUMKIT_CLI_WITH_GUIKIT
+#ifdef NUMKIT_TEST_WITH_GUIKIT
 TEST(NkMAotInterop, StandalonePureKeelUiAndDspExecutableRunsHeadless)
 {
     if (!aot::available()) GTEST_SKIP() << "no external C++ compiler configured";
     auto tmp = keel::fs_create_temp_dir("nk_aot_ui_dsp_");
     ASSERT_TRUE(tmp.is_ok());
 
-    numkit::cli_host::LazyAotCliHostState host;
+    numkit::test_support::TestAotHost host;
     keel::Array<numkit::sys::AotModuleDef> mods;
     host.asCliHost().initModules({}, mods, &host);
 

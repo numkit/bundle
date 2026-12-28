@@ -1,4 +1,4 @@
-// apps/common/cli_host.cpp — Consumer-owned CLI module wiring & AOT host adapter.
+// apps/numkit/cli_host.cpp — Consumer-owned CLI module wiring & AOT host adapter.
 
 #include "cli_host.hpp"
 

@@ -53,7 +53,7 @@ void printUsage(keel::StringRef prog)
                 "  -h, --help           show this help message\n\n"
                 "AOT Compilation & Transpilation:\n"
                 "  build <file>         compile a .m or .nk file into a native executable or .wasm\n"
-                "  codegen <file>       transpile .m or .nk to C++ (or run/build via numkit_codegen)\n\n"
+                "  codegen <file>       transpile .m or .nk to C++ (or compile/run native & wasm targets)\n\n"
                 "Package Management:\n"
                 "  pkg install <pkg...> install one or more packages (or --all, --head)\n"
                 "  pkg update [pkg...]  update installed packages to latest release/commit\n"
@@ -64,31 +64,6 @@ void printUsage(keel::StringRef prog)
                 "If no script or --eval is provided, starts an interactive REPL.\n",
                 prog, prog, prog, prog);
 }
-
-#ifndef NUMKIT_CLI_WITH_JIT
-keel::String findCodegenBinary(keel::StringRef argv0)
-{
-    const keel::String binName = keel::format("numkit_codegen{}", keel::process_exe_extension());
-    if (auto exeDir = keel::fs_exe_dir(); exeDir.is_ok() && !exeDir->empty()) {
-        keel::String sibling = keel::path_join(*exeDir, binName);
-        if (keel::fs_exists(sibling)) return sibling;
-    } else if (!argv0.empty()) {
-        auto absSelf = keel::fs_absolute(argv0);
-        if (absSelf.is_ok() && !absSelf->empty()) {
-            const keel::StringRef selfDir = keel::path_dirname(*absSelf);
-            if (!selfDir.empty()) {
-                keel::String sibling = keel::path_join(selfDir, binName);
-                if (keel::fs_exists(sibling)) return sibling;
-            }
-        }
-    }
-    if (auto home = keel::fs_home_dir(); home.is_ok() && !home->empty()) {
-        keel::String p = keel::path_join(*home, ".numkit", "bin", binName);
-        if (keel::fs_exists(p)) return p;
-    }
-    return keel::String::from(binName);
-}
-#endif
 
 keel::i32 runCodegenSubcommand(keel::StringRef argv0, keel::ArrayRef<keel::String> args,
                                bool defaultBuild = false)
@@ -103,19 +78,9 @@ keel::i32 runCodegenSubcommand(keel::StringRef argv0, keel::ArrayRef<keel::Strin
     return numkit::codegen::driver::runCodegenCli(argv0, refs.as_ref(), defaultBuild,
                                                   hostState.asCliHost());
 #else
-    const keel::String cgBin = findCodegenBinary(argv0);
-    keel::Array<keel::StringRef> argv;
-    argv.reserve(args.size() + 2u);
-    argv.push_back(cgBin.as_ref());
-    if (defaultBuild) argv.push_back("--build");
-    for (const auto &a : args) {
-        argv.push_back(a.as_ref());
-    }
-    keel::ProcessOptions opts;
-    opts.capture_stdout = false;
-    opts.capture_stderr = false;
-    auto res = keel::process_run(argv.as_ref(), opts);
-    return res.is_ok() ? res->exit_code : 1;
+    keel::unused(argv0, args, defaultBuild);
+    keel::eprint("numkit: codegen/build is disabled in this build (built without codegen)\n");
+    return 1;
 #endif
 }
 

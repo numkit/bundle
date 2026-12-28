@@ -975,14 +975,16 @@ def main(argv: list[str] | None = None) -> int:
     )
 
     # 4d. Pure Superbuild Purity Gate (zero root library dirs, zero StandardEngine)
-    for forbidden_root_dir in ("include", "aot_include", "src"):
+    for forbidden_root_dir in ("include", "aot_include", "src", "apps/common", "apps/numkit_codegen"):
         if (ROOT / forbidden_root_dir).exists():
             violations.append(
-                f"{forbidden_root_dir}/: [superbuild-purity] bundle root must not contain library directory '{forbidden_root_dir}/'"
+                f"{forbidden_root_dir}/: [superbuild-purity] bundle must not contain '{forbidden_root_dir}/'"
             )
     rx_forbidden_bundle = re.compile(
         r'#\s*include\s*[<"]numkit/bundle/|\b(?:StandardEngine|StandardLibrary|makeStandardEngine|installStandardLibrary)\b'
     )
+    rx_mod_app_inc = re.compile(r'#\s*include\s*[<"](?:[^>"]*apps/|cli_host\.hpp|cli_repl\.hpp|test_aot_host\.hpp)[>"]')
+    rx_test_app_inc = re.compile(r'#\s*include\s*[<"](?:[^>"]*apps/|cli_host\.hpp|cli_repl\.hpp)[>"]')
     for scan_sub in (MODULES, ROOT / "apps", ROOT / "tests"):
         if not scan_sub.is_dir():
             continue
@@ -995,6 +997,10 @@ def main(argv: list[str] | None = None) -> int:
             for lineno, line in enumerate(txt.splitlines(), 1):
                 if "#include" in line and "numkit/bundle/" in line:
                     violations.append(f"{rel}:{lineno}: [superbuild-purity] forbidden include of numkit/bundle/")
+                if scan_sub == MODULES and rx_mod_app_inc.search(line):
+                    violations.append(f"{rel}:{lineno}: [superbuild-purity] module must not include app/bundle host header")
+                if scan_sub == ROOT / "tests" and rx_test_app_inc.search(line):
+                    violations.append(f"{rel}:{lineno}: [superbuild-purity] tests/ must not include apps/ header")
             for lineno, line in enumerate(code_only.splitlines(), 1):
                 if rx_forbidden_bundle.search(line):
                     violations.append(f"{rel}:{lineno}: [superbuild-purity] forbidden StandardEngine/StandardLibrary symbol")

@@ -16,12 +16,12 @@
 #include <numkit/graphics/library.hpp>
 #endif
 #ifdef NUMKIT_CLI_WITH_GUIKIT
-#include "nk_ui_native.hpp"
+#include <numkit/nk_ui/guikit_ui_host.hpp>
 #include <numkit/nk_lang/ui_host.hpp>
 #endif
 #include <numkit/sys/env.hpp>
 #ifdef NUMKIT_CLI_WITH_JIT
-#include <numkit/m_lang/codegen/jit.hpp>
+#include <numkit/m_codegen/jit.hpp>
 #endif
 
 namespace numkit::cli {
@@ -250,10 +250,10 @@ void maybeAttachCliJit(Engine &engine)
     const keel::String jitEnv = numkit::sys::envGet("NUMKIT_JIT");
     if (jitEnv == "0" || jitEnv == "off" || jitEnv == "false")
         return;
-    numkit::m_lang::codegen::jit::JitOptions opts;
+    numkit::m_codegen::jit::JitOptions opts;
     if (jitEnv == "eager" || jitEnv == "1")
         opts.hotThreshold = 1;
-    numkit::m_lang::codegen::jit::JitSession session(keel::move(opts));
+    numkit::m_codegen::jit::JitSession session(keel::move(opts));
     session.attachToEngine(engine);
 #else
     (void)engine;
@@ -266,7 +266,7 @@ void prepareCliEngine(Engine &engine, bool interactive)
     numkit::GraphicsLibrary::install(engine);
 #endif
 #ifdef NUMKIT_CLI_WITH_GUIKIT
-    static numkit::cli::NativeGuiKitUiHost gCliUiHost;
+    static numkit::nk_ui::GuiKitUiHost gCliUiHost;
     numkit::nk_lang::setUiHost(engine, &gCliUiHost);
 #endif
     maybeAttachCliJit(engine);

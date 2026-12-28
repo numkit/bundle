@@ -225,8 +225,9 @@ if(_NUMKIT_SDK_LIB_VALUE
     # Import all installed NumKit L2/L3 static libraries
     foreach(_nk_lib
         numkit_pkg
-        numkit_nk_lang_codegen
-        numkit_m_lang_codegen
+        numkit_nk_codegen
+        numkit_m_codegen
+        numkit_nk_ui
         numkit_nk_lang
         numkit_m_lang
         numkit_engine
@@ -246,17 +247,45 @@ if(_NUMKIT_SDK_LIB_VALUE
         _numkit_sdk_import_static(${_nk_lib} ${_nk_lib})
     endforeach()
 
-    if(TARGET numkit_m_lang AND NOT TARGET numkit::m_lang)
-        add_library(numkit::m_lang ALIAS numkit_m_lang)
+    if(TARGET numkit_engine AND NOT TARGET numkit::engine)
+        set_target_properties(numkit_engine PROPERTIES
+            INTERFACE_LINK_LIBRARIES "numkit_value;numkit_sys;keel::keel"
+        )
+        add_library(numkit::engine ALIAS numkit_engine)
     endif()
-    if(TARGET numkit_nk_lang AND NOT TARGET numkit::nk_lang)
-        add_library(numkit::nk_lang ALIAS numkit_nk_lang)
+    if(TARGET numkit_m_lang)
+        set_target_properties(numkit_m_lang PROPERTIES
+            INTERFACE_LINK_LIBRARIES "numkit_engine;keel::keel;keel::vmath;keel::regex"
+        )
+        if(NOT TARGET numkit::m_lang)
+            add_library(numkit::m_lang ALIAS numkit_m_lang)
+        endif()
     endif()
-    if(TARGET numkit_m_lang_codegen AND NOT TARGET numkit::m_lang_codegen)
-        add_library(numkit::m_lang_codegen ALIAS numkit_m_lang_codegen)
+    if(TARGET numkit_nk_lang)
+        set_target_properties(numkit_nk_lang PROPERTIES
+            INTERFACE_LINK_LIBRARIES "numkit_engine;keel::keel;keel::vmath;keel::regex"
+        )
+        if(NOT TARGET numkit::nk_lang)
+            add_library(numkit::nk_lang ALIAS numkit_nk_lang)
+        endif()
     endif()
-    if(TARGET numkit_nk_lang_codegen AND NOT TARGET numkit::nk_lang_codegen)
-        add_library(numkit::nk_lang_codegen ALIAS numkit_nk_lang_codegen)
+    if(TARGET numkit_nk_ui)
+        set(_NUMKIT_NK_UI_LIBS "numkit_engine;numkit_nk_lang")
+        if(TARGET guikit::core)
+            list(APPEND _NUMKIT_NK_UI_LIBS guikit::core)
+        endif()
+        set_target_properties(numkit_nk_ui PROPERTIES
+            INTERFACE_LINK_LIBRARIES "${_NUMKIT_NK_UI_LIBS}"
+        )
+        if(NOT TARGET numkit::nk_ui)
+            add_library(numkit::nk_ui ALIAS numkit_nk_ui)
+        endif()
+    endif()
+    if(TARGET numkit_m_codegen AND NOT TARGET numkit::m_codegen)
+        add_library(numkit::m_codegen ALIAS numkit_m_codegen)
+    endif()
+    if(TARGET numkit_nk_codegen AND NOT TARGET numkit::nk_codegen)
+        add_library(numkit::nk_codegen ALIAS numkit_nk_codegen)
     endif()
 
     if(TARGET numkit_math AND TARGET keel::linalg
@@ -344,6 +373,16 @@ if(_NUMKIT_SDK_LIB_VALUE
         )
         if(NOT TARGET numkit::codegen)
             add_library(numkit::codegen ALIAS numkit_codegen_core)
+        endif()
+        if(TARGET numkit_m_codegen)
+            set_target_properties(numkit_m_codegen PROPERTIES
+                INTERFACE_LINK_LIBRARIES "numkit_m_lang;numkit_codegen_core;keel::crypto"
+            )
+        endif()
+        if(TARGET numkit_nk_codegen)
+            set_target_properties(numkit_nk_codegen PROPERTIES
+                INTERFACE_LINK_LIBRARIES "numkit_nk_lang;numkit_codegen_core"
+            )
         endif()
     endif()
 

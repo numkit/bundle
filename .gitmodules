@@ -114,3 +114,12 @@
 	path = modules/nk_lang
 	url = ../nk_lang.git
 	branch = main
+[submodule "modules/nk_ui"]
+	path = modules/nk_ui
+	url = ../nk_ui.git
+[submodule "modules/m_codegen"]
+	path = modules/m_codegen
+	url = ../m_codegen.git
+[submodule "modules/nk_codegen"]
+	path = modules/nk_codegen
+	url = ../nk_codegen.git

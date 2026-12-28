@@ -71,20 +71,23 @@ DOMAIN_BASE_PREFIXES = {
 }
 CORE_ALLOWED_PREFIXES = {
     "value", "sys", "crypto", "math", "linalg", "ode", "optim", "dsp", "io", "hdf5",
-    "str", "time", "table", "bundle", "engine", "m_lang", "nk_lang", "pkg", "codegen",
+    "str", "time", "table", "bundle", "engine", "m_lang", "m_codegen", "nk_lang", "nk_codegen", "nk_ui", "pkg", "codegen",
 }
 ENGINE_ALLOWED_PREFIXES = {"value", "sys", "engine"}
 CODEGEN_CORE_ALLOWED_PREFIXES = {"value", "sys", "codegen"}
-M_LANG_ALLOWED_PREFIXES = {"value", "sys", "engine", "codegen", "m_lang"}
-NK_LANG_ALLOWED_PREFIXES = {"value", "sys", "engine", "codegen", "nk_lang"}
+M_LANG_ALLOWED_PREFIXES = {"value", "sys", "engine", "m_lang"}
+M_CODEGEN_ALLOWED_PREFIXES = {"value", "sys", "engine", "codegen", "m_lang", "m_codegen"}
+NK_LANG_ALLOWED_PREFIXES = {"value", "sys", "engine", "nk_lang"}
+NK_CODEGEN_ALLOWED_PREFIXES = {"value", "sys", "engine", "codegen", "nk_lang", "nk_codegen"}
+NK_UI_ALLOWED_PREFIXES = {"value", "sys", "engine", "nk_lang", "nk_ui"}
 NUMKIT_ENGINE_CANONICAL_SRC_DIRS = frozenset({
     "common", "engine", "debug", "reactive",
 })
 M_LANG_CANONICAL_SRC_DIRS = frozenset({
-    "common", "frontend", "compiler", "vm", "lang", "runtime", "codegen",
+    "common", "frontend", "compiler", "vm", "lang", "runtime",
 })
 NK_LANG_CANONICAL_SRC_DIRS = frozenset({
-    "frontend", "compiler", "vm", "codegen",
+    "frontend", "compiler", "vm",
 })
 NUMKIT_RETIRED_INC_DIRS = frozenset({
     "core", "builtin", "io", "linalg", "math", "ode", "optim", "pkg", "runtime", "str", "table", "time", "bundle",
@@ -156,7 +159,10 @@ CPP_LINE_BUDGETS = {
     "engine": 700,
     "codegen": 700,
     "m_lang": 700,
+    "m_codegen": 700,
     "nk_lang": 700,
+    "nk_codegen": 700,
+    "nk_ui": 700,
     "graphics": 860,
     "ide_worker": 1050,
 }
@@ -193,7 +199,10 @@ PUBLIC_HPP_LINE_BUDGETS = {
     "engine": 190,
     "codegen": 300,
     "m_lang": 300,
+    "m_codegen": 300,
     "nk_lang": 300,
+    "nk_codegen": 300,
+    "nk_ui": 300,
     "graphics": 190,
     "ide_worker": 190,
 }
@@ -222,7 +231,10 @@ SRC_HPP_LINE_BUDGETS = {
     "engine": 300,
     "codegen": 150,
     "m_lang": 300,
+    "m_codegen": 300,
     "nk_lang": 300,
+    "nk_codegen": 300,
+    "nk_ui": 300,
     "graphics": 300,
     "ide_worker": 300,
 }
@@ -896,11 +908,9 @@ def main(argv: list[str] | None = None) -> int:
             "vm": {"common"},
             "runtime": {"common", "frontend", "compiler", "vm"},
             "lang": {"common", "frontend", "runtime"},
-            "codegen": set(),
         }),
         (nk_lang_src_dir, "nk_lang-internal-dag", {
             "frontend": set(),
-            "codegen": set(),
             "compiler": {"frontend", "vm"},
             "vm": {"frontend", "compiler"},
         }),
@@ -1006,7 +1016,7 @@ def main(argv: list[str] | None = None) -> int:
                 if nlines > 650:
                     violations.append(f"{rel}: [bundle-size-budget] {nlines} lines exceeds limit of 650 lines")
 
-    for mod_name in ("engine", "codegen", "m_lang", "nk_lang"):
+    for mod_name in ("engine", "codegen", "m_lang", "m_codegen", "nk_lang", "nk_codegen", "nk_ui"):
         for f in iter_source_files(MODULES / mod_name):
             scanned += 1
             rel = f.relative_to(ROOT).as_posix()
@@ -1031,10 +1041,25 @@ def main(argv: list[str] | None = None) -> int:
                             violations.append(
                                 f"{rel}:{lineno}: [lang-isolation] m_lang file must not include <numkit/{prefix}/...>"
                             )
+                    elif mod_name == "m_codegen":
+                        if prefix not in M_CODEGEN_ALLOWED_PREFIXES:
+                            violations.append(
+                                f"{rel}:{lineno}: [lang-isolation] m_codegen file must not include <numkit/{prefix}/...>"
+                            )
                     elif mod_name == "nk_lang":
                         if prefix not in NK_LANG_ALLOWED_PREFIXES:
                             violations.append(
                                 f"{rel}:{lineno}: [lang-isolation] nk_lang file must not include <numkit/{prefix}/...>"
+                            )
+                    elif mod_name == "nk_codegen":
+                        if prefix not in NK_CODEGEN_ALLOWED_PREFIXES:
+                            violations.append(
+                                f"{rel}:{lineno}: [lang-isolation] nk_codegen file must not include <numkit/{prefix}/...>"
+                            )
+                    elif mod_name == "nk_ui":
+                        if prefix not in NK_UI_ALLOWED_PREFIXES:
+                            violations.append(
+                                f"{rel}:{lineno}: [lang-isolation] nk_ui file must not include <numkit/{prefix}/...>"
                             )
                 if mod_name == "engine" and RX_ENGINE_FORBIDDEN_KEEL.search(line):
                     violations.append(
@@ -1142,7 +1167,7 @@ def main(argv: list[str] | None = None) -> int:
             rel = f.relative_to(ROOT).as_posix()
             for lineno, line in enumerate(f.read_text(encoding="utf-8", errors="replace").splitlines(), 1):
                 m = INCLUDE_RE.search(line)
-                if m and m.group(1) in {"engine", "m_lang", "nk_lang", "codegen", "core", "graphics", "ide"}:
+                if m and m.group(1) in {"engine", "m_lang", "m_codegen", "nk_lang", "nk_codegen", "nk_ui", "codegen", "core", "graphics", "ide"}:
                     violations.append(f"{rel}:{lineno}: [{tb}] plugin must not include <numkit/{m.group(1)}/...>")
 
     # 6. ide (L4): pure GuiKit + NKIP client — only <numkit/ide/...>, zero engine headers

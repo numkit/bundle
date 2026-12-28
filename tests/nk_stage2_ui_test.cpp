@@ -9,7 +9,7 @@
 #include <guikit/testing/test_driver.hpp>
 #include <numkit/bundle/standard_engine.hpp>
 #include <numkit/nk_lang/runtime.hpp>
-#include "nk_ui_native.hpp"
+#include <numkit/nk_ui/guikit_ui_host.hpp>
 
 namespace {
 
@@ -31,7 +31,7 @@ TEST(NkStage2UiTest, AnalyzerAppRunsInteractivelyWithZeroLagSettle)
     }
 
     numkit::StandardEngine eng;
-    numkit::cli::NativeGuiKitUiHost host;
+    numkit::nk_ui::GuiKitUiHost host;
     numkit::nk_lang::setUiHost(eng, &host);
 
     bool sawTitle = false;

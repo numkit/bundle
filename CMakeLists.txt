@@ -235,10 +235,17 @@ if(NUMKIT_BUILD_CODEGEN AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/modules/codegen/
     add_subdirectory(modules/codegen)
 endif()
 
-set(NUMKIT_M_LANG_BUILD_CODEGEN ${NUMKIT_BUILD_CODEGEN} CACHE BOOL "" FORCE)
-set(NUMKIT_NK_LANG_BUILD_CODEGEN ${NUMKIT_BUILD_CODEGEN} CACHE BOOL "" FORCE)
 add_subdirectory(modules/m_lang)
 add_subdirectory(modules/nk_lang)
+
+if(NUMKIT_BUILD_CODEGEN AND TARGET numkit_codegen_core)
+    if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/modules/m_codegen/CMakeLists.txt")
+        add_subdirectory(modules/m_codegen)
+    endif()
+    if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/modules/nk_codegen/CMakeLists.txt")
+        add_subdirectory(modules/nk_codegen)
+    endif()
+endif()
 
 if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/modules/pkg/CMakeLists.txt")
     add_subdirectory(modules/pkg)
@@ -349,14 +356,14 @@ if(NUMKIT_BUILD_CODEGEN AND TARGET numkit_codegen_core AND NOT EMSCRIPTEN)
     target_link_libraries(numkit_codegen PRIVATE
         numkit
         numkit_codegen_core
-        numkit_m_lang_codegen
-        numkit_nk_lang_codegen
+        numkit_m_codegen
+        numkit_nk_codegen
     )
     if(TARGET numkit_cli)
         target_link_libraries(numkit_cli PRIVATE
             numkit_codegen_core
-            numkit_m_lang_codegen
-            numkit_nk_lang_codegen
+            numkit_m_codegen
+            numkit_nk_codegen
         )
         target_compile_definitions(numkit_cli PRIVATE NUMKIT_CLI_WITH_JIT=1)
     endif()
@@ -370,31 +377,12 @@ if(NUMKIT_BUILD_IDE AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/modules/ide/CMakeLis
     add_subdirectory(modules/ide)
 endif()
 
-if(TARGET guikit::core AND NOT TARGET numkit_ui_native)
-    add_library(numkit_ui_native STATIC apps/numkit/nk_ui_native.cpp)
-    target_include_directories(numkit_ui_native
-        PUBLIC
-            $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
-            $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/apps/numkit>
-            $<INSTALL_INTERFACE:include>
-    )
-    target_link_libraries(numkit_ui_native
-        PUBLIC
-            numkit_engine
-            numkit_nk_lang
-            guikit::core
-    )
-    if(TARGET guikit::text)
-        target_link_libraries(numkit_ui_native PUBLIC guikit::text)
-    endif()
-    if(TARGET guikit::native)
-        target_link_libraries(numkit_ui_native PUBLIC guikit::native)
-        target_compile_definitions(numkit_ui_native PUBLIC NUMKIT_GUIKIT_WITH_NATIVE=1)
-    endif()
+if(TARGET guikit::core AND NOT TARGET numkit_nk_ui)
+    add_subdirectory(modules/nk_ui)
 endif()
 
-if(TARGET numkit_cli AND TARGET numkit_ui_native AND TARGET guikit::native)
-    target_link_libraries(numkit_cli PRIVATE numkit_ui_native)
+if(TARGET numkit_cli AND TARGET numkit::nk_ui AND TARGET guikit::native)
+    target_link_libraries(numkit_cli PRIVATE numkit::nk_ui)
     target_compile_definitions(numkit_cli PRIVATE NUMKIT_CLI_WITH_GUIKIT=1 NUMKIT_GUIKIT_WITH_NATIVE=1)
 endif()
 
@@ -624,9 +612,9 @@ if(COMMAND keel_enforce_guidelines)
         "numkit_pkg:modules/pkg/include"
         "numkit_engine:modules/engine/include"
         "numkit_m_lang:modules/m_lang/include"
-        "numkit_m_lang_codegen:modules/m_lang/include"
+        "numkit_m_codegen:modules/m_codegen/include"
         "numkit_nk_lang:modules/nk_lang/include"
-        "numkit_nk_lang_codegen:modules/nk_lang/include"
+        "numkit_nk_codegen:modules/nk_codegen/include"
         "numkit:include"
         "numkit_graphics:modules/graphics/include"
         "numkit_ide_worker:modules/ide_worker/include"
@@ -783,8 +771,8 @@ if(NUMKIT_BUILD_TESTS)
     if(TARGET numkit_graphics)
         target_link_libraries(numkit_bundle_test PRIVATE numkit_graphics)
     endif()
-    if(TARGET numkit_ui_native)
-        target_link_libraries(numkit_bundle_test PRIVATE numkit_ui_native)
+    if(TARGET numkit_nk_ui)
+        target_link_libraries(numkit_bundle_test PRIVATE numkit_nk_ui)
         target_compile_definitions(numkit_bundle_test PRIVATE NUMKIT_TEST_WITH_GUIKIT=1)
     endif()
     if(TARGET keel::compress)
@@ -813,33 +801,33 @@ if(NUMKIT_BUILD_TESTS)
     endif()
     add_test(NAME numkit_c_test COMMAND numkit_c_test)
 
-    if(NUMKIT_BUILD_CODEGEN AND TARGET numkit_m_lang_codegen AND TARGET numkit_nk_lang_codegen)
-        add_executable(numkit_m_lang_codegen_e2e_test
-            modules/m_lang/tests/codegen/wave_c3_emitter_test.cpp
-            modules/m_lang/tests/sdk_e2e/aot_test.cpp
-            modules/m_lang/tests/sdk_e2e/driver_test.cpp
-            modules/m_lang/tests/sdk_e2e/tiered_test.cpp
-            modules/m_lang/tests/sdk_e2e/transfer_diff_test.cpp
-            modules/m_lang/tests/sdk_e2e/wave_c4_differential_e2e_test.cpp
-            modules/m_lang/tests/sdk_e2e/wave_c5_polish_test.cpp
+    if(NUMKIT_BUILD_CODEGEN AND TARGET numkit_m_codegen AND TARGET numkit_nk_codegen)
+        add_executable(numkit_m_codegen_e2e_test
+            modules/m_codegen/tests/wave_c3_emitter_test.cpp
+            modules/m_codegen/tests/sdk_e2e/aot_test.cpp
+            modules/m_codegen/tests/sdk_e2e/driver_test.cpp
+            modules/m_codegen/tests/sdk_e2e/tiered_test.cpp
+            modules/m_codegen/tests/sdk_e2e/transfer_diff_test.cpp
+            modules/m_codegen/tests/sdk_e2e/wave_c4_differential_e2e_test.cpp
+            modules/m_codegen/tests/sdk_e2e/wave_c5_polish_test.cpp
             tests/nk_m_aot_interop_test.cpp
         )
-        target_include_directories(numkit_m_lang_codegen_e2e_test PRIVATE
-            "${CMAKE_CURRENT_SOURCE_DIR}/modules/m_lang/src"
+        target_include_directories(numkit_m_codegen_e2e_test PRIVATE
+            "${CMAKE_CURRENT_SOURCE_DIR}/modules/m_codegen/src"
         )
-        target_link_libraries(numkit_m_lang_codegen_e2e_test PRIVATE
+        target_link_libraries(numkit_m_codegen_e2e_test PRIVATE
             numkit
-            numkit_m_lang_codegen
-            numkit_nk_lang_codegen
+            numkit_m_codegen
+            numkit_nk_codegen
             GTest::gtest_main
         )
         if(TARGET numkit_stage_plugins)
-            add_dependencies(numkit_m_lang_codegen_e2e_test numkit_stage_plugins)
+            add_dependencies(numkit_m_codegen_e2e_test numkit_stage_plugins)
         endif()
         if(MSVC)
-            target_compile_options(numkit_m_lang_codegen_e2e_test PRIVATE /W3 /MP /bigobj)
+            target_compile_options(numkit_m_codegen_e2e_test PRIVATE /W3 /MP /bigobj)
         endif()
-        add_test(NAME numkit_m_lang_codegen_e2e_test COMMAND numkit_m_lang_codegen_e2e_test)
+        add_test(NAME numkit_m_codegen_e2e_test COMMAND numkit_m_codegen_e2e_test)
     endif()
 endif()
 
@@ -851,9 +839,9 @@ foreach(_st_target
     numkit
     numkit_engine
     numkit_m_lang
-    numkit_m_lang_codegen
+    numkit_m_codegen
     numkit_nk_lang
-    numkit_nk_lang_codegen
+    numkit_nk_codegen
     numkit_math
     numkit_linalg
     numkit_ode
@@ -869,7 +857,7 @@ foreach(_st_target
     numkit_graphics
     numkit_ide_worker
     numkit_codegen_core
-    numkit_ui_native
+    numkit_nk_ui
 )
     if(TARGET "${_st_target}")
         list(APPEND _NUMKIT_INSTALL_STATIC_TARGETS "${_st_target}")
@@ -959,7 +947,10 @@ foreach(_hdr_mod
     crypto
     engine
     m_lang
+    m_codegen
     nk_lang
+    nk_codegen
+    nk_ui
     pkg
     graphics
     ide_worker

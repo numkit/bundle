@@ -5,13 +5,13 @@
 #include <gtest/gtest.h>
 #include <keel/core.h>
 #include <keel/fs.h>
-#include <numkit/bundle/standard_engine.hpp>
+#include "test_engine.hpp"
 
 using namespace numkit;
 
 TEST(BundleIntegrationTest, CryptoModuleHashMacKdf)
 {
-    StandardEngine engine;
+    numkit::test_support::TestEngine engine;
     Value sha = engine.eval("s_ = crypto.sha256('abc'); s_");
     EXPECT_EQ(sha.toString(),
               "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
@@ -29,7 +29,7 @@ TEST(BundleIntegrationTest, CryptoModuleHashMacKdf)
 
 TEST(BundleIntegrationTest, WhoAndWhosFileInspectsSavedMatFile)
 {
-    StandardEngine engine;
+    numkit::test_support::TestEngine engine;
     auto tmpDirRes = keel::fs_create_temp_dir("numkit_who_file_");
     ASSERT_TRUE(tmpDirRes.is_ok());
     keel::String path = keel::path_join(tmpDirRes->as_ref(), "test.mat");
@@ -61,7 +61,7 @@ TEST(BundleIntegrationTest, WhoAndWhosFileInspectsSavedMatFile)
 
 TEST(BundleIntegrationTest, DecentralizedHelpListsToolboxTopics)
 {
-    StandardEngine engine;
+    numkit::test_support::TestEngine engine;
     Value cats = engine.eval("c_ = categories(); c_");
     ASSERT_TRUE(cats.isCell());
     EXPECT_GE(cats.numel(), 8u);

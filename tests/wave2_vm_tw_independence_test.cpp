@@ -316,7 +316,7 @@ TEST_P(Wave2VmTwIndependenceTest, ClassdefMultiOutPropertyDefaultAndBareSuperErr
 // 9. Mid-session backend switching & dynamic regStack_ growth inside cellfun callback
 TEST(Wave2BackendSwitchAndRegGrowthTest, SwitchBackendsAndGrowRegStackMidCallback)
 {
-    StandardEngine eng;
+    numkit::test_support::TestEngine eng;
 
     eng.eval("function y = tw_defined(x); y = x * 3 + 1; end");
     eng.eval("cap = 50; fh_tw = @(z) tw_defined(z) + cap;");

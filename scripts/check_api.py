@@ -640,7 +640,7 @@ def main(argv: list[str] | None = None) -> int:
             sub_dir = mod_dir / sub
             if sub_dir.is_dir():
                 stl_roots.append((sub_dir, sub))
-    for sub in ("include", "aot_include", "src", "apps"):
+    for sub in ("apps",):
         sub_dir = ROOT / sub
         if sub_dir.is_dir():
             stl_roots.append((sub_dir, sub))

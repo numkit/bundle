@@ -1,17 +1,23 @@
-# numkitSdkConfig.cmake — Canonical NumKit Plugin & Embedded SDK Package Config
+# numkitSdkConfig.cmake — Canonical NumKit Modular SDK Package Config
 #
 # Installed to <prefix>/lib/cmake/numkitSdk/numkitSdkConfig.cmake by numkit/bundle.
-# Provides GLOBAL IMPORTED targets:
-#   - numkit_value        (alias numkit::value)
-#   - numkit_value_c      (alias numkit::value_c)
-#   - numkit_sys          (alias numkit::sys)
-#   - numkit_rt_keel      (alias numkit::rt_keel, zero-Engine pure-keel runtime)
-#   - numkit_math         (alias numkit::math, when installed)
-#   - numkit_dsp          (alias numkit::dsp, when installed)
-#   - numkit_linalg       (alias numkit::linalg, when installed)
-#   - numkit              (alias numkit::numkit, when installed)
-#   - numkit_graphics     (alias numkit::graphics, when installed)
-#   - numkit_codegen_core (alias numkit::codegen, when installed)
+# Consumers link only the modules they actually use — no umbrella target exists.
+# Provides GLOBAL IMPORTED targets (when installed):
+#   - Core L0/L1: numkit_value (numkit::value), numkit_value_c (numkit::value_c),
+#                 numkit_sys (numkit::sys), numkit_rt_keel (numkit::rt_keel),
+#                 numkit_engine (numkit::engine), numkit_engine_c (numkit::engine_c)
+#   - Languages:  numkit_m_lang (numkit::m_lang), numkit_nk_lang (numkit::nk_lang),
+#                 numkit_nk_ui (numkit::nk_ui)
+#   - Codegen:    numkit_codegen_core (numkit::codegen),
+#                 numkit_m_codegen (numkit::m_codegen), numkit_nk_codegen (numkit::nk_codegen)
+#   - Domain/Pkg: numkit_crypto (numkit::crypto), numkit_str (numkit::str),
+#                 numkit_time (numkit::time), numkit_table (numkit::table),
+#                 numkit_math (numkit::math), numkit_linalg (numkit::linalg),
+#                 numkit_dsp (numkit::dsp), numkit_ode (numkit::ode),
+#                 numkit_optim (numkit::optim), numkit_io (numkit::io),
+#                 numkit_hdf5 (numkit::hdf5), numkit_pkg (numkit::pkg)
+#   - Graphics:   numkit_graphics (numkit::graphics), numkit_graphics_c (numkit::graphics_c)
+#   - IDE Worker: numkit_ide_worker (numkit::ide_worker)
 # and resolves pre-installed keel / stem / highway targets from <prefix>.
 
 if(TARGET numkit_value AND TARGET numkit_value_c AND TARGET numkit_sys)
@@ -38,6 +44,15 @@ macro(_numkit_sdk_import_static tgt lib_name)
         )
     endif()
     unset(_nk_tmp CACHE)
+endmacro()
+
+macro(_numkit_sdk_set_link_if_unset tgt libs)
+    if(TARGET ${tgt})
+        get_target_property(_nk_cur_links ${tgt} INTERFACE_LINK_LIBRARIES)
+        if(NOT _nk_cur_links)
+            set_target_properties(${tgt} PROPERTIES INTERFACE_LINK_LIBRARIES "${libs}")
+        endif()
+    endif()
 endmacro()
 
 macro(_numkit_sdk_import_keel pkg short_name)
@@ -113,6 +128,20 @@ elseif(UNIX AND NOT EMSCRIPTEN)
 else()
     set(_NUMKIT_SDK_SYS_LIBS "")
 endif()
+
+# Minimal transitive link deps for fallback-imported keel::* targets (when no keel_*Config.cmake was found)
+_numkit_sdk_set_link_if_unset(keel::keel "${_NUMKIT_SDK_SYS_LIBS}")
+_numkit_sdk_set_link_if_unset(keel::vmath "hwy::hwy;keel::keel")
+_numkit_sdk_set_link_if_unset(keel::linalg "keel::vmath;keel::keel")
+_numkit_sdk_set_link_if_unset(keel::fft "keel::vmath;keel::keel")
+foreach(_k_simple keel::sparse keel::random keel::regex keel::bignum keel::crypto keel::json
+                  keel::compress keel::ipc keel::font keel::net keel::csv)
+    _numkit_sdk_set_link_if_unset(${_k_simple} "keel::keel")
+endforeach()
+_numkit_sdk_set_link_if_unset(keel::http "keel::net;keel::keel")
+foreach(_k_comp keel::imagefile keel::xls keel::hdf5 keel::matfile)
+    _numkit_sdk_set_link_if_unset(${_k_comp} "keel::compress;keel::keel")
+endforeach()
 
 find_library(_NUMKIT_SDK_LIB_VALUE
     NAMES numkit_value
@@ -210,7 +239,7 @@ if(_NUMKIT_SDK_LIB_VALUE
         add_library(numkit::rt_keel ALIAS numkit_rt_keel)
     endif()
 
-    # Optional pre-installed L1 static libraries used by core & toolboxes
+    # Optional pre-installed stem static libraries used by domain modules
     _numkit_sdk_import_stem(stem_poly    poly)
     _numkit_sdk_import_stem(stem_specfun specfun)
     _numkit_sdk_import_stem(stem_geom    geom)
@@ -222,7 +251,7 @@ if(_NUMKIT_SDK_LIB_VALUE
     _numkit_sdk_import_stem(stem_signal  signal)
     _numkit_sdk_import_stem(stem_image   image)
 
-    # Import all installed NumKit L2/L3 static libraries
+    # Import all installed NumKit static libraries
     foreach(_nk_lib
         numkit_pkg
         numkit_nk_codegen
@@ -243,19 +272,28 @@ if(_NUMKIT_SDK_LIB_VALUE
         numkit_linalg
         numkit_math
         numkit_graphics
+        numkit_ide_worker
+        numkit_codegen_core
     )
         _numkit_sdk_import_static(${_nk_lib} ${_nk_lib})
     endforeach()
 
-    if(TARGET numkit_engine AND NOT TARGET numkit::engine)
+    # L1 Engine & L2 Languages (exact minimal dependencies)
+    if(TARGET numkit_engine)
+        set(_NUMKIT_ENG_LINKS "numkit_value;numkit_sys;keel::keel")
+        if(UNIX AND NOT EMSCRIPTEN AND CMAKE_DL_LIBS)
+            list(APPEND _NUMKIT_ENG_LINKS "${CMAKE_DL_LIBS}")
+        endif()
         set_target_properties(numkit_engine PROPERTIES
-            INTERFACE_LINK_LIBRARIES "numkit_value;numkit_sys;keel::keel"
+            INTERFACE_LINK_LIBRARIES "${_NUMKIT_ENG_LINKS}"
         )
-        add_library(numkit::engine ALIAS numkit_engine)
+        if(NOT TARGET numkit::engine)
+            add_library(numkit::engine ALIAS numkit_engine)
+        endif()
     endif()
     if(TARGET numkit_m_lang)
         set_target_properties(numkit_m_lang PROPERTIES
-            INTERFACE_LINK_LIBRARIES "numkit_engine;keel::keel;keel::vmath;keel::regex"
+            INTERFACE_LINK_LIBRARIES "numkit_engine;keel::keel;keel::vmath;keel::linalg;keel::regex"
         )
         if(NOT TARGET numkit::m_lang)
             add_library(numkit::m_lang ALIAS numkit_m_lang)
@@ -271,9 +309,11 @@ if(_NUMKIT_SDK_LIB_VALUE
     endif()
     if(TARGET numkit_nk_ui)
         set(_NUMKIT_NK_UI_LIBS "numkit_engine;numkit_nk_lang")
-        if(TARGET guikit::core)
-            list(APPEND _NUMKIT_NK_UI_LIBS guikit::core)
-        endif()
+        foreach(_gk_dep guikit::core guikit::text guikit::native)
+            if(TARGET "${_gk_dep}")
+                list(APPEND _NUMKIT_NK_UI_LIBS "${_gk_dep}")
+            endif()
+        endforeach()
         set_target_properties(numkit_nk_ui PROPERTIES
             INTERFACE_LINK_LIBRARIES "${_NUMKIT_NK_UI_LIBS}"
         )
@@ -281,13 +321,44 @@ if(_NUMKIT_SDK_LIB_VALUE
             add_library(numkit::nk_ui ALIAS numkit_nk_ui)
         endif()
     endif()
-    if(TARGET numkit_m_codegen AND NOT TARGET numkit::m_codegen)
-        add_library(numkit::m_codegen ALIAS numkit_m_codegen)
-    endif()
-    if(TARGET numkit_nk_codegen AND NOT TARGET numkit::nk_codegen)
-        add_library(numkit::nk_codegen ALIAS numkit_nk_codegen)
-    endif()
 
+    # Domain & Package static modules (exact minimal deps + NUMKIT_*_STATIC=1)
+    if(TARGET numkit_crypto)
+        set_target_properties(numkit_crypto PROPERTIES
+            INTERFACE_COMPILE_DEFINITIONS "NUMKIT_CRYPTO_STATIC=1"
+            INTERFACE_LINK_LIBRARIES "numkit_value;numkit_sys;keel::keel;keel::crypto"
+        )
+        if(NOT TARGET numkit::crypto)
+            add_library(numkit::crypto ALIAS numkit_crypto)
+        endif()
+    endif()
+    if(TARGET numkit_str)
+        set_target_properties(numkit_str PROPERTIES
+            INTERFACE_COMPILE_DEFINITIONS "NUMKIT_STR_STATIC=1"
+            INTERFACE_LINK_LIBRARIES "numkit_value;numkit_sys;keel::keel;keel::regex"
+        )
+        if(NOT TARGET numkit::str)
+            add_library(numkit::str ALIAS numkit_str)
+        endif()
+    endif()
+    if(TARGET numkit_time)
+        set_target_properties(numkit_time PROPERTIES
+            INTERFACE_COMPILE_DEFINITIONS "NUMKIT_TIME_STATIC=1"
+            INTERFACE_LINK_LIBRARIES "numkit_value;numkit_sys;keel::keel"
+        )
+        if(NOT TARGET numkit::time)
+            add_library(numkit::time ALIAS numkit_time)
+        endif()
+    endif()
+    if(TARGET numkit_table)
+        set_target_properties(numkit_table PROPERTIES
+            INTERFACE_COMPILE_DEFINITIONS "NUMKIT_TABLE_STATIC=1"
+            INTERFACE_LINK_LIBRARIES "numkit_value;numkit_sys;keel::keel"
+        )
+        if(NOT TARGET numkit::table)
+            add_library(numkit::table ALIAS numkit_table)
+        endif()
+    endif()
     if(TARGET numkit_math AND TARGET keel::linalg
        AND TARGET stem::poly AND TARGET stem::interp AND TARGET stem::quad
        AND TARGET stem::geom AND TARGET stem::specfun AND TARGET stem::stats)
@@ -299,17 +370,6 @@ if(_NUMKIT_SDK_LIB_VALUE
             add_library(numkit::math ALIAS numkit_math)
         endif()
     endif()
-
-    if(TARGET numkit_dsp AND TARGET stem::signal AND TARGET keel::fft)
-        set_target_properties(numkit_dsp PROPERTIES
-            INTERFACE_COMPILE_DEFINITIONS "NUMKIT_DSP_STATIC=1"
-            INTERFACE_LINK_LIBRARIES "numkit_value;numkit_sys;stem::signal;keel::fft"
-        )
-        if(NOT TARGET numkit::dsp)
-            add_library(numkit::dsp ALIAS numkit_dsp)
-        endif()
-    endif()
-
     if(TARGET numkit_linalg AND TARGET numkit_math AND TARGET keel::linalg AND TARGET stem::poly)
         set_target_properties(numkit_linalg PROPERTIES
             INTERFACE_COMPILE_DEFINITIONS "NUMKIT_LINALG_STATIC=1"
@@ -319,71 +379,170 @@ if(_NUMKIT_SDK_LIB_VALUE
             add_library(numkit::linalg ALIAS numkit_linalg)
         endif()
     endif()
-
-    # Topological DAG order for full L3 bundle & hybrid SDK linking
-    set(_NUMKIT_BUNDLE_LINK_LIBS "")
-    foreach(_dag_dep
-        numkit_pkg numkit_m_lang numkit_nk_lang numkit_engine numkit_crypto numkit_table numkit_time
-        numkit_str numkit_hdf5 numkit_io numkit_dsp numkit_optim numkit_ode
-        numkit_linalg numkit_math numkit_sys numkit_value
-        stem::image stem::signal stem::optim stem::ode stem::stats
-        stem::quad stem::interp stem::geom stem::specfun stem::poly
-        keel::matfile keel::hdf5 keel::xls keel::csv keel::http keel::net
-        keel::imagefile keel::font keel::ipc keel::compress keel::json
-        keel::fft keel::sparse keel::linalg keel::vmath hwy keel::random
-        keel::regex keel::crypto keel::bignum keel::keel
-    )
-        if(TARGET "${_dag_dep}")
-            list(APPEND _NUMKIT_BUNDLE_LINK_LIBS "${_dag_dep}")
-        endif()
-    endforeach()
-    list(APPEND _NUMKIT_BUNDLE_LINK_LIBS ${_NUMKIT_SDK_SYS_LIBS})
-
-    _numkit_sdk_import_static(numkit numkit)
-    if(TARGET numkit)
-        set_target_properties(numkit PROPERTIES
-            INTERFACE_LINK_LIBRARIES "${_NUMKIT_BUNDLE_LINK_LIBS}"
+    if(TARGET numkit_dsp AND TARGET stem::signal AND TARGET keel::fft)
+        set_target_properties(numkit_dsp PROPERTIES
+            INTERFACE_COMPILE_DEFINITIONS "NUMKIT_DSP_STATIC=1"
+            INTERFACE_LINK_LIBRARIES "numkit_value;numkit_sys;stem::signal;keel::fft"
         )
-        if(NOT TARGET numkit::numkit)
-            add_library(numkit::numkit ALIAS numkit)
+        if(NOT TARGET numkit::dsp)
+            add_library(numkit::dsp ALIAS numkit_dsp)
+        endif()
+    endif()
+    if(TARGET numkit_ode AND TARGET stem::ode AND TARGET keel::linalg)
+        set_target_properties(numkit_ode PROPERTIES
+            INTERFACE_COMPILE_DEFINITIONS "NUMKIT_ODE_STATIC=1"
+            INTERFACE_LINK_LIBRARIES "numkit_value;numkit_sys;stem::ode;keel::linalg"
+        )
+        if(NOT TARGET numkit::ode)
+            add_library(numkit::ode ALIAS numkit_ode)
+        endif()
+    endif()
+    if(TARGET numkit_optim AND TARGET stem::optim)
+        set_target_properties(numkit_optim PROPERTIES
+            INTERFACE_COMPILE_DEFINITIONS "NUMKIT_OPTIM_STATIC=1"
+            INTERFACE_LINK_LIBRARIES "numkit_value;numkit_sys;stem::optim"
+        )
+        if(NOT TARGET numkit::optim)
+            add_library(numkit::optim ALIAS numkit_optim)
+        endif()
+    endif()
+    if(TARGET numkit_io)
+        set_target_properties(numkit_io PROPERTIES
+            INTERFACE_COMPILE_DEFINITIONS "NUMKIT_IO_STATIC=1"
+            INTERFACE_LINK_LIBRARIES "numkit_value;numkit_sys;keel::keel;keel::csv;keel::xls;keel::matfile;keel::compress;keel::http;keel::json"
+        )
+        if(NOT TARGET numkit::io)
+            add_library(numkit::io ALIAS numkit_io)
+        endif()
+    endif()
+    if(TARGET numkit_hdf5)
+        set_target_properties(numkit_hdf5 PROPERTIES
+            INTERFACE_COMPILE_DEFINITIONS "NUMKIT_HDF5_STATIC=1"
+            INTERFACE_LINK_LIBRARIES "numkit_value;numkit_sys;keel::keel;keel::hdf5"
+        )
+        if(NOT TARGET numkit::hdf5)
+            add_library(numkit::hdf5 ALIAS numkit_hdf5)
+        endif()
+    endif()
+    if(TARGET numkit_pkg)
+        set_target_properties(numkit_pkg PROPERTIES
+            INTERFACE_COMPILE_DEFINITIONS "NUMKIT_PKG_STATIC=1"
+            INTERFACE_LINK_LIBRARIES "numkit_engine;keel::keel"
+        )
+        if(NOT TARGET numkit::pkg)
+            add_library(numkit::pkg ALIAS numkit_pkg)
         endif()
     endif()
 
+    # Graphics & IDE Worker (exact minimal dependencies)
     if(TARGET numkit_graphics)
-        set(_NUMKIT_GFX_LINK_LIBS "${_NUMKIT_BUNDLE_LINK_LIBS}")
-        if(TARGET numkit)
-            list(PREPEND _NUMKIT_GFX_LINK_LIBS numkit)
-        endif()
         set_target_properties(numkit_graphics PROPERTIES
-            INTERFACE_LINK_LIBRARIES "${_NUMKIT_GFX_LINK_LIBS}"
+            INTERFACE_LINK_LIBRARIES "numkit_engine;numkit_math;keel::font;keel::imagefile"
         )
         if(NOT TARGET numkit::graphics)
             add_library(numkit::graphics ALIAS numkit_graphics)
         endif()
     endif()
-
-    _numkit_sdk_import_static(numkit_codegen_core numkit_codegen_core)
-    if(TARGET numkit_codegen_core)
-        set(_NUMKIT_CG_LINK_LIBS "${_NUMKIT_BUNDLE_LINK_LIBS}")
-        if(TARGET numkit)
-            list(PREPEND _NUMKIT_CG_LINK_LIBS numkit)
+    if(TARGET numkit_ide_worker)
+        set_target_properties(numkit_ide_worker PROPERTIES
+            INTERFACE_LINK_LIBRARIES "numkit_engine;numkit_graphics;numkit_m_lang;numkit_nk_lang;numkit_io;numkit_hdf5;keel::ipc;keel::imagefile"
+        )
+        if(NOT TARGET numkit::ide_worker)
+            add_library(numkit::ide_worker ALIAS numkit_ide_worker)
         endif()
+    endif()
+
+    # Codegen modules (exact minimal dependencies)
+    if(TARGET numkit_codegen_core)
         set_target_properties(numkit_codegen_core PROPERTIES
-            INTERFACE_LINK_LIBRARIES "${_NUMKIT_CG_LINK_LIBS}"
+            INTERFACE_LINK_LIBRARIES "numkit_value;numkit_sys;keel::keel;keel::vmath;keel::linalg"
         )
         if(NOT TARGET numkit::codegen)
             add_library(numkit::codegen ALIAS numkit_codegen_core)
         endif()
-        if(TARGET numkit_m_codegen)
-            set_target_properties(numkit_m_codegen PROPERTIES
-                INTERFACE_LINK_LIBRARIES "numkit_m_lang;numkit_codegen_core;keel::crypto"
-            )
+    endif()
+    if(TARGET numkit_m_codegen)
+        set_target_properties(numkit_m_codegen PROPERTIES
+            INTERFACE_LINK_LIBRARIES "numkit_m_lang;numkit_codegen_core;keel::crypto"
+        )
+        if(NOT TARGET numkit::m_codegen)
+            add_library(numkit::m_codegen ALIAS numkit_m_codegen)
         endif()
-        if(TARGET numkit_nk_codegen)
-            set_target_properties(numkit_nk_codegen PROPERTIES
-                INTERFACE_LINK_LIBRARIES "numkit_nk_lang;numkit_codegen_core"
-            )
+    endif()
+    if(TARGET numkit_nk_codegen)
+        set_target_properties(numkit_nk_codegen PROPERTIES
+            INTERFACE_LINK_LIBRARIES "numkit_nk_lang;numkit_codegen_core"
+        )
+        if(NOT TARGET numkit::nk_codegen)
+            add_library(numkit::nk_codegen ALIAS numkit_nk_codegen)
         endif()
+    endif()
+
+    # Shared C-API libraries (numkit_engine_c, numkit_graphics_c)
+    if(TARGET numkit_engine)
+        find_library(_NUMKIT_ENG_C_LIB
+            NAMES numkit_engine_c
+            PATHS "${_NUMKIT_SDK_PREFIX}/lib" "${_NUMKIT_SDK_PREFIX}/lib64" "${_NUMKIT_SDK_PREFIX}/bin"
+            NO_DEFAULT_PATH
+        )
+        set(_NUMKIT_ENG_C_DLL "")
+        if(WIN32 AND EXISTS "${_NUMKIT_SDK_PREFIX}/bin/numkit_engine_c.dll")
+            set(_NUMKIT_ENG_C_DLL "${_NUMKIT_SDK_PREFIX}/bin/numkit_engine_c.dll")
+        endif()
+        if(_NUMKIT_ENG_C_LIB AND (NOT WIN32 OR _NUMKIT_ENG_C_DLL) AND NOT TARGET numkit_engine_c)
+            add_library(numkit_engine_c SHARED IMPORTED GLOBAL)
+            if(WIN32)
+                set_target_properties(numkit_engine_c PROPERTIES
+                    IMPORTED_IMPLIB "${_NUMKIT_ENG_C_LIB}"
+                    IMPORTED_LOCATION "${_NUMKIT_ENG_C_DLL}"
+                    INTERFACE_INCLUDE_DIRECTORIES "${_NUMKIT_SDK_PREFIX}/include"
+                    INTERFACE_LINK_LIBRARIES "numkit_value_c"
+                )
+            else()
+                set_target_properties(numkit_engine_c PROPERTIES
+                    IMPORTED_LOCATION "${_NUMKIT_ENG_C_LIB}"
+                    INTERFACE_INCLUDE_DIRECTORIES "${_NUMKIT_SDK_PREFIX}/include"
+                    INTERFACE_LINK_LIBRARIES "numkit_value_c"
+                )
+            endif()
+            if(NOT TARGET numkit::engine_c)
+                add_library(numkit::engine_c ALIAS numkit_engine_c)
+            endif()
+        endif()
+        unset(_NUMKIT_ENG_C_LIB CACHE)
+    endif()
+
+    if(TARGET numkit_engine_c)
+        find_library(_NUMKIT_GFX_C_LIB
+            NAMES numkit_graphics_c
+            PATHS "${_NUMKIT_SDK_PREFIX}/lib" "${_NUMKIT_SDK_PREFIX}/lib64" "${_NUMKIT_SDK_PREFIX}/bin"
+            NO_DEFAULT_PATH
+        )
+        set(_NUMKIT_GFX_C_DLL "")
+        if(WIN32 AND EXISTS "${_NUMKIT_SDK_PREFIX}/bin/numkit_graphics_c.dll")
+            set(_NUMKIT_GFX_C_DLL "${_NUMKIT_SDK_PREFIX}/bin/numkit_graphics_c.dll")
+        endif()
+        if(_NUMKIT_GFX_C_LIB AND (NOT WIN32 OR _NUMKIT_GFX_C_DLL) AND NOT TARGET numkit_graphics_c)
+            add_library(numkit_graphics_c SHARED IMPORTED GLOBAL)
+            if(WIN32)
+                set_target_properties(numkit_graphics_c PROPERTIES
+                    IMPORTED_IMPLIB "${_NUMKIT_GFX_C_LIB}"
+                    IMPORTED_LOCATION "${_NUMKIT_GFX_C_DLL}"
+                    INTERFACE_INCLUDE_DIRECTORIES "${_NUMKIT_SDK_PREFIX}/include"
+                    INTERFACE_LINK_LIBRARIES "numkit_engine_c"
+                )
+            else()
+                set_target_properties(numkit_graphics_c PROPERTIES
+                    IMPORTED_LOCATION "${_NUMKIT_GFX_C_LIB}"
+                    INTERFACE_INCLUDE_DIRECTORIES "${_NUMKIT_SDK_PREFIX}/include"
+                    INTERFACE_LINK_LIBRARIES "numkit_engine_c"
+                )
+            endif()
+            if(NOT TARGET numkit::graphics_c)
+                add_library(numkit::graphics_c ALIAS numkit_graphics_c)
+            endif()
+        endif()
+        unset(_NUMKIT_GFX_C_LIB CACHE)
     endif()
 
     set(NUMKIT_SDK_PREFIX "${_NUMKIT_SDK_PREFIX}")

@@ -1,9 +1,9 @@
 // tests/nk_bundle_stdmods_test.cpp
-// Bundle integration test for .nk scripts calling StandardEngine C++ toolboxes.
+// Bundle integration test for .nk scripts calling numkit::test_support::TestEngine C++ toolboxes.
 #include <gtest/gtest.h>
 
 #include <keel/string.h>
-#include <numkit/bundle/standard_engine.hpp>
+#include "test_engine.hpp"
 #include <numkit/nk_lang/runtime.hpp>
 #include <numkit/value/fn_handle.hpp>
 
@@ -13,7 +13,7 @@ using namespace numkit;
 
 TEST(NkBundleStdModsTest, DspLinalgOdeOptimAndIo)
 {
-    StandardEngine eng;
+    numkit::test_support::TestEngine eng;
     keel::String out;
     auto prev = eng.swapOutputFunc([&out](keel::StringRef s) { out.append(s); });
     const keel::StringRef src = R"(
@@ -36,7 +36,7 @@ TEST(NkBundleStdModsTest, DspLinalgOdeOptimAndIo)
 
 TEST(NkBundleStdModsTest, DspMetricsDynamicNamespacesAndPluginAutoLoad)
 {
-    StandardEngine eng;
+    numkit::test_support::TestEngine eng;
     keel::String out;
     auto prev = eng.swapOutputFunc([&out](keel::StringRef s) { out.append(s); });
     const keel::StringRef src = R"(

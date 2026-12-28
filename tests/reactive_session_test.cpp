@@ -3,7 +3,7 @@
 // per variable), element writes, cycles guard, benchmark budget.
 
 #include <numkit/engine/engine.hpp>
-#include <numkit/bundle/standard_engine.hpp>
+#include "test_engine.hpp"
 #include <numkit/engine/reactive_session.hpp>
 
 #include <gtest/gtest.h>
@@ -18,12 +18,12 @@ using namespace numkit;
 
 namespace {
 
-// Fresh StandardEngine per use (core tests cannot link the bundle's
-// installStandardLibrary; raw Engine carries the core builtins the
+// Fresh numkit::test_support::TestEngine per use (core tests cannot link the bundle's
+// test_support::installTestModules; raw Engine carries the core builtins the
 // reactive scripts below use: sin, hamming? NO — keep scripts to CORE
 // math only: literals, arithmetic, colon, sin/cos, sum, zeros, cell).
 struct ReactiveTest : ::testing::Test {
-    StandardEngine engine;
+    numkit::test_support::TestEngine engine;
 };
 
 std::string snapshotVars(Engine &e,
@@ -83,7 +83,7 @@ TEST_F(ReactiveTest, DirtySkippingMatchesFullRerun)
     // REPLACED (pre-pending would let the script's own `theta0 = 25`
     // win — the false mismatch that got filed as
     // bugs/closed/core/reactive-multiparam-af-stale.md).
-    StandardEngine full;
+    numkit::test_support::TestEngine full;
     full.eval(std::string(kBeamformingish).replace(
                   std::string(kBeamformingish).find("theta0 = 25;"),
                   13, "theta0 = -10;"), true);
@@ -117,7 +117,7 @@ TEST_F(ReactiveTest, ElementWriteOnlyRecalcsTouchingFormulas)
     EXPECT_NEAR(cells::at(*v, 5).toScalar(), 300.0, 1e-12);
 
     // EQUIVALENCE against a full re-run with the same element value.
-    StandardEngine full;
+    numkit::test_support::TestEngine full;
     full.eval("C = cell(4, 3); C{1,1} = 7; C{1,2} = 3;\n"
               "C{2,1} = C{1,1} * 10; C{2,2} = C{1,2} * 100;\n", true);
     auto *vf = full.getVariable("C");
@@ -150,7 +150,7 @@ TEST_F(ReactiveTest, EquivalenceAcrossSequences)
     ref.replace(ref.find("N = 16;"), 7, "N = 8;");
     ref.replace(ref.find("d = 0.5;"), 7, "d = 0.7;");
     ref.replace(ref.find("theta0 = 25;"), 13, "theta0 = 0;");
-    StandardEngine full;
+    numkit::test_support::TestEngine full;
     full.eval(ref, true);
     std::vector<std::string> vars{"mag", "ph"};
     EXPECT_EQ(snapshotVars(engine, vars), snapshotVars(full, vars));

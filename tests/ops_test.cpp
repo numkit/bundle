@@ -1,7 +1,7 @@
 #include <gtest/gtest.h>
 #include <numkit/linalg.hpp>
 #include <numkit/math.hpp>
-#include <numkit/bundle/standard_library.hpp>
+#include "test_engine.hpp"
 #include <numkit/engine/engine.hpp>
 #include <numkit/value/subscripts.hpp>
 
@@ -10,7 +10,7 @@ using namespace numkit;
 class OpsTest : public ::testing::Test {
 protected:
     void SetUp() override {
-        engine = makeStandardEngine();
+        engine = numkit::test_support::makeTestEngine();
     }
 
     keel::UniquePtr<Engine> engine;

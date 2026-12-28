@@ -7,7 +7,7 @@
 #include <keel/fs.h>
 #include <keel/string.h>
 #include <guikit/testing/test_driver.hpp>
-#include <numkit/bundle/standard_engine.hpp>
+#include "test_engine.hpp"
 #include <numkit/nk_lang/runtime.hpp>
 #include <numkit/nk_ui/guikit_ui_host.hpp>
 
@@ -30,7 +30,7 @@ TEST(NkStage2UiTest, AnalyzerAppRunsInteractivelyWithZeroLagSettle)
         src = keel::move(r.value());
     }
 
-    numkit::StandardEngine eng;
+    numkit::test_support::TestEngine eng;
     numkit::nk_ui::GuiKitUiHost host;
     numkit::nk_lang::setUiHost(eng, &host);
 

@@ -1,6 +1,7 @@
 // apps/numkit/cli_repl.cpp — Interactive REPL, eval/script runner, and multi-line input scanner.
 
 #include "cli_repl.hpp"
+#include "cli_host.hpp"
 
 #include <keel/array.h>
 #include <keel/atomic.h>
@@ -9,7 +10,7 @@
 #include <keel/io.h>
 #include <keel/string.h>
 #include <keel/utf8.h>
-#include <numkit/bundle/standard_engine.hpp>
+#include <numkit/engine/engine.hpp>
 #include <numkit/m_lang/lexer.hpp>
 #include <numkit/m_lang/parser.hpp>
 #ifdef NUMKIT_CLI_WITH_GRAPHICS
@@ -21,7 +22,6 @@
 #endif
 #include <numkit/sys/env.hpp>
 #ifdef NUMKIT_CLI_WITH_JIT
-#include <numkit/bundle/aot_cli_host.hpp>
 #include <numkit/m_codegen/jit.hpp>
 #endif
 
@@ -252,21 +252,19 @@ void maybeAttachCliJit(Engine &engine)
     if (jitEnv == "0" || jitEnv == "off" || jitEnv == "false")
         return;
     numkit::m_codegen::jit::JitOptions opts;
-    opts.sdkProfile = numkit::bundle::bundleSdkHostProfile();
+    opts.sdkProfile = numkit::cli_host::cliSdkHostProfile();
     if (jitEnv == "eager" || jitEnv == "1")
         opts.hotThreshold = 1;
     numkit::m_codegen::jit::JitSession session(keel::move(opts));
     session.attachToEngine(engine);
 #else
-    (void)engine;
+    keel::unused(engine);
 #endif
 }
 
 void prepareCliEngine(Engine &engine, bool interactive)
 {
-#ifdef NUMKIT_CLI_WITH_GRAPHICS
-    numkit::GraphicsLibrary::install(engine);
-#endif
+    numkit::cli_host::installCliModules(engine);
 #ifdef NUMKIT_CLI_WITH_GUIKIT
     static numkit::nk_ui::GuiKitUiHost gCliUiHost;
     numkit::nk_lang::setUiHost(engine, &gCliUiHost);
@@ -277,7 +275,7 @@ void prepareCliEngine(Engine &engine, bool interactive)
 
 keel::i32 runEval(keel::StringRef code)
 {
-    StandardEngine engine;
+    Engine engine;
     prepareCliEngine(engine, false);
     SignalInterruptGuard sigGuard(engine);
     {
@@ -302,7 +300,7 @@ keel::i32 runEval(keel::StringRef code)
 
 keel::i32 runScript(keel::StringRef path)
 {
-    StandardEngine engine;
+    Engine engine;
     prepareCliEngine(engine, false);
     SignalInterruptGuard sigGuard(engine);
     auto textRes = keel::fs_read_text(path);
@@ -335,7 +333,7 @@ keel::i32 runScript(keel::StringRef path)
 
 keel::i32 runRepl()
 {
-    StandardEngine engine;
+    Engine engine;
     prepareCliEngine(engine, true);
     SignalInterruptGuard sigGuard(engine);
 
@@ -346,8 +344,8 @@ keel::i32 runRepl()
     keel::String line;
     while (true) {
         const keel::StringRef prompt = accum.empty() ? ">> " : "... ";
-        (void)keel::stdout_write(prompt);
-        (void)keel::stdout_flush();
+        keel::stdout_write(prompt);
+        keel::stdout_flush();
         if (!readStdinLine(line)) {
             if (gSigIntSeen.exchange(false, keel::MemoryOrder::AcqRel)) {
                 engine.clearCancel();

@@ -80,7 +80,7 @@ TEST(ProductionHardeningStandalone, ValueOutlivesEngineWithoutUAF)
     Value survivingMatrix;
     Value survivingHandle;
     {
-        StandardEngine shortLived;
+        numkit::test_support::TestEngine shortLived;
         shortLived.setMaxMemoryBytes(16u * 1024u * 1024u);
         survivingMatrix = shortLived.eval("reshape(1:100, 10, 10)");
         shortLived.eval(
@@ -337,8 +337,8 @@ TEST_P(ProductionHardeningDualTest, ExecutionTimeoutUncatchableByUserTryCatch)
 
 TEST(ProductionHardeningStandalone, PauseStateIsolatedAcrossEngines)
 {
-    StandardEngine engA;
-    StandardEngine engB;
+    numkit::test_support::TestEngine engA;
+    numkit::test_support::TestEngine engB;
     engA.eval("pause('off');");
     EXPECT_EQ(engA.eval("pause('query')").toString().as_ref(), "off");
     EXPECT_EQ(engB.eval("pause('query')").toString().as_ref(), "on");

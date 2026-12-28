@@ -1,0 +1,270 @@
+// apps/common/cli_host.cpp — Consumer-owned CLI module wiring & AOT host adapter.
+
+#include "cli_host.hpp"
+
+#include <keel/exception.h>
+#include <keel/format.h>
+#include <keel/fs.h>
+
+#include <numkit/crypto.hpp>
+#include <numkit/dsp.hpp>
+#include <numkit/engine/plugin_loader.hpp>
+#include <numkit/hdf5.hpp>
+#include <numkit/io.hpp>
+#include <numkit/linalg.hpp>
+#include <numkit/m_lang/lang.hpp>
+#include <numkit/math.hpp>
+#include <numkit/nk_lang/lang.hpp>
+#include <numkit/ode.hpp>
+#include <numkit/optim.hpp>
+#include <numkit/pkg.hpp>
+#include <numkit/str.hpp>
+#include <numkit/table.hpp>
+#include <numkit/time.hpp>
+
+#ifdef NUMKIT_CLI_WITH_GRAPHICS
+#include <numkit/graphics/library.hpp>
+#endif
+#ifdef NUMKIT_CLI_WITH_CODEGEN
+#include "cli_sdk_aot_paths.hpp"
+#endif
+#ifdef NUMKIT_CLI_WITH_GUIKIT
+#include <numkit/nk_ui/aot_host.hpp>
+#endif
+
+namespace numkit::cli_host {
+
+void installCliDomainModules(Engine &engine)
+{
+    crypto::install(engine);
+    str::install(engine);
+    time::install(engine);
+    table::install(engine);
+    math::install(engine);
+    linalg::install(engine);
+    dsp::install(engine);
+    ode::install(engine);
+    optim::install(engine);
+    pkg::install(engine);
+}
+
+void installCliModules(Engine &engine)
+{
+    m_lang::installLanguageRuntime(engine);
+    nk_lang::install(engine);
+    installCliDomainModules(engine);
+    io::install(engine);
+    hdf5::install(engine);
+#ifdef NUMKIT_CLI_WITH_GRAPHICS
+    if (!engine.findExternal("figure"))
+        GraphicsLibrary::install(engine);
+#endif
+}
+
+#ifdef NUMKIT_CLI_WITH_CODEGEN
+
+namespace {
+
+void copyEngineAotModules(const Engine &eng, keel::Array<sys::AotModuleDef> &out)
+{
+    out.clear();
+    const auto mods = eng.aotModules();
+    out.reserve(mods.size());
+    for (keel::usize i = 0u; i < mods.size(); ++i)
+        out.push_back(mods[i].clone());
+}
+
+void ensureHostEngine(LazyAotCliHostState &self)
+{
+    if (!self.engine) {
+        self.engine = keel::make_unique<Engine>();
+        installCliModules(*self.engine);
+#ifdef NUMKIT_CLI_WITH_GUIKIT
+        numkit::nk_ui::installAot(*self.engine);
+#endif
+    }
+}
+
+void appendNonEmpty(keel::Array<keel::String> &dst,
+                    const keel::StringRef *items,
+                    keel::usize count)
+{
+    for (keel::usize i = 0u; i < count; ++i) {
+        if (!items[i].empty())
+            dst.push_back(keel::String::from(items[i]));
+    }
+}
+
+} // namespace
+
+codegen::SdkHostProfile cliSdkHostProfile()
+{
+    static constexpr keel::StringRef kSdkIncs[] = {
+        NUMKIT_CLI_SDK_INCS_INIT,
+        ""
+    };
+    static constexpr keel::StringRef kSdkLibs[] = {
+        NUMKIT_CLI_SDK_LIBS_INIT,
+        ""
+    };
+    static constexpr keel::StringRef kWithGfxIncs[] = {
+        NUMKIT_CLI_GFX_INCS_INIT,
+        ""
+    };
+    static constexpr keel::StringRef kWithGfxLibs[] = {
+        NUMKIT_CLI_GFX_LIBS_INIT,
+        ""
+    };
+    static constexpr keel::StringRef kGfxProbeIncs[] = {
+        NUMKIT_CLI_GFX_OWN_INC,
+        ""
+    };
+
+    static constexpr keel::StringRef kBaseHeaders[] = {
+        "<numkit/nk_lang/lang.hpp>",
+        "<numkit/crypto.hpp>",
+        "<numkit/str.hpp>",
+        "<numkit/time.hpp>",
+        "<numkit/table.hpp>",
+        "<numkit/math.hpp>",
+        "<numkit/linalg.hpp>",
+        "<numkit/dsp.hpp>",
+        "<numkit/ode.hpp>",
+        "<numkit/optim.hpp>",
+        "<numkit/io.hpp>",
+        "<numkit/hdf5.hpp>",
+        "<numkit/pkg.hpp>",
+    };
+    static constexpr keel::StringRef kBaseInitStmts[] = {
+        "numkit::nk_lang::install(eng);",
+        "numkit::crypto::install(eng);",
+        "numkit::str::install(eng);",
+        "numkit::time::install(eng);",
+        "numkit::table::install(eng);",
+        "numkit::math::install(eng);",
+        "numkit::linalg::install(eng);",
+        "numkit::dsp::install(eng);",
+        "numkit::ode::install(eng);",
+        "numkit::optim::install(eng);",
+        "numkit::io::install(eng);",
+        "numkit::hdf5::install(eng);",
+        "numkit::pkg::install(eng);",
+    };
+
+    static constexpr keel::StringRef kBaseDefines[] = {
+        "NUMKIT_CRYPTO_STATIC=1",
+        "NUMKIT_STR_STATIC=1",
+        "NUMKIT_TIME_STATIC=1",
+        "NUMKIT_TABLE_STATIC=1",
+        "NUMKIT_MATH_STATIC=1",
+        "NUMKIT_LINALG_STATIC=1",
+        "NUMKIT_DSP_STATIC=1",
+        "NUMKIT_ODE_STATIC=1",
+        "NUMKIT_OPTIM_STATIC=1",
+        "NUMKIT_IO_STATIC=1",
+        "NUMKIT_HDF5_STATIC=1",
+        "NUMKIT_PKG_STATIC=1",
+    };
+
+    codegen::SdkHostProfile profile;
+    profile.probeHeaderRel = keel::String::from("numkit/math.hpp");
+    profile.requiredLib = keel::String::from("numkit_math");
+    appendNonEmpty(profile.defines, kBaseDefines, sizeof(kBaseDefines) / sizeof(kBaseDefines[0]));
+    appendNonEmpty(profile.headers, kBaseHeaders, sizeof(kBaseHeaders) / sizeof(kBaseHeaders[0]));
+    appendNonEmpty(profile.engineInitStmts, kBaseInitStmts, sizeof(kBaseInitStmts) / sizeof(kBaseInitStmts[0]));
+
+    const bool withGraphics =
+        (NUMKIT_CLI_HAS_GRAPHICS != 0)
+        && codegen::aot::canResolveLayeredAddon(
+               keel::ArrayRef<keel::StringRef>(kGfxProbeIncs, sizeof(kGfxProbeIncs) / sizeof(kGfxProbeIncs[0])),
+               "numkit/graphics/library.hpp",
+               "numkit_graphics");
+
+    if (withGraphics) {
+        appendNonEmpty(profile.inTreeIncludeDirs, kWithGfxIncs,
+                       sizeof(kWithGfxIncs) / sizeof(kWithGfxIncs[0]));
+        appendNonEmpty(profile.linkLibs, kWithGfxLibs,
+                       sizeof(kWithGfxLibs) / sizeof(kWithGfxLibs[0]));
+        profile.headers.push_back(keel::String::from("<numkit/graphics/library.hpp>"));
+        profile.engineInitStmts.push_back(keel::String::from("numkit::GraphicsLibrary::install(eng);"));
+    } else {
+        appendNonEmpty(profile.inTreeIncludeDirs, kSdkIncs,
+                       sizeof(kSdkIncs) / sizeof(kSdkIncs[0]));
+        appendNonEmpty(profile.linkLibs, kSdkLibs,
+                       sizeof(kSdkLibs) / sizeof(kSdkLibs[0]));
+    }
+    return profile;
+}
+
+void LazyAotCliHostState::initModules(keel::ArrayRef<codegen::AotPackageSpec> requestedPkgs,
+                                      keel::Array<sys::AotModuleDef> &outModules,
+                                      void *userData)
+{
+    auto *self = static_cast<LazyAotCliHostState *>(userData);
+    ensureHostEngine(*self);
+    for (keel::usize i = 0u; i < requestedPkgs.size(); ++i) {
+        const auto &pkg = requestedPkgs[i];
+        if (pkg.name.empty()) continue;
+        keel::String lib = self->engine->pluginLoader().findPackageLibrary(pkg.name.as_ref());
+        if (lib.empty() && keel::fs_is_file(pkg.name.as_ref()))
+            lib = pkg.name.clone();
+        if (lib.empty()) {
+            throw keel::Exception(
+                keel::format("package '{}' not found for AOT build", pkg.name).c_str());
+        }
+        if (!self->engine->pluginLoader().loadModule(lib.as_ref(), pkg.alias.as_ref())) {
+            throw keel::Exception(
+                keel::format("failed to load package '{}' from '{}'", pkg.name, lib).c_str());
+        }
+    }
+    copyEngineAotModules(*self->engine, outModules);
+}
+
+bool LazyAotCliHostState::autoloadFn(keel::StringRef symbolOrModule,
+                                     bool isModuleName,
+                                     keel::Array<sys::AotModuleDef> &ioModules,
+                                     void *userData)
+{
+    auto *self = static_cast<LazyAotCliHostState *>(userData);
+    if (!self || symbolOrModule.empty())
+        return false;
+    ensureHostEngine(*self);
+    const keel::usize before = self->engine->aotModules().size();
+    if (isModuleName) {
+        const keel::String lib = self->engine->pluginLoader().findPackageLibrary(symbolOrModule);
+        if (!lib.empty()) {
+            try {
+                keel::discard(self->engine->pluginLoader().loadModule(lib.as_ref()));
+            } catch (...) {
+                return false;
+            }
+        }
+    } else if (self->engine->namespaceMode() != NamespaceMode::Isolated) {
+        try {
+            keel::discard(self->engine->pluginLoader().tryAutoLoadForFunction(symbolOrModule));
+        } catch (...) {
+            return false;
+        }
+    }
+    if (self->engine->aotModules().size() != before) {
+        copyEngineAotModules(*self->engine, ioModules);
+        return true;
+    }
+    return false;
+}
+
+void LazyAotCliHostState::initSdkProfile(codegen::SdkHostProfile &outProfile,
+                                         void *userData)
+{
+    keel::unused(userData);
+    outProfile = cliSdkHostProfile();
+}
+
+codegen::AotCliHost LazyAotCliHostState::asCliHost() noexcept
+{
+    return codegen::AotCliHost{this, &initModules, &autoloadFn, &initSdkProfile};
+}
+
+#endif // NUMKIT_CLI_WITH_CODEGEN
+
+} // namespace numkit::cli_host

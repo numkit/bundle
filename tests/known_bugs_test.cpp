@@ -5,7 +5,7 @@
 // MATLAB R2025b reference values. (FIXED builtin bugs get real tests in
 // their own files, e.g. sort-missingplacement -> matrix_test.cpp.)
 
-#include <numkit/bundle/standard_engine.hpp>
+#include "test_engine.hpp"
 #include <numkit/engine/engine.hpp>
 #ifdef NUMKIT_TEST_WITH_GRAPHICS
 #include <numkit/graphics/library.hpp>
@@ -22,7 +22,7 @@ using namespace numkit;
 class BuiltinKnownBug : public ::testing::Test
 {
 public:
-    StandardEngine engine;
+    numkit::test_support::TestEngine engine;
     void SetUp() override
     {
 #ifdef NUMKIT_TEST_WITH_GRAPHICS
@@ -452,7 +452,7 @@ TEST_F(BuiltinKnownBug, CellCommaListExpansion)
 // path.
 class TwBackendKnownBug : public ::testing::Test {
 public:
-    StandardEngine engine;
+    numkit::test_support::TestEngine engine;
     Value eval(const std::string &c) { return engine.eval(c); }
     double evalScalar(const std::string &c) { return eval(c).toScalar(); }
 };
@@ -472,7 +472,7 @@ TEST_F(TwBackendKnownBug, InlineCtorTreeWalker)
 // rewritten to expressions before compiling.
 class EvalFamilyKnownBug : public ::testing::Test {
 public:
-    StandardEngine engine;
+    numkit::test_support::TestEngine engine;
     Value eval(const std::string &c) { return engine.eval(c); }
     double evalScalar(const std::string &c) { return eval(c).toScalar(); }
 };
@@ -503,7 +503,7 @@ TEST_F(EvalFamilyKnownBug, EvalFamilyCallerVarVisibility)
 // resolves too.
 class CommandGlueTest : public ::testing::TestWithParam<int> {
 public:
-    numkit::StandardEngine engine;
+    numkit::test_support::TestEngine engine;
     void SetUp() override
     {
 #ifdef NUMKIT_TEST_WITH_GRAPHICS
@@ -828,7 +828,7 @@ TEST_F(BuiltinKnownBug, CharArrayScalarDivision)
 class LinalgKnownBug : public ::testing::Test
 {
 public:
-    StandardEngine engine;
+    numkit::test_support::TestEngine engine;
     void SetUp() override
     {
 #ifdef NUMKIT_TEST_WITH_GRAPHICS
@@ -1303,7 +1303,7 @@ TEST(HandleTeardownRegression, CyclicHandleGraphWithoutDeleteAfterTryCatch)
         "end\n").is_ok());
 
     {
-        StandardEngine eng;
+        numkit::test_support::TestEngine eng;
         eng.addPath(tmpDir);
         eng.eval("n1 = RingNode(1); n3 = RingNode(3); n3.Next = n1; n1.Prev = n3; try; x = isnumeric(1); catch; end");
         EXPECT_DOUBLE_EQ(eng.eval("n1.Prev.Id").toScalar(), 3.0);

@@ -1,21 +1,29 @@
 #pragma once
-// aot_include/numkit/bundle/aot_cli_host.hpp
+// apps/common/cli_host.hpp
 //
-// L3 bundle AOT host adapter for numkit::codegen::driver::runCodegenCli and
-// declarative SdkHostProfile builder for hybrid SDK compilation/emission.
+// Consumer-owned module wiring for NumKit CLI apps (`numkit`, `numkit_codegen`)
+// and E2E tests. Zero umbrella `StandardEngine` or `bundle` library.
 
-#include <keel/array.h>
-#include <keel/ref.h>
 #include <keel/smart_ptr.h>
-#include <numkit/codegen/aot.hpp>
-#include <numkit/codegen/lang_aot_backend.hpp>
 #include <numkit/engine/engine.hpp>
 
-namespace numkit::bundle {
+#ifdef NUMKIT_CLI_WITH_CODEGEN
+#include <numkit/codegen/aot.hpp>
+#include <numkit/codegen/lang_aot_backend.hpp>
+#endif
 
-// Builds the L3 StandardEngine (+ optional graphics) SdkHostProfile from
-// CMake-collected static library/include dependency graphs.
-[[nodiscard]] codegen::SdkHostProfile bundleSdkHostProfile();
+namespace numkit::cli_host {
+
+// Installs only the domain toolboxes that IdeSession does not already register.
+void installCliDomainModules(Engine &engine);
+
+// Explicitly installs all modules linked into the CLI distribution onto `engine`.
+void installCliModules(Engine &engine);
+
+#ifdef NUMKIT_CLI_WITH_CODEGEN
+// Builds the CLI's declarative SdkHostProfile from CMake-collected static
+// dependency graphs and explicit module install statements.
+[[nodiscard]] codegen::SdkHostProfile cliSdkHostProfile();
 
 struct LazyAotCliHostState {
     keel::UniquePtr<Engine> engine;
@@ -41,5 +49,6 @@ struct LazyAotCliHostState {
 
     [[nodiscard]] codegen::AotCliHost asCliHost() noexcept;
 };
+#endif
 
-} // namespace numkit::bundle
+} // namespace numkit::cli_host

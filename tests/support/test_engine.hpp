@@ -1,11 +1,8 @@
-// src/standard_library.cpp
-//
-// StandardLibrary::install — composes language backends (m_lang, nk_lang),
-// domain toolboxes, and domain fusion extensions into an Engine.
+#pragma once
+// tests/support/test_engine.hpp — Test-only Engine helper for bundle integration tests.
 
 #include <keel/memory.h>
 #include <keel/smart_ptr.h>
-#include <numkit/bundle/standard_library.hpp>
 #include <numkit/crypto.hpp>
 #include <numkit/dsp.hpp>
 #include <numkit/engine/engine.hpp>
@@ -22,15 +19,12 @@
 #include <numkit/table.hpp>
 #include <numkit/time.hpp>
 
-#include "fusion/fusion.hpp"
+namespace numkit::test_support {
 
-namespace numkit {
-
-void StandardLibrary::install(Engine &engine)
+inline void installTestModules(Engine &engine)
 {
-    m_lang::install(engine);
-    nk_lang::install(engine);
     m_lang::installLanguageRuntime(engine);
+    nk_lang::install(engine);
     crypto::install(engine);
     str::install(engine);
     time::install(engine);
@@ -43,14 +37,20 @@ void StandardLibrary::install(Engine &engine)
     io::install(engine);
     hdf5::install(engine);
     pkg::install(engine);
-    fusion::install(engine);
 }
 
-keel::UniquePtr<Engine> makeStandardEngine(keel::Allocator *mr)
+struct TestEngine : Engine {
+    TestEngine() { installTestModules(*this); }
+    explicit TestEngine(NamespaceMode mode) { setNamespaceMode(mode); installTestModules(*this); }
+    explicit TestEngine(keel::Allocator *mr) : Engine(mr) { installTestModules(*this); }
+    TestEngine(keel::Allocator *mr, NamespaceMode mode) : Engine(mr) { setNamespaceMode(mode); installTestModules(*this); }
+};
+
+inline keel::UniquePtr<Engine> makeTestEngine(keel::Allocator *mr = nullptr)
 {
     auto engine = keel::make_unique<Engine>(mr);
-    StandardLibrary::install(*engine);
+    installTestModules(*engine);
     return engine;
 }
 
-} // namespace numkit
+} // namespace numkit::test_support

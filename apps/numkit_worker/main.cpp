@@ -5,14 +5,37 @@
 #include <keel/exception.h>
 #include <keel/fs.h>
 #include <keel/ipc.h>
+#include <numkit/crypto.hpp>
+#include <numkit/dsp.hpp>
 #include <numkit/ide/ide_protocol.hpp>
 #include <numkit/ide/ide_session.hpp>
+#include <numkit/linalg.hpp>
+#include <numkit/math.hpp>
+#include <numkit/ode.hpp>
+#include <numkit/optim.hpp>
+#include <numkit/pkg.hpp>
+#include <numkit/str.hpp>
+#include <numkit/table.hpp>
+#include <numkit/time.hpp>
 #include "numkit_wasm_static_toolboxes.hpp"
 
 namespace {
 
+void installWorkerModules(numkit::Engine& eng) {
+    numkit::crypto::install(eng);
+    numkit::str::install(eng);
+    numkit::time::install(eng);
+    numkit::table::install(eng);
+    numkit::math::install(eng);
+    numkit::linalg::install(eng);
+    numkit::dsp::install(eng);
+    numkit::ode::install(eng);
+    numkit::optim::install(eng);
+    numkit::pkg::install(eng);
+}
+
 struct WasmWorkerRuntime {
-    numkit::ide::IdeSession session{};
+    numkit::ide::IdeSession session{&installWorkerModules};
     keel::ipc::IpcChannel channel{};
     bool drain_scheduled = false;
 };

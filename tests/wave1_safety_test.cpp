@@ -247,7 +247,7 @@ TEST(Wave1SysAndMatSafetyTest, MalformedMatFilesAndDeflateCap)
     keel::String tmpDir = keel::path_join(tmpBase.value(), "numkit_wave1_mat_test");
     ASSERT_TRUE(keel::fs_create_dirs(tmpDir).is_ok());
 
-    StandardEngine eng;
+    numkit::test_support::TestEngine eng;
 
     // 12a. MAT5 with 0xFFFFFFFC byteCount (32-bit padding wraparound regression)
     {

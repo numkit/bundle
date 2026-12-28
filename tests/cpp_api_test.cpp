@@ -1,4 +1,4 @@
-// Direct C++20 API tests for <numkit/bundle/standard_engine.hpp>, <numkit/io.hpp>, and <numkit/value/text_format.hpp>
+// Direct C++20 API tests for consumer-wired TestEngine, <numkit/io.hpp>, and <numkit/value/text_format.hpp>
 // verifying engine creation, nargout-free multi-output IO, and Value/module C++ surfaces.
 
 #include <gtest/gtest.h>
@@ -7,7 +7,7 @@
 #include <keel/hash_map.h>
 #include <keel/smart_ptr.h>
 #include <keel/string.h>
-#include <numkit/bundle/standard_engine.hpp>
+#include "test_engine.hpp"
 #include <numkit/io.hpp>
 #include <numkit/sys/vfs.hpp>
 #include <numkit/value/text_format.hpp>
@@ -40,9 +40,9 @@ keel::UniquePtr<numkit::sys::CallbackFS> makeMemFs(
 
 } // namespace
 
-TEST(NumkitCppApiTest, StandardEngineAndFormattedIo)
+TEST(NumkitCppApiTest, TestEngineAndFormattedIo)
 {
-    auto engine = numkit::makeStandardEngine();
+    auto engine = numkit::test_support::makeTestEngine();
     ASSERT_TRUE(engine != nullptr);
 
     const Value res = engine->eval("x = sum([10, 20, 30]);");
@@ -84,7 +84,7 @@ TEST(NumkitCppApiTest, PureTextAndPathHelpers)
 
 TEST(NumkitCppApiTest, NargoutFreeFileIoAndSaveLoad)
 {
-    auto engine = numkit::makeStandardEngine();
+    auto engine = numkit::test_support::makeTestEngine();
     keel::HashMap<keel::String, keel::String> memFiles;
     engine->registerVirtualFS(makeMemFs(memFiles, "memtest"));
 

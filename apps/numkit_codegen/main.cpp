@@ -1,6 +1,6 @@
 // apps/numkit_codegen/main.cpp — thin pure-keel multi-language AOT CLI wrapper.
 
-#include <numkit/bundle/aot_cli_host.hpp>
+#include "cli_host.hpp"
 #include <numkit/codegen/lang_aot_backend.hpp>
 #include <numkit/m_codegen/driver.hpp>
 #include <numkit/nk_codegen/aot.hpp>
@@ -19,7 +19,7 @@ int main(int argc, char **argv)
     for (keel::i32 i = 1; i < argc; ++i) {
         if (argv[i]) args.push_back(keel::StringRef(argv[i]));
     }
-    numkit::bundle::LazyAotCliHostState hostState;
+    numkit::cli_host::LazyAotCliHostState hostState;
     return numkit::codegen::driver::runCodegenCli(prog, args.as_ref(), /*defaultBuild=*/false,
                                                   hostState.asCliHost());
 }

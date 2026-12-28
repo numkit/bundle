@@ -18,6 +18,7 @@
 #include <keel/process.h>
 #include <keel/ref.h>
 #include <keel/string.h>
+#include "cli_host.hpp"
 #ifdef NUMKIT_CLI_WITH_IDE_WORKER
 #include <numkit/ide/ide_session.hpp>
 #endif
@@ -26,7 +27,6 @@
 #include <numkit/pkg.hpp>
 #endif
 #ifdef NUMKIT_CLI_WITH_JIT
-#include <numkit/bundle/aot_cli_host.hpp>
 #include <numkit/codegen/lang_aot_backend.hpp>
 #include <numkit/m_codegen/driver.hpp>
 #include <numkit/nk_codegen/aot.hpp>
@@ -99,7 +99,7 @@ keel::i32 runCodegenSubcommand(keel::StringRef argv0, keel::ArrayRef<keel::Strin
     keel::Array<keel::StringRef> refs;
     refs.reserve(args.size());
     for (const auto &a : args) refs.push_back(a.as_ref());
-    numkit::bundle::LazyAotCliHostState hostState;
+    numkit::cli_host::LazyAotCliHostState hostState;
     return numkit::codegen::driver::runCodegenCli(argv0, refs.as_ref(), defaultBuild,
                                                   hostState.asCliHost());
 #else
@@ -229,8 +229,8 @@ void printVersion()
 
 int main(int argc, char **argv)
 {
-    (void)keel::os_signal_ignore(keel::OsSignal::Pipe);
-    (void)keel::os_crash_install_handler();
+    keel::discard(keel::os_signal_ignore(keel::OsSignal::Pipe));
+    keel::discard(keel::os_crash_install_handler());
 
     if (argc >= 2 && keel::StringRef(argv[1]) == "pkg") {
         return runPkgCommand(argc, argv);
@@ -302,7 +302,7 @@ int main(int argc, char **argv)
                          ideEndpoint, keel::error_message(ch.error()));
             return 1;
         }
-        numkit::ide::IdeSession session;
+        numkit::ide::IdeSession session(&numkit::cli_host::installCliDomainModules);
         numkit::cli::maybeAttachCliJit(session.engine());
         return session.runBlocking(ch.value());
 #else

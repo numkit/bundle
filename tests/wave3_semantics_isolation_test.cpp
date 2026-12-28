@@ -397,7 +397,7 @@ TEST(Wave3MultiEngineIsolation, ParallelEnginesIndependentState)
     for (int tid = 0; tid < kThreads; ++tid) {
         workers.emplace_back([tid, &failures]() {
             try {
-                StandardEngine eng;
+                numkit::test_support::TestEngine eng;
                 eng.setOutputFunc([](keel::StringRef) {});
 
                 eng.eval(

@@ -2,7 +2,7 @@
 #include <keel/ref.h>
 #include <keel/math.h>
 #include <gtest/gtest.h>
-#include <numkit/bundle/standard_library.hpp>
+#include "test_engine.hpp"
 #include <numkit/engine/engine.hpp>
 #include <numkit/value/subscripts.hpp>
 
@@ -11,7 +11,7 @@ using namespace numkit;
 class LangIntegrationTest : public ::testing::Test {
 protected:
     void SetUp() override {
-        engine = makeStandardEngine();
+        engine = numkit::test_support::makeTestEngine();
     }
 
     keel::UniquePtr<Engine> engine;
@@ -19,7 +19,7 @@ protected:
 
 TEST_F(LangIntegrationTest, DualEngineEmptyTransposeAndLogicalFalseAssign) {
     {
-        auto eng = makeStandardEngine();
+        auto eng = numkit::test_support::makeTestEngine();
         // 1. = []' parser regression
         Value v = eng->eval("x = []'; size(x, 1) + size(x, 2)");
         EXPECT_DOUBLE_EQ(v.toScalar(), 0.0);
@@ -127,7 +127,7 @@ TEST_F(LangIntegrationTest, TextbookBatch2Builtins) {
 
 TEST_F(LangIntegrationTest, TextbookBatch3Builtins) {
     {
-        auto eng = makeStandardEngine();
+        auto eng = numkit::test_support::makeTestEngine();
         // 1. Line-end comment inside matrix literal preserves row separator
         Value matCmt = eng->eval("M = [[1 2] % row 1\n [3 4]]; size(M)");
         EXPECT_DOUBLE_EQ(elemAsDouble(matCmt, 0), 2.0);
@@ -190,7 +190,7 @@ TEST_F(LangIntegrationTest, TextbookBatch3Builtins) {
 
 TEST_F(LangIntegrationTest, FmcCompatibilityFixes) {
     {
-        auto eng = makeStandardEngine();
+        auto eng = numkit::test_support::makeTestEngine();
 
         // 1. Elementwise CHAR == CHAR comparison (e.g. dec2bin(0:3, 2) == '1') + switch char match
         Value charCmp = eng->eval("B = dec2bin(0:3, 2) == '1'; [size(B), sum(B(:))]");
@@ -249,8 +249,8 @@ TEST_F(LangIntegrationTest, SystemRespectsSessionCdAndDualEngineIsolation) {
     const char *runProbe = "sh nk_probe.sh";
 #endif
 
-    auto engA = makeStandardEngine();
-    auto engB = makeStandardEngine();
+    auto engA = numkit::test_support::makeTestEngine();
+    auto engB = numkit::test_support::makeTestEngine();
     engA->eval(keel::format("cd('{}'); setenv('NK_ISO_TAG', 'ONE');", dirA));
     engB->eval(keel::format("cd('{}'); setenv('NK_ISO_TAG', 'TWO');", dirB));
 
@@ -303,7 +303,7 @@ TEST_F(LangIntegrationTest, NestedScriptEarlyReturnDoesNotStopCallerScript) {
         "run('inner_top.m');\n"
         "outer_step = 3;\n").is_ok());
 
-    auto eng = makeStandardEngine();
+    auto eng = numkit::test_support::makeTestEngine();
     eng->eval(keel::format("addpath('{}'); run('{}');", root, outer));
     EXPECT_DOUBLE_EQ(eng->getVariable("inner_c")->toScalar(), 2.0);
     EXPECT_DOUBLE_EQ(eng->getVariable("inner_t")->toScalar(), 10.0);

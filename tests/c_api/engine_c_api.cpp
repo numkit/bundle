@@ -1,13 +1,32 @@
 // tests/c_api/engine_c_api.cpp
 //
-// Standalone C-ABI tests for `numkit/numkit` (`numkit_c` Full Engine).
-#include <numkit/bundle/c_api.h>
+// Standalone C-ABI tests for `numkit_engine_c` with explicit module install.
+#include <numkit/engine/c_api.h>
+#include <numkit/engine/engine.hpp>
+#include <numkit/linalg.hpp>
+#include <numkit/m_lang/lang.hpp>
+#include <numkit/math.hpp>
 
 #include <chrono>
 #include <gtest/gtest.h>
 #include <thread>
 
+namespace numkit::c_abi {
+NUMKIT_ENGINE_API Engine *unwrapEngine(numkit_engine_ctx *ctx) noexcept;
+} // namespace numkit::c_abi
+
 namespace {
+
+numkit_engine_ctx *createEngineWithLang(numkit_error *err)
+{
+    numkit_engine_ctx *ctx = numkit_engine_create(err);
+    if (!ctx) return nullptr;
+    auto *eng = numkit::c_abi::unwrapEngine(ctx);
+    numkit::m_lang::installLanguageRuntime(*eng);
+    numkit::math::install(*eng);
+    numkit::linalg::install(*eng);
+    return ctx;
+}
 
 int doubleHostFn(void * /*userData*/,
                  const numkit_val *const *args,
@@ -31,7 +50,7 @@ TEST(NumkitEngineCApi, EvalWorkspaceCallbackAndResolve)
 {
     const int64_t base = numkit_debug_live_values();
     numkit_error err{};
-    numkit_engine_ctx *ctx = numkit_engine_create(&err);
+    numkit_engine_ctx *ctx = createEngineWithLang(&err);
     ASSERT_NE(ctx, nullptr) << err.message;
 
     numkit_val *res = numkit_engine_eval(ctx, "M = magic(4); sum(diag(M))", &err);
@@ -77,7 +96,7 @@ TEST(NumkitEngineCApi, CooperativeCancelFromHostThread)
 {
     const int64_t base = numkit_debug_live_values();
     numkit_error err{};
-    numkit_engine_ctx *ctx = numkit_engine_create(&err);
+    numkit_engine_ctx *ctx = createEngineWithLang(&err);
     ASSERT_NE(ctx, nullptr) << err.message;
     EXPECT_EQ(numkit_engine_is_cancel_requested(ctx), 0);
 
@@ -108,7 +127,7 @@ TEST(NumkitEngineCApi, MemoryQuotaTimeoutAndHandleCycleTeardown)
 {
     const int64_t base = numkit_debug_live_values();
     numkit_error err{};
-    numkit_engine_ctx *ctx = numkit_engine_create(&err);
+    numkit_engine_ctx *ctx = createEngineWithLang(&err);
     ASSERT_NE(ctx, nullptr) << err.message;
 
     // 1. Live memory telemetry and hard memory limit via C-API.

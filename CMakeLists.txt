@@ -227,7 +227,7 @@ if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/modules/crypto/CMakeLists.txt")
 endif()
 
 # ---------------------------------------------------------------------------
-# 2. Pure L1 Engine, Codegen Core, L2 Language Modules (m_lang, nk_lang), Pkg, L3 Bundle
+# 2. Pure L1 Engine, Codegen Core, L2 Language Modules (m_lang, nk_lang), Pkg, CLI
 # ---------------------------------------------------------------------------
 add_subdirectory(modules/engine)
 
@@ -251,75 +251,32 @@ if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/modules/pkg/CMakeLists.txt")
     add_subdirectory(modules/pkg)
 endif()
 
-file(GLOB NUMKIT_BUNDLE_SOURCES CONFIGURE_DEPENDS
-    "src/standard_library.cpp"
-    "src/fusion/*.cpp"
+set(NUMKIT_DIST_MODULES
+    numkit_engine
+    numkit_m_lang
+    numkit_nk_lang
+    numkit_crypto
+    numkit_str
+    numkit_time
+    numkit_table
+    numkit_math
+    numkit_linalg
+    numkit_ode
+    numkit_optim
+    numkit_dsp
+    numkit_io
+    numkit_hdf5
+    numkit_pkg
 )
-add_library(numkit STATIC ${NUMKIT_BUNDLE_SOURCES})
-add_library(numkit::numkit ALIAS numkit)
-target_include_directories(numkit
-    PUBLIC
-        $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
-        $<INSTALL_INTERFACE:include>
-    PRIVATE
-        ${CMAKE_CURRENT_SOURCE_DIR}/src
-)
-target_link_libraries(numkit
-    PUBLIC
-        numkit_engine
-        numkit_m_lang
-        numkit_nk_lang
-        numkit_crypto
-        numkit_str
-        numkit_time
-        numkit_table
-        numkit_math
-        numkit_linalg
-        numkit_ode
-        numkit_optim
-        numkit_dsp
-        numkit_io
-        numkit_hdf5
-        numkit_pkg
-    PRIVATE
-        keel::keel
-        keel::vmath
-        keel::linalg
-)
-
-if(NOT EMSCRIPTEN)
-    add_library(numkit_c SHARED src/c_api.cpp)
-    add_library(numkit::c ALIAS numkit_c)
-    target_compile_definitions(numkit_c PRIVATE NUMKIT_C_BUILD=1)
-    target_include_directories(numkit_c
-        PUBLIC
-            $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
-            $<INSTALL_INTERFACE:include>
-    )
-    target_link_libraries(numkit_c
-        PUBLIC  numkit_value_c
-        PRIVATE numkit ${CMAKE_DL_LIBS}
-    )
-    if(APPLE)
-        set_target_properties(numkit_c PROPERTIES
-            BUILD_RPATH "@loader_path;@loader_path/.."
-            INSTALL_RPATH "@loader_path"
-        )
-    elseif(UNIX)
-        set_target_properties(numkit_c PROPERTIES
-            BUILD_RPATH "$ORIGIN;$ORIGIN/.."
-            INSTALL_RPATH "$ORIGIN"
-        )
-    endif()
-endif()
 
 if(NUMKIT_BUILD_CLI)
-    add_executable(numkit_cli apps/numkit/main.cpp apps/numkit/cli_repl.cpp)
+    add_executable(numkit_cli apps/numkit/main.cpp apps/numkit/cli_repl.cpp apps/common/cli_host.cpp)
     set_target_properties(numkit_cli PROPERTIES
         RUNTIME_OUTPUT_NAME numkit
         ARCHIVE_OUTPUT_NAME numkit_cli
     )
-    target_link_libraries(numkit_cli PRIVATE numkit)
+    target_include_directories(numkit_cli PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/apps/common")
+    target_link_libraries(numkit_cli PRIVATE ${NUMKIT_DIST_MODULES})
     if(TARGET numkit_pkg)
         target_compile_definitions(numkit_cli PRIVATE NUMKIT_CLI_WITH_PKG=1)
     endif()
@@ -346,83 +303,76 @@ if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/modules/ide_worker/CMakeLists.txt")
 endif()
 
 # ---------------------------------------------------------------------------
-# 2b. Unified Multi-Language AOT Transpiler CLI (numkit_codegen) & L3 AOT Host
+# 2b. Unified Multi-Language AOT Transpiler CLI (numkit_codegen)
 # ---------------------------------------------------------------------------
 if(NUMKIT_BUILD_CODEGEN AND TARGET numkit_codegen_core AND NOT EMSCRIPTEN)
     include("${CMAKE_CURRENT_SOURCE_DIR}/modules/codegen/cmake/NumkitCollectAotDeps.cmake")
-    numkit_collect_aot_static_deps(_BUNDLE_SDK_LIBS _BUNDLE_SDK_INCS numkit_m_codegen numkit)
-    numkit_format_cxx_string_array(_BUNDLE_SDK_LIBS_INIT ${_BUNDLE_SDK_LIBS})
-    numkit_format_cxx_string_array(_BUNDLE_SDK_INCS_INIT ${_BUNDLE_SDK_INCS})
-    set(_BUNDLE_HAS_GFX 0)
-    set(_BUNDLE_GFX_LIBS_INIT "")
-    set(_BUNDLE_GFX_INCS_INIT "")
-    set(_BUNDLE_GFX_OWN_INC "")
+    numkit_collect_aot_static_deps(_CLI_SDK_LIBS _CLI_SDK_INCS numkit_m_codegen ${NUMKIT_DIST_MODULES})
+    numkit_format_cxx_string_array(_CLI_SDK_LIBS_INIT ${_CLI_SDK_LIBS})
+    numkit_format_cxx_string_array(_CLI_SDK_INCS_INIT ${_CLI_SDK_INCS})
+    set(_CLI_HAS_GFX 0)
+    set(_CLI_GFX_LIBS_INIT "")
+    set(_CLI_GFX_INCS_INIT "")
+    set(_CLI_GFX_OWN_INC "")
     if(TARGET numkit_graphics)
-        set(_BUNDLE_HAS_GFX 1)
-        numkit_collect_aot_static_deps(_BUNDLE_GFX_LIBS _BUNDLE_GFX_INCS numkit_graphics numkit_m_codegen numkit)
-        numkit_format_cxx_string_array(_BUNDLE_GFX_LIBS_INIT ${_BUNDLE_GFX_LIBS})
-        numkit_format_cxx_string_array(_BUNDLE_GFX_INCS_INIT ${_BUNDLE_GFX_INCS})
-        get_target_property(_bgfx_sd numkit_graphics SOURCE_DIR)
-        if(_bgfx_sd AND IS_DIRECTORY "${_bgfx_sd}/include")
-            file(TO_CMAKE_PATH "${_bgfx_sd}/include" _BUNDLE_GFX_OWN_INC)
+        set(_CLI_HAS_GFX 1)
+        numkit_collect_aot_static_deps(_CLI_GFX_LIBS _CLI_GFX_INCS numkit_graphics numkit_m_codegen ${NUMKIT_DIST_MODULES})
+        numkit_format_cxx_string_array(_CLI_GFX_LIBS_INIT ${_CLI_GFX_LIBS})
+        numkit_format_cxx_string_array(_CLI_GFX_INCS_INIT ${_CLI_GFX_INCS})
+        get_target_property(_cgfx_sd numkit_graphics SOURCE_DIR)
+        if(_cgfx_sd AND IS_DIRECTORY "${_cgfx_sd}/include")
+            file(TO_CMAKE_PATH "${_cgfx_sd}/include" _CLI_GFX_OWN_INC)
         endif()
     endif()
-    set(_BUNDLE_AOT_HDR "${CMAKE_CURRENT_BINARY_DIR}/generated/bundle_sdk_aot_paths.hpp")
-    string(CONCAT _BUNDLE_AOT_TEXT
+    set(_CLI_AOT_HDR "${CMAKE_CURRENT_BINARY_DIR}/generated/cli_sdk_aot_paths.hpp")
+    string(CONCAT _CLI_AOT_TEXT
         "#pragma once\n"
-        "#define NUMKIT_BUNDLE_SDK_LIBS_INIT ${_BUNDLE_SDK_LIBS_INIT}\n"
-        "#define NUMKIT_BUNDLE_SDK_INCS_INIT ${_BUNDLE_SDK_INCS_INIT}\n"
-        "#define NUMKIT_BUNDLE_HAS_GRAPHICS ${_BUNDLE_HAS_GFX}\n"
-        "#define NUMKIT_BUNDLE_GFX_LIBS_INIT ${_BUNDLE_GFX_LIBS_INIT}\n"
-        "#define NUMKIT_BUNDLE_GFX_INCS_INIT ${_BUNDLE_GFX_INCS_INIT}\n"
-        "#define NUMKIT_BUNDLE_GFX_OWN_INC \"${_BUNDLE_GFX_OWN_INC}\"\n"
+        "#define NUMKIT_CLI_SDK_LIBS_INIT ${_CLI_SDK_LIBS_INIT}\n"
+        "#define NUMKIT_CLI_SDK_INCS_INIT ${_CLI_SDK_INCS_INIT}\n"
+        "#define NUMKIT_CLI_HAS_GRAPHICS ${_CLI_HAS_GFX}\n"
+        "#define NUMKIT_CLI_GFX_LIBS_INIT ${_CLI_GFX_LIBS_INIT}\n"
+        "#define NUMKIT_CLI_GFX_INCS_INIT ${_CLI_GFX_INCS_INIT}\n"
+        "#define NUMKIT_CLI_GFX_OWN_INC \"${_CLI_GFX_OWN_INC}\"\n"
     )
     file(MAKE_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/generated")
-    set(_BUNDLE_WRITE_AOT_HDR TRUE)
-    if(EXISTS "${_BUNDLE_AOT_HDR}")
-        file(READ "${_BUNDLE_AOT_HDR}" _BUNDLE_EXISTING_AOT_HDR)
-        if(_BUNDLE_EXISTING_AOT_HDR STREQUAL "${_BUNDLE_AOT_TEXT}")
-            set(_BUNDLE_WRITE_AOT_HDR FALSE)
+    set(_CLI_WRITE_AOT_HDR TRUE)
+    if(EXISTS "${_CLI_AOT_HDR}")
+        file(READ "${_CLI_AOT_HDR}" _CLI_EXISTING_AOT_HDR)
+        if(_CLI_EXISTING_AOT_HDR STREQUAL "${_CLI_AOT_TEXT}")
+            set(_CLI_WRITE_AOT_HDR FALSE)
         endif()
     endif()
-    if(_BUNDLE_WRITE_AOT_HDR)
-        file(WRITE "${_BUNDLE_AOT_HDR}" "${_BUNDLE_AOT_TEXT}")
+    if(_CLI_WRITE_AOT_HDR)
+        file(WRITE "${_CLI_AOT_HDR}" "${_CLI_AOT_TEXT}")
     endif()
 
-    add_library(numkit_bundle_aot STATIC src/bundle_aot_host.cpp)
-    add_library(numkit::bundle_aot ALIAS numkit_bundle_aot)
-    target_include_directories(numkit_bundle_aot
-        PUBLIC
-            $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/aot_include>
-            $<INSTALL_INTERFACE:include>
-        PRIVATE
-            ${CMAKE_CURRENT_BINARY_DIR}/generated
-    )
-    target_link_libraries(numkit_bundle_aot
-        PUBLIC
-            numkit
-            numkit_codegen_core
-    )
-
-    add_executable(numkit_codegen apps/numkit_codegen/main.cpp)
+    add_executable(numkit_codegen apps/numkit_codegen/main.cpp apps/common/cli_host.cpp)
     set_target_properties(numkit_codegen PROPERTIES
         ARCHIVE_OUTPUT_NAME numkit_codegen_cli
     )
+    target_include_directories(numkit_codegen PRIVATE
+        "${CMAKE_CURRENT_SOURCE_DIR}/apps/common"
+        "${CMAKE_CURRENT_BINARY_DIR}/generated"
+    )
+    target_compile_definitions(numkit_codegen PRIVATE NUMKIT_CLI_WITH_CODEGEN=1)
     target_link_libraries(numkit_codegen PRIVATE
-        numkit
-        numkit_bundle_aot
+        ${NUMKIT_DIST_MODULES}
         numkit_codegen_core
         numkit_m_codegen
         numkit_nk_codegen
     )
+    if(TARGET numkit_graphics)
+        target_link_libraries(numkit_codegen PRIVATE numkit_graphics)
+        target_compile_definitions(numkit_codegen PRIVATE NUMKIT_CLI_WITH_GRAPHICS=1)
+    endif()
     if(TARGET numkit_cli)
+        target_include_directories(numkit_cli PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/generated")
         target_link_libraries(numkit_cli PRIVATE
-            numkit_bundle_aot
             numkit_codegen_core
             numkit_m_codegen
             numkit_nk_codegen
         )
-        target_compile_definitions(numkit_cli PRIVATE NUMKIT_CLI_WITH_JIT=1)
+        target_compile_definitions(numkit_cli PRIVATE NUMKIT_CLI_WITH_JIT=1 NUMKIT_CLI_WITH_CODEGEN=1)
     endif()
 endif()
 
@@ -438,10 +388,6 @@ if(TARGET guikit::core AND NOT TARGET numkit_nk_ui)
     add_subdirectory(modules/nk_ui)
 endif()
 
-if(TARGET numkit_bundle_aot AND TARGET numkit::nk_ui AND TARGET guikit::native)
-    target_link_libraries(numkit_bundle_aot PRIVATE numkit::nk_ui)
-    target_compile_definitions(numkit_bundle_aot PRIVATE NUMKIT_BUNDLE_AOT_WITH_NK_UI=1)
-endif()
 if(TARGET numkit_cli AND TARGET numkit::nk_ui AND TARGET guikit::native)
     target_link_libraries(numkit_cli PRIVATE numkit::nk_ui)
     target_compile_definitions(numkit_cli PRIVATE NUMKIT_CLI_WITH_GUIKIT=1 NUMKIT_GUIKIT_WITH_NATIVE=1)
@@ -478,7 +424,7 @@ if(EMSCRIPTEN)
         )
         target_link_libraries(numkit_worker
             PRIVATE
-                numkit
+                ${NUMKIT_DIST_MODULES}
                 numkit_graphics
                 numkit_ide_worker
                 keel::ipc
@@ -680,8 +626,6 @@ if(COMMAND keel_enforce_guidelines)
         "numkit_m_codegen:modules/m_codegen/include"
         "numkit_nk_lang:modules/nk_lang/include"
         "numkit_nk_codegen:modules/nk_codegen/include"
-        "numkit:include"
-        "numkit_bundle_aot:aot_include"
         "numkit_graphics:modules/graphics/include"
         "numkit_ide_worker:modules/ide_worker/include"
         "numkit_codegen_core:modules/codegen/include"
@@ -699,15 +643,6 @@ if(COMMAND keel_enforce_guidelines)
         if(TARGET "${_gt_target}" AND NOT TARGET "${_gt_target}_keel_guidelines")
             set(_gt_extra_args "")
             set(_gt_excludes "c_api\\.h$" "c_api\\.cpp$" "c_api_gfx\\.cpp$")
-            if(_gt_target STREQUAL "numkit_engine")
-                set(_gt_excludes "")
-            endif()
-            if(_gt_target STREQUAL "numkit" OR _gt_target STREQUAL "numkit_bundle_aot")
-                list(APPEND _gt_extra_args STANDALONE_HEADERS ${NUMKIT_BUILD_TESTS})
-                if(MSVC)
-                    list(APPEND _gt_extra_args COMPILE_DEFINITIONS "__EXCEPTIONS=1")
-                endif()
-            endif()
             keel_enforce_guidelines("${_gt_target}"
                 SCOPE ALL
                 BAN_STL ON
@@ -723,6 +658,38 @@ if(COMMAND keel_enforce_guidelines)
             )
         endif()
     endforeach()
+    if(TARGET numkit_cli AND NOT TARGET numkit_cli_keel_guidelines)
+        keel_enforce_guidelines(numkit_cli
+            SCOPE ALL
+            BAN_STL ON
+            BAN_RAW_INTS ALL
+            BAN_RAW_FLOATS ALL
+            BAN_ARITHMETIC_STATIC_CAST ALL
+            BAN_VOID_CAST ALL
+            ALLOW_STDEXCEPT OFF
+            ALLOW_STDEXCEPT_IN_HEADERS OFF
+            SCAN_DIRS "${CMAKE_CURRENT_SOURCE_DIR}/apps/common" "${CMAKE_CURRENT_SOURCE_DIR}/apps/numkit"
+            ALLOWED_ANGLE_PREFIXES "numkit/" "stem/" "guikit/"
+            EXCLUDE_FILES "\\.rc$"
+            WARNINGS OFF
+        )
+    endif()
+    if(TARGET numkit_codegen AND NOT TARGET numkit_codegen_keel_guidelines)
+        keel_enforce_guidelines(numkit_codegen
+            SCOPE ALL
+            BAN_STL ON
+            BAN_RAW_INTS ALL
+            BAN_RAW_FLOATS ALL
+            BAN_ARITHMETIC_STATIC_CAST ALL
+            BAN_VOID_CAST ALL
+            ALLOW_STDEXCEPT OFF
+            ALLOW_STDEXCEPT_IN_HEADERS OFF
+            SCAN_DIRS "${CMAKE_CURRENT_SOURCE_DIR}/apps/numkit_codegen"
+            ALLOWED_ANGLE_PREFIXES "numkit/" "stem/" "guikit/"
+            EXCLUDE_FILES "\\.rc$"
+            WARNINGS OFF
+        )
+    endif()
 endif()
 
 # ---------------------------------------------------------------------------
@@ -755,10 +722,19 @@ if(NUMKIT_BUILD_TESTS)
                         "${CMAKE_CURRENT_SOURCE_DIR}/modules/${tb}/src"
                         "${CMAKE_CURRENT_SOURCE_DIR}/modules/${tb}/tests"
                     )
-                    target_link_libraries(numkit_${tb}_test PRIVATE
-                        numkit
-                        GTest::gtest_main
-                    )
+                    if(tb STREQUAL "cas")
+                        target_link_libraries(numkit_${tb}_test PRIVATE
+                            numkit_engine numkit_m_lang numkit_math numkit_str numkit_io
+                            GTest::gtest_main
+                        )
+                    else()
+                        target_link_libraries(numkit_${tb}_test PRIVATE
+                            numkit_engine numkit_m_lang numkit_math numkit_linalg
+                            numkit_dsp numkit_ode numkit_optim numkit_io
+                            numkit_str numkit_time numkit_table
+                            GTest::gtest_main
+                        )
+                    endif()
                     if(TARGET numkit_${tb}_core)
                         target_link_libraries(numkit_${tb}_test PRIVATE numkit_${tb}_core)
                     else()
@@ -782,11 +758,11 @@ if(NUMKIT_BUILD_TESTS)
         endif()
     endforeach()
 
-    # Relocated domain integration tests (Eval/VM tests linking L3 numkit bundle)
+    # Relocated domain integration tests (Eval/VM tests linking explicit modules)
     if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/modules/hdf5/tests/hdf5_eval_test.cpp")
         add_executable(numkit_hdf5_eval_test modules/hdf5/tests/hdf5_eval_test.cpp)
         target_include_directories(numkit_hdf5_eval_test PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/tests/support")
-        target_link_libraries(numkit_hdf5_eval_test PRIVATE numkit GTest::gtest_main)
+        target_link_libraries(numkit_hdf5_eval_test PRIVATE ${NUMKIT_DIST_MODULES} GTest::gtest_main)
         if(MSVC)
             target_compile_options(numkit_hdf5_eval_test PRIVATE /W3 /MP /bigobj)
         endif()
@@ -796,14 +772,14 @@ if(NUMKIT_BUILD_TESTS)
     if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/modules/linalg/tests/decomposition_eval_test.cpp")
         add_executable(numkit_linalg_eval_test modules/linalg/tests/decomposition_eval_test.cpp)
         target_include_directories(numkit_linalg_eval_test PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/tests/support")
-        target_link_libraries(numkit_linalg_eval_test PRIVATE numkit GTest::gtest_main)
+        target_link_libraries(numkit_linalg_eval_test PRIVATE ${NUMKIT_DIST_MODULES} GTest::gtest_main)
         if(MSVC)
             target_compile_options(numkit_linalg_eval_test PRIVATE /W3 /MP /bigobj)
         endif()
         add_test(NAME numkit_linalg_eval_test COMMAND numkit_linalg_eval_test)
     endif()
 
-    # L3 Bundle integration & C-ABI test suites
+    # Superbuild integration & C-ABI test suites
     set(NUMKIT_BUNDLE_TEST_SOURCES
         tests/main.cpp
         tests/builtins_test.cpp
@@ -833,7 +809,7 @@ if(NUMKIT_BUILD_TESTS)
         "${CMAKE_CURRENT_SOURCE_DIR}/modules/m_lang/src"
     )
     target_compile_definitions(numkit_bundle_test PRIVATE NUMKIT_TEST_WITH_GRAPHICS=1)
-    target_link_libraries(numkit_bundle_test PRIVATE numkit GTest::gtest)
+    target_link_libraries(numkit_bundle_test PRIVATE ${NUMKIT_DIST_MODULES} GTest::gtest)
     if(TARGET numkit_graphics)
         target_link_libraries(numkit_bundle_test PRIVATE numkit_graphics)
     endif()
@@ -854,14 +830,15 @@ if(NUMKIT_BUILD_TESTS)
     add_test(NAME numkit_bundle_test COMMAND numkit_bundle_test)
 
     add_executable(numkit_bundle_cpp_api_test tests/cpp_api_test.cpp)
-    target_link_libraries(numkit_bundle_cpp_api_test PRIVATE numkit GTest::gtest_main)
+    target_include_directories(numkit_bundle_cpp_api_test PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/tests/support")
+    target_link_libraries(numkit_bundle_cpp_api_test PRIVATE ${NUMKIT_DIST_MODULES} GTest::gtest_main)
     if(MSVC)
         target_compile_options(numkit_bundle_cpp_api_test PRIVATE /W3 /MP /bigobj)
     endif()
     add_test(NAME numkit_bundle_cpp_api_test COMMAND numkit_bundle_cpp_api_test)
 
     add_executable(numkit_c_test tests/c_api/engine_c_api.cpp)
-    target_link_libraries(numkit_c_test PRIVATE numkit_c GTest::gtest_main)
+    target_link_libraries(numkit_c_test PRIVATE numkit_engine_c numkit_engine numkit_m_lang numkit_math numkit_linalg GTest::gtest_main)
     if(MSVC)
         target_compile_options(numkit_c_test PRIVATE /W3 /MP /bigobj)
     endif()
@@ -869,6 +846,7 @@ if(NUMKIT_BUILD_TESTS)
 
     if(NUMKIT_BUILD_CODEGEN AND TARGET numkit_m_codegen AND TARGET numkit_nk_codegen)
         add_executable(numkit_m_codegen_e2e_test
+            apps/common/cli_host.cpp
             modules/m_codegen/tests/wave_c3_emitter_test.cpp
             modules/m_codegen/tests/sdk_e2e/aot_test.cpp
             modules/m_codegen/tests/sdk_e2e/driver_test.cpp
@@ -879,11 +857,15 @@ if(NUMKIT_BUILD_TESTS)
             tests/nk_m_aot_interop_test.cpp
         )
         target_include_directories(numkit_m_codegen_e2e_test PRIVATE
+            "${CMAKE_CURRENT_SOURCE_DIR}/apps/common"
+            "${CMAKE_CURRENT_SOURCE_DIR}/tests/support"
             "${CMAKE_CURRENT_SOURCE_DIR}/modules/m_codegen/src"
             "${CMAKE_CURRENT_SOURCE_DIR}/modules/codegen/tests"
+            "${CMAKE_CURRENT_BINARY_DIR}/generated"
         )
         target_compile_definitions(numkit_m_codegen_e2e_test PRIVATE
             NUMKIT_TEST_CMAKE_BIN="${CMAKE_COMMAND}"
+            NUMKIT_CLI_WITH_CODEGEN=1
         )
         if(DEFINED _KEEL_GUIDELINES_CMAKE_DIR AND EXISTS "${_KEEL_GUIDELINES_CMAKE_DIR}/KeelCheckGuidelines.cmake")
             target_compile_definitions(numkit_m_codegen_e2e_test PRIVATE
@@ -893,12 +875,16 @@ if(NUMKIT_BUILD_TESTS)
                 NUMKIT_TEST_KEEL_CHECK_SCRIPT="${FETCHCONTENT_SOURCE_DIR_KEEL}/cmake/KeelCheckGuidelines.cmake")
         endif()
         target_link_libraries(numkit_m_codegen_e2e_test PRIVATE
-            numkit
-            numkit_bundle_aot
+            ${NUMKIT_DIST_MODULES}
+            numkit_codegen_core
             numkit_m_codegen
             numkit_nk_codegen
             GTest::gtest_main
         )
+        if(TARGET numkit_graphics)
+            target_link_libraries(numkit_m_codegen_e2e_test PRIVATE numkit_graphics)
+            target_compile_definitions(numkit_m_codegen_e2e_test PRIVATE NUMKIT_CLI_WITH_GRAPHICS=1)
+        endif()
         if(TARGET numkit_nk_ui AND TARGET guikit::native)
             target_link_libraries(numkit_m_codegen_e2e_test PRIVATE numkit_nk_ui)
             target_compile_definitions(numkit_m_codegen_e2e_test PRIVATE NUMKIT_CLI_WITH_GUIKIT=1 NUMKIT_GUIKIT_WITH_NATIVE=1)
@@ -918,8 +904,6 @@ endif()
 # ---------------------------------------------------------------------------
 set(_NUMKIT_INSTALL_STATIC_TARGETS "")
 foreach(_st_target
-    numkit
-    numkit_bundle_aot
     numkit_engine
     numkit_m_lang
     numkit_m_codegen
@@ -961,8 +945,15 @@ if(NUMKIT_BUNDLE_SYSTEM_RUNTIME)
     include(InstallRequiredSystemLibraries)
 endif()
 
-if(TARGET numkit_c)
-    install(TARGETS numkit_c
+if(TARGET numkit_engine_c)
+    install(TARGETS numkit_engine_c
+        RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}" COMPONENT runtime
+        LIBRARY DESTINATION "${CMAKE_INSTALL_LIBDIR}" COMPONENT runtime NAMELINK_COMPONENT sdk
+        ARCHIVE DESTINATION "${CMAKE_INSTALL_LIBDIR}" COMPONENT sdk
+    )
+endif()
+if(TARGET numkit_graphics_c)
+    install(TARGETS numkit_graphics_c
         RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}" COMPONENT runtime
         LIBRARY DESTINATION "${CMAKE_INSTALL_LIBDIR}" COMPONENT runtime NAMELINK_COMPONENT sdk
         ARCHIVE DESTINATION "${CMAKE_INSTALL_LIBDIR}" COMPONENT sdk
@@ -1009,17 +1000,6 @@ if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/LICENSE")
     )
 endif()
 
-install(DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/include/"
-    DESTINATION "${CMAKE_INSTALL_INCLUDEDIR}"
-    COMPONENT sdk
-)
-if(IS_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/aot_include")
-    install(DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/aot_include/"
-        DESTINATION "${CMAKE_INSTALL_INCLUDEDIR}"
-        COMPONENT sdk
-    )
-endif()
-
 foreach(_hdr_mod
     value
     sys
@@ -1042,6 +1022,7 @@ foreach(_hdr_mod
     nk_ui
     pkg
     graphics
+    ide
     ide_worker
     codegen
 )

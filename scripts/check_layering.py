@@ -71,7 +71,7 @@ DOMAIN_BASE_PREFIXES = {
 }
 CORE_ALLOWED_PREFIXES = {
     "value", "sys", "crypto", "math", "linalg", "ode", "optim", "dsp", "io", "hdf5",
-    "str", "time", "table", "bundle", "engine", "m_lang", "m_codegen", "nk_lang", "nk_codegen", "nk_ui", "pkg", "codegen",
+    "str", "time", "table", "engine", "m_lang", "m_codegen", "nk_lang", "nk_codegen", "nk_ui", "pkg", "codegen",
 }
 ENGINE_ALLOWED_PREFIXES = {"value", "sys", "engine"}
 CODEGEN_CORE_ALLOWED_PREFIXES = {"value", "sys", "codegen"}
@@ -84,7 +84,7 @@ NUMKIT_ENGINE_CANONICAL_SRC_DIRS = frozenset({
     "common", "engine", "debug", "reactive",
 })
 M_LANG_CANONICAL_SRC_DIRS = frozenset({
-    "common", "frontend", "compiler", "vm", "lang", "runtime",
+    "common", "frontend", "compiler", "fusion", "vm", "lang", "runtime",
 })
 NK_LANG_CANONICAL_SRC_DIRS = frozenset({
     "frontend", "compiler", "vm",
@@ -492,7 +492,7 @@ def main(argv: list[str] | None = None) -> int:
     # 1b. Value internal isolation ([value-detail-isolation], [value-vm-fast-isolation])
     rx_detail_inc = re.compile(r'^\s*#\s*include\s*[<"]numkit/value/detail/[^>"]+[>"]')
     rx_vm_fast_inc = re.compile(r'^\s*#\s*include\s*[<"]numkit/value/vm_fast\.hpp[>"]')
-    iso_roots = [ROOT / "include", ROOT / "aot_include", ROOT / "src", ROOT / "apps"]
+    iso_roots = [ROOT / "apps"]
     for mod_dir in sorted(MODULES.glob("*")):
         if mod_dir.is_dir():
             for sub in ("include", "src", "tests"):
@@ -519,7 +519,7 @@ def main(argv: list[str] | None = None) -> int:
                         "modules/m_lang/src/vm/",
                         "modules/m_lang/src/compiler/",
                         "modules/nk_lang/src/vm/",
-                        "src/fusion/",
+                        "modules/m_lang/src/fusion/",
                     )):
                         violations.append(f"{rel}:{lineno}: [value-vm-fast-isolation] forbidden include of numkit/value/vm_fast.hpp")
 
@@ -564,8 +564,7 @@ def main(argv: list[str] | None = None) -> int:
                          "include/numkit/core/standard_library.hpp",
                          "include/numkit/core/c_api.h",
                          "include/numkit/engine/standard_engine.hpp",
-                         "include/numkit/engine/standard_library.hpp",
-                         "include/numkit/engine/c_api.h"):
+                         "include/numkit/engine/standard_library.hpp"):
         if (nk_root / obsolete_hdr).exists():
             violations.append(f"modules/engine/{obsolete_hdr}: [numkit-engine-purity] bundle/retired header must not live inside modules/engine")
     if not (nk_root / "tests" / "cpp_api_test.cpp").is_file():
@@ -611,7 +610,7 @@ def main(argv: list[str] | None = None) -> int:
                 violations.append(f"modules/engine/CMakeLists.txt: [numkit-engine-purity] forbidden dependency '{forbidden_dep}'")
         for m_num in re.finditer(r"\bnumkit_([a-z0-9_]+)\b", cmake_txt):
             tok = m_num.group(1)
-            if tok not in {"value", "sys", "engine", "engine_test", "engine_keel_guidelines"}:
+            if tok not in {"value", "value_c", "sys", "engine", "engine_c", "engine_test", "engine_keel_guidelines"}:
                 violations.append(
                     f"modules/engine/CMakeLists.txt: [numkit-engine-purity] forbidden target reference 'numkit_{tok}'"
                 )
@@ -975,37 +974,30 @@ def main(argv: list[str] | None = None) -> int:
         "pkg", violations, allowed_prefixes={"value", "sys", "engine", "pkg"},
     )
 
-    for bundle_hdr in ("include/numkit/bundle/standard_library.hpp",
-                       "include/numkit/bundle/standard_engine.hpp",
-                       "include/numkit/bundle/c_api.h"):
-        if not (ROOT / bundle_hdr).is_file():
-            violations.append(f"{bundle_hdr}: [bundle-purity] missing bundle public header")
-    std_lib_cpp = ROOT / "src" / "standard_library.cpp"
-    if not std_lib_cpp.is_file():
-        violations.append(
-            "src/standard_library.cpp: [bundle-purity] missing bundle standard_library.cpp"
-        )
-    else:
-        nlines = len(std_lib_cpp.read_text(encoding="utf-8", errors="replace").splitlines())
-        if nlines > 65:
+    # 4d. Pure Superbuild Purity Gate (zero root library dirs, zero StandardEngine)
+    for forbidden_root_dir in ("include", "aot_include", "src"):
+        if (ROOT / forbidden_root_dir).exists():
             violations.append(
-                f"src/standard_library.cpp: [bundle-purity] {nlines} lines exceeds limit of 65 lines"
+                f"{forbidden_root_dir}/: [superbuild-purity] bundle root must not contain library directory '{forbidden_root_dir}/'"
             )
-
-    for f in iter_source_files(ROOT):
-        if "modules" in f.relative_to(ROOT).parts:
+    rx_forbidden_bundle = re.compile(
+        r'#\s*include\s*[<"]numkit/bundle/|\b(?:StandardEngine|StandardLibrary|makeStandardEngine|installStandardLibrary)\b'
+    )
+    for scan_sub in (MODULES, ROOT / "apps", ROOT / "tests"):
+        if not scan_sub.is_dir():
             continue
-        scanned += 1
-        rel = f.relative_to(ROOT).as_posix()
-        txt = f.read_text(encoding="utf-8", errors="replace")
-        for lineno, line in enumerate(txt.splitlines(), 1):
-            m = INCLUDE_RE.search(line)
-            if m and m.group(1) not in CORE_ALLOWED_PREFIXES:
-                violations.append(f"{rel}:{lineno}: [bundle] forbidden include <numkit/{m.group(1)}/...>")
-        nlines = len(txt.splitlines())
-        lim = 300 if f.suffix in {".hpp", ".h"} else 650
-        if nlines > lim:
-            violations.append(f"{rel}: [bundle-size-budget] {nlines} lines exceeds limit of {lim} lines")
+        for f in sorted(scan_sub.rglob("*")):
+            if not f.is_file() or f.suffix not in SRC_SUFFIXES:
+                continue
+            rel = f.relative_to(ROOT).as_posix()
+            txt = f.read_text(encoding="utf-8", errors="replace")
+            code_only = strip_comments_and_strings(txt)
+            for lineno, line in enumerate(txt.splitlines(), 1):
+                if "#include" in line and "numkit/bundle/" in line:
+                    violations.append(f"{rel}:{lineno}: [superbuild-purity] forbidden include of numkit/bundle/")
+            for lineno, line in enumerate(code_only.splitlines(), 1):
+                if rx_forbidden_bundle.search(line):
+                    violations.append(f"{rel}:{lineno}: [superbuild-purity] forbidden StandardEngine/StandardLibrary symbol")
     apps_dir = ROOT / "apps"
     if apps_dir.is_dir():
         for f in sorted(apps_dir.rglob("*")):
@@ -1317,7 +1309,7 @@ def main(argv: list[str] | None = None) -> int:
         if cm.is_file() and rx_retired_ops.search(cm.read_text(encoding="utf-8", errors="replace")):
             rel_cm = cm.relative_to(ROOT).as_posix()
             violations.append(f"{rel_cm}: [retired-ops] reference to removed numkit/ops target/repo is forbidden")
-    for root_sub in (ROOT / "include", ROOT / "aot_include", ROOT / "src", ROOT / "apps"):
+    for root_sub in (ROOT / "apps",):
         if root_sub.is_dir():
             for p in sorted(root_sub.rglob("*")):
                 if p.is_file() and p.suffix in SRC_SUFFIXES:

@@ -74,11 +74,11 @@ int main() {
     static WasmWorkerRuntime runtime{};
     g_runtime = &runtime;
 
-    keel::discard(keel::fs_create_dirs("/examples"));
+    keel::discard(keel::fs_create_dirs("/packages"));
     keel::discard(keel::fs_create_dirs("/workspace"));
-    if (keel::fs_is_dir("/examples")) {
+    if (keel::fs_is_dir("/workspace")) {
         try {
-            runtime.session.engine().setCwd("/examples");
+            runtime.session.engine().setCwd("/workspace");
         } catch (const keel::Exception&) {
         } catch (...) {
         }

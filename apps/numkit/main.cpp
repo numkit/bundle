@@ -55,11 +55,12 @@ void printUsage(keel::StringRef prog)
                 "  build <file>         compile a .m or .nk file into a native executable or .wasm\n"
                 "  codegen <file>       transpile .m or .nk to C++ (or compile/run native & wasm targets)\n\n"
                 "Package Management:\n"
-                "  pkg install <pkg...> install one or more packages (or --all, --head)\n"
+                "  pkg install <pkg...> install packages from registry, .nkpkg, URL, or --from-source\n"
+                "  pkg pack [dir]       pack a package directory into a portable .nkpkg archive\n"
                 "  pkg update [pkg...]  update installed packages to latest release/commit\n"
-                "  pkg avail            list official NumKit toolboxes and installation status\n"
-                "  pkg list             list installed packages and their versions\n"
-                "  pkg build [dir]      build a module in the specified directory\n"
+                "  pkg avail            list available packages for the active platform\n"
+                "  pkg list [--all]     list installed packages and their versions\n"
+                "  pkg build [dir]      build a C++ module in the specified directory\n"
                 "  pkg remove <pkg...>  remove one or more installed packages\n\n"
                 "If no script or --eval is provided, starts an interactive REPL.\n",
                 prog, prog, prog, prog);
@@ -89,22 +90,23 @@ void printPkgUsage(keel::StringRef prog)
 {
     keel::print("Usage: {} pkg <command> [arguments]\n\n"
                 "Commands:\n"
-                "  install <pkg...> [--all] [--head]\n"
-                "                     install one or more packages (e.g. signal, signal@v1.0.0, user/repo, --all)\n"
+                "  install <target...> [--all] [--head] [--from-source]\n"
+                "                     install from registry, local .nkpkg, URL, or C++ source\n"
+                "  pack [dir] [-o <out.nkpkg>] [--platform <tag>]\n"
+                "                     pack a package directory into a verified .nkpkg archive\n"
                 "  update [pkg...] [--head]\n"
                 "                     update installed packages (all installed if none specified)\n"
-                "  avail              list all official NumKit toolboxes and their installation status\n"
-                "  list               list installed packages, versions, and library paths\n"
-                "  build [dir]        build a module from source in the specified directory (default: .)\n"
+                "  avail              list available packages and installation status\n"
+                "  list [--all]       list installed packages, versions, platforms, and paths\n"
+                "  build [dir]        build a C++ module from source in dir (default: .)\n"
                 "  remove <pkg...>    remove one or more installed packages\n"
                 "  help               show this help message\n\n"
                 "Examples:\n"
                 "  {} pkg avail\n"
-                "  {} pkg install signal wavelet\n"
-                "  {} pkg install --all\n"
-                "  {} pkg install signal@v1.0.0\n"
-                "  {} pkg update\n",
-                prog, prog, prog, prog, prog, prog);
+                "  {} pkg pack ./my_pkg -o my_pkg-1.0.0-any.nkpkg\n"
+                "  {} pkg install ./my_pkg-1.0.0-any.nkpkg\n"
+                "  {} pkg install signal wavelet\n",
+                prog, prog, prog, prog, prog);
 }
 
 keel::i32 runPkgCommand(keel::i32 argc, char **argv)
@@ -119,6 +121,7 @@ keel::i32 runPkgCommand(keel::i32 argc, char **argv)
     if (subcmd == "install") {
         bool installAll = false;
         bool forceHead = false;
+        bool forceSource = false;
         keel::Array<keel::String> targets;
         for (keel::i32 i = 3; i < argc; ++i) {
             keel::StringRef arg = argv[i];
@@ -126,6 +129,8 @@ keel::i32 runPkgCommand(keel::i32 argc, char **argv)
                 installAll = true;
             } else if (arg == "--head") {
                 forceHead = true;
+            } else if (arg == "--from-source") {
+                forceSource = true;
             } else {
                 targets.push_back(keel::String::from(arg));
             }
@@ -135,7 +140,30 @@ keel::i32 runPkgCommand(keel::i32 argc, char **argv)
                          "Example: {} pkg install signal\n", argv[0]);
             return 1;
         }
-        return pm.installMany(targets, installAll, /*verbose=*/true, forceHead);
+        return pm.installMany(targets, installAll, /*verbose=*/true, forceHead, forceSource);
+    } else if (subcmd == "pack") {
+        keel::StringRef srcDir = ".";
+        keel::StringRef outPath{};
+        keel::StringRef platOverride{};
+        bool sawDir = false;
+        for (keel::i32 i = 3; i < argc; ++i) {
+            keel::StringRef arg = argv[i];
+            if ((arg == "-o" || arg == "--output") && i + 1 < argc) {
+                outPath = argv[++i];
+            } else if (arg == "--platform" && i + 1 < argc) {
+                platOverride = argv[++i];
+            } else if (!sawDir && !arg.starts_with("-")) {
+                srcDir = arg;
+                sawDir = true;
+            }
+        }
+        auto packed = pm.pack(srcDir, outPath, platOverride);
+        if (packed.is_err()) {
+            keel::eprint("Error packing '{}': {}\n", srcDir, keel::error_message(packed.error()));
+            return 1;
+        }
+        keel::print("Packed: {}\n", packed.value());
+        return 0;
     } else if (subcmd == "update" || subcmd == "upgrade") {
         bool forceHead = false;
         keel::Array<keel::String> names;
@@ -153,7 +181,12 @@ keel::i32 runPkgCommand(keel::i32 argc, char **argv)
     } else if (subcmd == "avail" || subcmd == "available" || subcmd == "catalog" || subcmd == "search") {
         return pm.avail();
     } else if (subcmd == "list" || subcmd == "status") {
-        return pm.list();
+        bool includeAll = false;
+        for (keel::i32 i = 3; i < argc; ++i) {
+            keel::StringRef arg = argv[i];
+            if (arg == "--all" || arg == "-a") includeAll = true;
+        }
+        return pm.list(includeAll);
     } else if (subcmd == "build") {
         keel::StringRef dir = (argc >= 4) ? keel::StringRef(argv[3]) : keel::StringRef(".");
         return pm.build(dir);

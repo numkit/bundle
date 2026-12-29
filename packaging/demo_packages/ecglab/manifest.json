@@ -1,0 +1,11 @@
+{
+  "formatVersion": 1,
+  "name": "ecglab",
+  "version": "1.0.0",
+  "description": "Biomedical ECG Signal Synthesis, R-Peak Detection & HRV Analysis Toolkit",
+  "author": "NumKit Contributors",
+  "license": "0BSD",
+  "platform": "any",
+  "kind": "package",
+  "exports": ["ecg_synthetic", "ecg_detect_peaks", "ecg_hrv_summary"]
+}

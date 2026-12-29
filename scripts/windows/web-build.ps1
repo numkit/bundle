@@ -128,15 +128,17 @@ if ($NeedBuild) {
         $CacheLines = Get-Content $CacheFile -ErrorAction SilentlyContinue
         $CachedType = ($CacheLines | Where-Object { $_ -like "CMAKE_BUILD_TYPE:STRING=*" } | Select-Object -First 1)
         $CachedTbx  = ($CacheLines | Where-Object { $_ -like "NUMKIT_TOOLBOXES:STRING=*" } | Select-Object -First 1)
+        $CachedSimd = ($CacheLines | Where-Object { $_ -like "NUMKIT_WITH_SIMD:BOOL=*" } | Select-Object -First 1)
         if ($CachedType -and $CachedType -ne "CMAKE_BUILD_TYPE:STRING=$BuildType") { $NeedConfigure = $true }
         if ($CachedTbx  -and $CachedTbx  -ne "NUMKIT_TOOLBOXES:STRING=$Toolboxes") { $NeedConfigure = $true }
+        if ($CachedSimd -and $CachedSimd -ne "NUMKIT_WITH_SIMD:BOOL=ON") { $NeedConfigure = $true }
     }
     if ($NeedConfigure) {
-        Write-Host "[WASM] Configuring CMake ($BuildType, targets=numkit_ide numkit_worker) ..." -ForegroundColor Cyan
+        Write-Host "[WASM] Configuring CMake ($BuildType, SIMD=ON, targets=numkit_ide numkit_worker) ..." -ForegroundColor Cyan
         & emcmake cmake -G Ninja -S $RepoRoot -B $BuildDir `
             "-DCMAKE_BUILD_TYPE=$BuildType" `
             "-DCMAKE_CXX_SCAN_FOR_MODULES=OFF" `
-            "-DNUMKIT_WITH_SIMD=OFF" `
+            "-DNUMKIT_WITH_SIMD=ON" `
             "-DNUMKIT_WITH_THREADS=OFF" `
             "-DNUMKIT_TOOLBOXES=$Toolboxes" `
             "-DNUMKIT_BUILD_CLI=OFF" `
@@ -152,7 +154,6 @@ if ($NeedBuild) {
 
     New-Item -ItemType Directory -Force -Path $OutDir | Out-Null
 
-    Copy-Item (Join-Path $BuildDir "numkit_ide.html") (Join-Path $OutDir "index.html") -Force
     foreach ($artifact in @("numkit_ide.js", "numkit_ide.wasm", "numkit_ide.data", "numkit_worker.js", "numkit_worker.wasm", "numkit_worker.data")) {
         $src = Join-Path $BuildDir $artifact
         if (Test-Path $src) {
@@ -160,10 +161,59 @@ if ($NeedBuild) {
         }
     }
 
+    $BuildPackagesDir = Join-Path $BuildDir "web_packages"
+    if (Test-Path $BuildPackagesDir) {
+        $DstPackagesDir = Join-Path $OutDir "packages"
+        if (Test-Path $DstPackagesDir) { Remove-Item -Recurse -Force $DstPackagesDir }
+        Copy-Item -Recurse -Force $BuildPackagesDir $DstPackagesDir
+    }
+
+    $GitRev = "nogit"
+    try {
+        $gitOut = (& git -C $RepoRoot rev-parse --short=8 HEAD 2>$null)
+        if ($LASTEXITCODE -eq 0 -and $gitOut) { $GitRev = $gitOut.Trim() }
+    } catch {}
+    $IdeHash = (Get-FileHash -Algorithm SHA256 (Join-Path $OutDir "numkit_ide.wasm")).Hash.Substring(0, 8).ToLowerInvariant()
+    $WorkerPath = Join-Path $OutDir "numkit_worker.wasm"
+    $WorkerHash = if (Test-Path $WorkerPath) {
+        (Get-FileHash -Algorithm SHA256 $WorkerPath).Hash.Substring(0, 8).ToLowerInvariant()
+    } else {
+        "standalone"
+    }
+    $BuildId = "$GitRev-$IdeHash$WorkerHash"
+
+    $IdeWebDir = Join-Path $RepoRoot "modules\ide\web"
+    if (-not (Test-Path $IdeWebDir)) {
+        $IdeWebDir = Join-Path $RepoRoot "..\ide\web"
+    }
+
+    $RawIndex = [System.IO.File]::ReadAllText((Join-Path $BuildDir "numkit_ide.html"), [System.Text.Encoding]::UTF8)
+    $PatchedIndex = $RawIndex.Replace("__NUMKIT_BUILD_ID__", $BuildId)
+    [System.IO.File]::WriteAllText((Join-Path $OutDir "index.html"), $PatchedIndex, (New-Object System.Text.UTF8Encoding($false)))
+
+    $SwSrc = Join-Path $IdeWebDir "sw.js"
+    if (Test-Path $SwSrc) {
+        $RawSw = [System.IO.File]::ReadAllText($SwSrc, [System.Text.Encoding]::UTF8)
+        $PatchedSw = $RawSw.Replace("__NUMKIT_BUILD_ID__", $BuildId)
+        [System.IO.File]::WriteAllText((Join-Path $OutDir "sw.js"), $PatchedSw, (New-Object System.Text.UTF8Encoding($false)))
+    }
+
+    $ManifestSrc = Join-Path $IdeWebDir "manifest.webmanifest"
+    if (Test-Path $ManifestSrc) {
+        Copy-Item $ManifestSrc (Join-Path $OutDir "manifest.webmanifest") -Force
+    }
+
+    $IconsSrc = Join-Path $IdeWebDir "icons"
+    if (Test-Path $IconsSrc) {
+        $IconsDst = Join-Path $OutDir "icons"
+        New-Item -ItemType Directory -Force -Path $IconsDst | Out-Null
+        Copy-Item (Join-Path $IconsSrc "*.png") $IconsDst -Force
+    }
+
     Set-Content -Path (Join-Path $OutDir ".nojekyll") -Value "" -NoNewline
 
     Write-Host ""
-    Write-Host "[WASM] WebAssembly bundle ready in: $OutDir" -ForegroundColor Green
+    Write-Host "[WASM] WebAssembly PWA bundle ready in: $OutDir (BUILD_ID=$BuildId)" -ForegroundColor Green
     Get-ChildItem $OutDir | Select-Object Name, @{Name="SizeKB";Expression={[math]::Round($_.Length / 1KB, 1)}} | Format-Table -AutoSize
 } else {
     Write-Host "[WASM] Using existing WebAssembly bundle in: $OutDir" -ForegroundColor Green

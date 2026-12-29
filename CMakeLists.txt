@@ -11,6 +11,10 @@ if(EMSCRIPTEN)
     add_link_options(-fwasm-exceptions -msimd128 "$<$<CONFIG:Release>:-flto>")
 else()
     set(CMAKE_POSITION_INDEPENDENT_CODE ON)
+    if(UNIX)
+        # Keep Linux/macOS binaries hermetic (pure 0BSD keel::net TLS 1.3, zero libcurl.so dependency).
+        set(KEEL_HTTP_USE_KEEL_NET ON CACHE BOOL "" FORCE)
+    endif()
 endif()
 
 # Hermetic superbuild guard: never let find_package() inside subprojects pull
@@ -387,22 +391,42 @@ if(TARGET numkit_cli AND TARGET numkit::nk_ui AND TARGET guikit::native)
 endif()
 
 # ---------------------------------------------------------------------------
-# 2d. WebAssembly Dedicated Web Worker Engine (numkit_worker) & /examples VFS
+# 2d. WebAssembly Dedicated Web Worker Engine (numkit_worker) & Starter VFS
 # ---------------------------------------------------------------------------
+add_executable(numkit_pack apps/numkit_pack/main.cpp)
+target_link_libraries(numkit_pack PRIVATE
+    keel::keel
+    keel::compress
+    keel::crypto
+    keel::json
+)
 if(EMSCRIPTEN)
-    set(_NK_WASM_EXAMPLES_DIR "${CMAKE_CURRENT_BINARY_DIR}/wasm_examples")
-    file(REMOVE_RECURSE "${_NK_WASM_EXAMPLES_DIR}")
-    file(GLOB _NK_EXAMPLE_SCRIPTS "${CMAKE_CURRENT_SOURCE_DIR}/examples/*.m")
-    set(_NK_HAS_WASM_EXAMPLES FALSE)
-    foreach(_ex_file IN LISTS _NK_EXAMPLE_SCRIPTS)
-        get_filename_component(_ex_name "${_ex_file}" NAME)
-        if(NOT _ex_name STREQUAL "inspect_nde_file.m")
-            file(MAKE_DIRECTORY "${_NK_WASM_EXAMPLES_DIR}")
-            file(COPY "${_ex_file}" DESTINATION "${_NK_WASM_EXAMPLES_DIR}")
-            set(_NK_HAS_WASM_EXAMPLES TRUE)
-        endif()
-    endforeach()
-    file(TO_CMAKE_PATH "${_NK_WASM_EXAMPLES_DIR}" _NK_WASM_EXAMPLES_DIR)
+    set_target_properties(numkit_pack PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}"
+        SUFFIX ".js"
+    )
+    target_link_options(numkit_pack PRIVATE
+        "-O2"
+        "$<$<CONFIG:Release>:-flto>"
+        "-Wl,-u,__get_tp"
+        "-Wl,-u,emscripten_futex_wake"
+        "-sENVIRONMENT=node"
+        "-sNODERAWFS=1"
+        "-sALLOW_MEMORY_GROWTH=1"
+    )
+endif()
+
+if(EMSCRIPTEN)
+    set(_NK_WASM_STARTER_DIR "${CMAKE_CURRENT_BINARY_DIR}/wasm_starter")
+    file(REMOVE_RECURSE "${_NK_WASM_STARTER_DIR}")
+    set(_NK_HAS_WASM_STARTER FALSE)
+    if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/packaging/starter/welcome.m")
+        file(MAKE_DIRECTORY "${_NK_WASM_STARTER_DIR}")
+        file(COPY "${CMAKE_CURRENT_SOURCE_DIR}/packaging/starter/welcome.m"
+             DESTINATION "${_NK_WASM_STARTER_DIR}")
+        set(_NK_HAS_WASM_STARTER TRUE)
+    endif()
+    file(TO_CMAKE_PATH "${_NK_WASM_STARTER_DIR}" _NK_WASM_STARTER_DIR)
 
     if(TARGET numkit_ide_worker)
         file(TO_CMAKE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/apps/numkit_worker/worker_pre.js" _NK_WORKER_PRE_JS)
@@ -424,6 +448,8 @@ if(EMSCRIPTEN)
             "$<$<CONFIG:Release>:-flto>"
             "$<$<CONFIG:Release>:-Wl,--strip-all>"
             "-sASSERTIONS=0"
+            "-sFETCH=1"
+            "-sFETCH_SUPPORT_INDEXEDDB=0"
             # Emscripten 7.0.1 LTO can materialize fputc.o inside libc.a after archive scan.
             "-Wl,-u,__get_tp"
             "-Wl,-u,emscripten_futex_wake"
@@ -440,10 +466,32 @@ if(EMSCRIPTEN)
         set_property(TARGET numkit_worker APPEND PROPERTY LINK_DEPENDS "${_NK_WORKER_PRE_JS}")
     endif()
 
-    if(TARGET numkit_ide AND _NK_HAS_WASM_EXAMPLES)
+    if(TARGET numkit_ide AND _NK_HAS_WASM_STARTER)
         target_link_options(numkit_ide PRIVATE
-            "--embed-file" "${_NK_WASM_EXAMPLES_DIR}@/.builtin_examples"
+            "--embed-file" "${_NK_WASM_STARTER_DIR}@/.builtin_workspace"
         )
+    endif()
+
+    set(_NK_NODE_RUNNER ${CMAKE_CROSSCOMPILING_EMULATOR})
+    if(NOT _NK_NODE_RUNNER)
+        find_program(_NK_NODE_RUNNER NAMES node node.exe HINTS "$ENV{EMSDK_NODE}")
+    endif()
+    if(_NK_NODE_RUNNER)
+        set(_NK_WEB_PACKAGES_STAMP "${CMAKE_BINARY_DIR}/web_packages/registry.json")
+        add_custom_command(
+            OUTPUT "${_NK_WEB_PACKAGES_STAMP}"
+            COMMAND ${_NK_NODE_RUNNER} "${CMAKE_BINARY_DIR}/numkit_pack.js"
+                --repo-root "${CMAKE_CURRENT_SOURCE_DIR}"
+                --out-dir "${CMAKE_BINARY_DIR}/web_packages"
+                --platform "wasm32"
+            DEPENDS numkit_pack "${CMAKE_CURRENT_SOURCE_DIR}/packaging/starter/welcome.m"
+            COMMENT "Packing lazy .nkpkg archives and registry.json for WebAssembly"
+            VERBATIM
+        )
+        add_custom_target(numkit_web_packages ALL DEPENDS "${_NK_WEB_PACKAGES_STAMP}")
+        if(TARGET numkit_ide)
+            add_dependencies(numkit_ide numkit_web_packages)
+        endif()
     endif()
 endif()
 
@@ -582,10 +630,43 @@ if(EMSCRIPTEN)
 endif()
 
 if(STAGE_COMMANDS)
+    if(WIN32)
+        if(CMAKE_SYSTEM_PROCESSOR MATCHES "ARM64|aarch64")
+            set(_NK_STAGE_PLATFORM "windows-arm64")
+        else()
+            set(_NK_STAGE_PLATFORM "windows-x64")
+        endif()
+    elseif(APPLE)
+        if(CMAKE_SYSTEM_PROCESSOR MATCHES "arm64|aarch64")
+            set(_NK_STAGE_PLATFORM "macos-arm64")
+        else()
+            set(_NK_STAGE_PLATFORM "macos-x64")
+        endif()
+    else()
+        if(CMAKE_SYSTEM_PROCESSOR MATCHES "arm64|aarch64")
+            set(_NK_STAGE_PLATFORM "linux-arm64")
+        elseif(CMAKE_SYSTEM_PROCESSOR MATCHES "riscv64")
+            set(_NK_STAGE_PLATFORM "linux-riscv64")
+        elseif(CMAKE_SYSTEM_PROCESSOR MATCHES "loongarch64")
+            set(_NK_STAGE_PLATFORM "linux-loongarch64")
+        else()
+            set(_NK_STAGE_PLATFORM "linux-x64")
+        endif()
+    endif()
+    if(TARGET numkit_pack AND TARGET numkit_cli)
+        list(APPEND STAGE_DEPENDS numkit_pack)
+        list(APPEND STAGE_COMMANDS
+            COMMAND "$<TARGET_FILE:numkit_pack>"
+                --repo-root "${CMAKE_CURRENT_SOURCE_DIR}"
+                --out-dir "$<TARGET_FILE_DIR:numkit_cli>/packages"
+                --bin-modules-dir "$<TARGET_FILE_DIR:numkit_cli>/modules"
+                --platform "${_NK_STAGE_PLATFORM}"
+        )
+    endif()
     add_custom_target(numkit_stage_plugins ALL
         ${STAGE_COMMANDS}
         DEPENDS ${STAGE_DEPENDS}
-        COMMENT "Staging all NumKit plugin libraries and manifests into <exe_dir>/modules/*"
+        COMMENT "Staging NumKit plugin libraries, manifests, and .nkpkg packages"
     )
 endif()
 
@@ -1068,3 +1149,11 @@ foreach(tb IN LISTS NUMKIT_TOOLBOXES)
         endif()
     endif()
 endforeach()
+
+if(TARGET numkit_cli AND NOT EMSCRIPTEN)
+    install(DIRECTORY "$<TARGET_FILE_DIR:numkit_cli>/packages/"
+        DESTINATION "${CMAKE_INSTALL_DATADIR}/numkit/packages"
+        COMPONENT runtime
+        OPTIONAL
+    )
+endif()

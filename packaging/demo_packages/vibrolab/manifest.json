@@ -1,0 +1,11 @@
+{
+  "formatVersion": 1,
+  "name": "vibrolab",
+  "version": "1.0.0",
+  "description": "Rotating Machinery Vibration Diagnostics & Bearing Fault Frequency Toolkit",
+  "author": "NumKit Contributors",
+  "license": "0BSD",
+  "platform": "any",
+  "kind": "package",
+  "exports": ["vib_bearing_freqs", "vib_time_indicators"]
+}

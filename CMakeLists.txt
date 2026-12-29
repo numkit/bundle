@@ -164,7 +164,11 @@ endforeach()
 foreach(_gk_pair
     "GUIKIT:guikit"
     "GUIKIT_PLOT:plot"
+    "GUIKIT_SIGNAL:signal"
     "GUIKIT_TEXT:text"
+    "GUIKIT_GL:gl"
+    "GUIKIT_SW:sw"
+    "GUIKIT_SDL:sdl"
     "GUIKIT_NATIVE:native"
 )
     string(REPLACE ":" ";" _gk_parts "${_gk_pair}")
@@ -616,7 +620,7 @@ if(EMSCRIPTEN)
     endfunction()
     _numkit_finalize_emscripten_tree("${CMAKE_CURRENT_SOURCE_DIR}")
 
-    foreach(_noeh_tgt guikit_core guikit_text guikit_plot guikit_native)
+    foreach(_noeh_tgt guikit_core guikit_text guikit_plot guikit_signal guikit_native)
         if(TARGET "${_noeh_tgt}")
             target_compile_options("${_noeh_tgt}" PRIVATE -fno-exceptions)
         endif()

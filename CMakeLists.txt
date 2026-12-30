@@ -99,6 +99,7 @@ foreach(_keel_pair
     "KEEL_FONT:font"
     "KEEL_FTP:ftp"
     "KEEL_HDF5:hdf5"
+    "KEEL_HWINFO:hwinfo"
     "KEEL_IMAGEFILE:imagefile"
     "KEEL_LINALG:linalg"
     "KEEL_MATFILE:matfile"
@@ -170,6 +171,7 @@ foreach(_gk_pair
     "GUIKIT_SW:sw"
     "GUIKIT_SDL:sdl"
     "GUIKIT_NATIVE:native"
+    "GUIKIT_WEBVIEW:webview"
 )
     string(REPLACE ":" ";" _gk_parts "${_gk_pair}")
     list(GET _gk_parts 0 _gk_var)
@@ -203,7 +205,7 @@ if(NOT TARGET keel::keel AND NOT DEFINED FETCHCONTENT_SOURCE_DIR_KEEL)
     FetchContent_Declare(
         keel
         GIT_REPOSITORY https://github.com/keelcpp/keel.git
-        GIT_TAG        19b733d1cd3353813be18d1e2e939bca2d0250e6
+        GIT_TAG        9a80ccd58a325f34098f501b5f8a45ed5cf779ee
     )
 endif()
 
@@ -225,6 +227,7 @@ add_subdirectory(modules/linalg)
 add_subdirectory(modules/ode)
 add_subdirectory(modules/optim)
 add_subdirectory(modules/dsp)
+add_subdirectory(modules/os)
 add_subdirectory(modules/io)
 add_subdirectory(modules/hdf5)
 add_subdirectory(modules/str)
@@ -278,6 +281,7 @@ set(NUMKIT_DIST_MODULES
     numkit_ode
     numkit_optim
     numkit_dsp
+    numkit_os
     numkit_io
     numkit_hdf5
     numkit_pkg
@@ -409,6 +413,10 @@ if(TARGET numkit_cli AND TARGET guikit::plot AND TARGET numkit_ide_worker AND TA
     target_link_libraries(numkit_cli PRIVATE guikit::plot)
     if(TARGET guikit::text)
         target_link_libraries(numkit_cli PRIVATE guikit::text)
+    endif()
+    if(TARGET guikit::webview AND NOT EMSCRIPTEN)
+        target_link_libraries(numkit_cli PRIVATE guikit::webview)
+        target_compile_definitions(numkit_cli PRIVATE NUMKIT_CLI_WITH_WEBVIEW=1)
     endif()
     target_include_directories(numkit_cli PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/modules/ide/include")
     target_compile_definitions(numkit_cli PRIVATE NUMKIT_CLI_WITH_PLOT_EXPORTER=1)
@@ -963,6 +971,7 @@ foreach(_st_target
     numkit_ode
     numkit_optim
     numkit_dsp
+    numkit_os
     numkit_io
     numkit_hdf5
     numkit_str

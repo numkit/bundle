@@ -253,8 +253,14 @@ void maybeAttachCliJit(Engine &engine)
         return;
     numkit::m_codegen::jit::JitOptions opts;
     opts.sdkProfile = numkit::cli_host::cliSdkHostProfile();
-    if (jitEnv == "eager" || jitEnv == "1")
-        opts.hotThreshold = 1;
+    if (jitEnv == "eager" || jitEnv == "1") {
+        opts.hotThreshold = 1u;
+    } else if (jitEnv == "sync") {
+        opts.hotThreshold = 2u;
+    } else {
+        opts.hotThreshold = 8u;
+        opts.asyncCompile = true;
+    }
     numkit::m_codegen::jit::JitSession session(keel::move(opts));
     session.attachToEngine(engine);
 #else

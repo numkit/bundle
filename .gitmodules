@@ -127,3 +127,7 @@
 [submodule "modules/nk_codegen"]
 	path = modules/nk_codegen
 	url = ../nk_codegen.git
+[submodule "modules/os"]
+	path = modules/os
+	url = ../os.git
+	branch = main

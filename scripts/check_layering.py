@@ -63,14 +63,15 @@ DOMAIN_BASE_PREFIXES = {
     "ode": {"value", "sys", "ode"},
     "optim": {"value", "sys", "optim"},
     "dsp": {"value", "sys", "dsp"},
-    "io": {"value", "sys", "io"},
+    "os": {"value", "sys", "os"},
+    "io": {"value", "sys", "os", "io"},
     "hdf5": {"value", "sys", "hdf5"},
     "str": {"value", "sys", "str"},
     "time": {"value", "sys", "time"},
     "table": {"value", "sys", "table"},
 }
 CORE_ALLOWED_PREFIXES = {
-    "value", "sys", "crypto", "math", "linalg", "ode", "optim", "dsp", "io", "hdf5",
+    "value", "sys", "crypto", "math", "linalg", "ode", "optim", "dsp", "os", "io", "hdf5",
     "str", "time", "table", "engine", "m_lang", "m_codegen", "nk_lang", "nk_codegen", "nk_ui", "pkg", "codegen",
 }
 ENGINE_ALLOWED_PREFIXES = {"value", "sys", "engine"}
@@ -100,7 +101,7 @@ RX_ENGINE_FORBIDDEN_KEEL = re.compile(
 RX_IO_FORBIDDEN_KEEL = re.compile(r'#\s*include\s*<keel/(?:hdf5|crypto)\b')
 SYS_ALLOWED_PUBLIC_HEADERS = frozenset({
     "aot_module.hpp", "bind.hpp", "env.hpp", "fs_context.hpp", "host_hooks.hpp", "lite_context.hpp",
-    "plugin.hpp", "process.hpp", "rng_context.hpp", "toolchain.hpp", "vfs.hpp",
+    "plugin.hpp", "process.hpp", "rng_context.hpp", "system_provider.hpp", "toolchain.hpp", "vfs.hpp",
 })
 RX_SYS_FORBIDDEN_KEEL = re.compile(
     r'#\s*include\s*<keel/(?:vmath|compress|crypto|linalg|hdf5|matfile|csv|xls|http|json)\b'
@@ -108,10 +109,11 @@ RX_SYS_FORBIDDEN_KEEL = re.compile(
 RX_IO_RAW_CODEC = re.compile(r'\b(?:parseXlsBiff8Grid|parseXlsxGrid|buildXlsxBytes|parseCsvGrid)\b')
 RX_STL_REGEX_INCLUDE = re.compile(r'#\s*include\s*<\s*regex\s*>')
 GRAPHICS_ALLOWED_PREFIXES = CORE_ALLOWED_PREFIXES | {"graphics"}
-IDE_WORKER_ALLOWED_PREFIXES = GRAPHICS_ALLOWED_PREFIXES | {"ide"}
+M_UI_ALLOWED_PREFIXES = GRAPHICS_ALLOWED_PREFIXES | {"m_ui"}
+IDE_WORKER_ALLOWED_PREFIXES = M_UI_ALLOWED_PREFIXES | {"ide"}
 PLUGIN_TOOLBOXES = ("signal", "control", "stats", "wavelet", "audio", "comm", "image", "cas")
 CLEAN_FLAT_MODULES = ("audio", "cas", "comm", "control", "crypto", "dsp", "image", "linalg", "math", "ode", "optim", "signal", "stats", "wavelet")
-CLEAN_DATA_MODULES = ("hdf5", "io", "pkg", "str", "table", "time")
+CLEAN_DATA_MODULES = ("hdf5", "io", "os", "pkg", "str", "table", "time")
 AUDIT_TARGET_MODULES = CLEAN_FLAT_MODULES + CLEAN_DATA_MODULES + tuple(m for m in PLUGIN_TOOLBOXES if m not in CLEAN_FLAT_MODULES)
 RX_LEGACY_REG_OR_ARGCHECK = re.compile(r'\b[A-Za-z0-9_]+(?:_reg|_argcheck)\b')
 RX_RAW_STEP2 = re.compile(r'\+=\s*2u?\b')
@@ -144,6 +146,7 @@ CPP_LINE_BUDGETS = {
     "ode": 600,
     "optim": 260,
     "dsp": 400,
+    "os": 500,
     "io": 700,
     "hdf5": 700,
     "str": 600,
@@ -166,6 +169,7 @@ CPP_LINE_BUDGETS = {
     "nk_codegen": 700,
     "nk_ui": 700,
     "graphics": 860,
+    "m_ui": 700,
     "ide_worker": 1050,
 }
 
@@ -184,6 +188,7 @@ PUBLIC_HPP_LINE_BUDGETS = {
     "ode": 600,
     "optim": 260,
     "dsp": 300,
+    "os": 350,
     "io": 350,
     "hdf5": 250,
     "str": 300,
@@ -206,6 +211,7 @@ PUBLIC_HPP_LINE_BUDGETS = {
     "nk_codegen": 300,
     "nk_ui": 300,
     "graphics": 190,
+    "m_ui": 190,
     "ide_worker": 190,
 }
 SRC_HPP_LINE_BUDGETS = {
@@ -216,6 +222,7 @@ SRC_HPP_LINE_BUDGETS = {
     "ode": 600,
     "optim": 260,
     "dsp": 300,
+    "os": 250,
     "io": 250,
     "hdf5": 600,
     "str": 250,
@@ -238,6 +245,7 @@ SRC_HPP_LINE_BUDGETS = {
     "nk_codegen": 300,
     "nk_ui": 300,
     "graphics": 300,
+    "m_ui": 300,
     "ide_worker": 300,
 }
 
@@ -969,9 +977,9 @@ def main(argv: list[str] | None = None) -> int:
                         f"{f.relative_to(ROOT).as_posix()}: [engine-clean-naming] redundant 'engine_' prefix forbidden (except engine_impl.hpp)"
                     )
 
-    # Domain flat-layout & hygiene gates (crypto, io, hdf5, str, time, table, pkg)
-    for mod_name in ("crypto", "io", "hdf5", "str", "time", "table"):
-        _check_flat_domain_hygiene(mod_name, violations, forbid_stl_regex=(mod_name == "str"))
+    # Domain flat-layout & hygiene gates (crypto, io, os, hdf5, str, time, table, pkg)
+    for mod_name in ("crypto", "io", "os", "hdf5", "str", "time", "table"):
+        _check_flat_domain_hygiene(mod_name, violations, forbid_stl_regex=(mod_name in {"str", "os"}))
     scanned += _check_flat_domain_hygiene(
         "pkg", violations, allowed_prefixes={"value", "sys", "engine", "pkg"},
     )
@@ -1152,6 +1160,29 @@ def main(argv: list[str] | None = None) -> int:
             violations.append(
                 f"{rel}:{lineno}: [graphics-clean] elementwise '{m_ea.group(0).strip()}' forbidden — use toScalar()/viewDouble()/copyAsDouble()"
             )
+
+    # 4b2. m_ui (L3) — NEVER ide or plugins
+    mui_root = MODULES / "m_ui"
+    if mui_root.is_dir():
+        if not (mui_root / "include" / "numkit" / "m_ui.hpp").is_file():
+            violations.append("modules/m_ui/include/numkit/m_ui.hpp: [m_ui-clean] missing public header")
+        if not (mui_root / "tests" / "cpp_api_test.cpp").is_file():
+            violations.append("modules/m_ui/tests/cpp_api_test.cpp: [m_ui-clean] missing direct C++ API test")
+        for f in iter_source_files(mui_root):
+            scanned += 1
+            rel = f.relative_to(ROOT).as_posix()
+            txt = f.read_text(encoding="utf-8", errors="replace")
+            for lineno, line in enumerate(txt.splitlines(), 1):
+                m = INCLUDE_RE.search(line)
+                if m and m.group(1) not in M_UI_ALLOWED_PREFIXES:
+                    violations.append(f"{rel}:{lineno}: [m_ui] forbidden include <numkit/{m.group(1)}/...>")
+            code_only = strip_comments_and_strings(txt)
+            for m_ea in RX_ELEM_AS.finditer(code_only):
+                lineno = code_only.count("\n", 0, m_ea.start()) + 1
+                violations.append(f"{rel}:{lineno}: [m_ui-clean] elementwise '{m_ea.group(0).strip()}' forbidden")
+            for m_txt in RX_MANUAL_IS_TEXT.finditer(code_only):
+                lineno = code_only.count("\n", 0, m_txt.start()) + 1
+                violations.append(f"{rel}:{lineno}: [m_ui-clean] manual isChar/isString pair forbidden — use Value::isText()")
 
     # 4c. ide_worker (L4) — NEVER plugins
     worker_root = MODULES / "ide_worker"

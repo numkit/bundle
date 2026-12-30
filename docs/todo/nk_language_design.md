@@ -800,6 +800,7 @@ CallWithBlock  = PrimaryExpr PostfixOp* "(" CallArgs? ")" Block ;
 (* Лексема `>=` на границе закрытия `<...>` расщепляется парсером типов на `>` и `=` *)
 Type           = FnType
                | "ref" ( "<" Type ">" )?
+               | "none"
                | IDENT ( "." FieldIdent )* ( "<" TypeOrDim ( "," TypeOrDim )* ","? ">" )? ;
 FnType         = "fn" ( "(" FnTypeParams? ")" ReturnType? )? ;
 FnTypeParams   = FnTypeParam ( "," FnTypeParam )* ","? ;

@@ -17,6 +17,7 @@
 #include <numkit/nk_lang/lang.hpp>
 #include <numkit/ode.hpp>
 #include <numkit/optim.hpp>
+#include <numkit/os.hpp>
 #include <numkit/pkg.hpp>
 #include <numkit/str.hpp>
 #include <numkit/table.hpp>
@@ -32,8 +33,12 @@
 #include <guikit/plot/figure_exporter.hpp>
 #include <keel/arena.h>
 #include <keel/math.h>
+#include <keel/time.h>
 #include <numkit/ide/ide_session.hpp>
 #include <numkit/ide/wire_figure_projector.hpp>
+#endif
+#ifdef NUMKIT_CLI_WITH_WEBVIEW
+#include <guikit/webview.hpp>
 #endif
 #ifdef NUMKIT_CLI_WITH_CODEGEN
 #include "cli_sdk_aot_paths.hpp"
@@ -54,12 +59,12 @@ void configureExportAppExporter(Engine &engine)
         req.fig_node_id = figId;
         req.viewport_w_px = 1280u;
         req.viewport_h_px = 800u;
-        const ide::FigureViewResponse wire = ide::buildFigureViewResponse(eng, req);
+        ide::FigureViewResponse wire = ide::buildFigureViewResponse(eng, req);
         if (!wire.ok)
             return false;
 
         keel::Arena arena(512u * 1024u);
-        const guikit::plot::FigureSceneView sceneView = ide::wire_projector::projectWireFigure(wire, arena);
+        guikit::plot::FigureSceneView sceneView = ide::wire_projector::projectWireFigure(wire, arena);
         const keel::f64 scale = (dpi > 0) ? (keel::as<keel::f64>(dpi) / 96.0) : 1.0;
         const keel::f64 baseW = (sceneView.figWidth > 32.0) ? sceneView.figWidth : 560.0;
         const keel::f64 baseH = (sceneView.figHeight > 32.0) ? sceneView.figHeight : 420.0;
@@ -68,8 +73,143 @@ void configureExportAppExporter(Engine &engine)
 
         if (filePath.ends_with_ignore_ascii_case(".svg"))
             return guikit::plot::FigureExporter::SaveSvgToFile(sceneView, filePath, wPx, hPx);
-        if (filePath.ends_with_ignore_ascii_case(".png"))
+        if (filePath.ends_with_ignore_ascii_case(".png")) {
+#ifdef NUMKIT_CLI_WITH_WEBVIEW
+            bool hasVisibleHtml = false;
+            for (keel::usize i = 0u; i < sceneView.uiNodes.size(); ++i) {
+                if (sceneView.uiNodes[i].visible &&
+                    sceneView.uiNodes[i].kind == guikit::plot::UiWidgetKind::Html &&
+                    (!sceneView.uiNodes[i].htmlSource.empty() || !sceneView.uiNodes[i].text.empty())) {
+                    hasVisibleHtml = true;
+                    break;
+                }
+            }
+            guikit::IHtmlSurfaceProvider* prevProv = guikit::GetDefaultHtmlSurfaceProvider();
+            static keel::UniquePtr<guikit::IHtmlSurfaceProvider> s_cliHtmlProv{};
+            struct ScopedHtmlProv {
+                guikit::IHtmlSurfaceProvider* prev;
+                ~ScopedHtmlProv() noexcept { guikit::SetDefaultHtmlSurfaceProvider(prev); }
+            } restoreGuard{prevProv};
+
+            guikit::IHtmlSurfaceProvider* activeProv = prevProv;
+            if (hasVisibleHtml && (activeProv == nullptr || !activeProv->IsAvailable())) {
+                if (!s_cliHtmlProv) {
+                    s_cliHtmlProv = guikit::webview::CreateHtmlSurfaceProvider();
+                }
+                if (s_cliHtmlProv && s_cliHtmlProv->IsAvailable()) {
+                    activeProv = s_cliHtmlProv.get();
+                    guikit::SetDefaultHtmlSurfaceProvider(activeProv);
+                }
+            }
+
+            if (hasVisibleHtml && activeProv != nullptr && activeProv->IsAvailable()) {
+                // Record baseline frame generation before syncing new HTML events/state.
+                keel::Array<keel::u64> baselineGens;
+                baselineGens.resize(wire.ui_nodes.size(), 0u);
+                for (keel::usize i = 0u; i < wire.ui_nodes.size(); ++i) {
+                    const ide::WireUiNodeData& wu = wire.ui_nodes[i];
+                    if (!wu.visible || wu.kind != 25u) continue;
+                    const keel::u64 sid =
+                        (keel::as<keel::u64>(keel::as<keel::u32>(wire.fig_node_id)) << 32u) |
+                        keel::as<keel::u32>(wu.node_id);
+                    guikit::PixelRef px{};
+                    keel::u64 fgen = 0u;
+                    if (activeProv->ReadPixelsAbgr(sid, px, fgen)) {
+                        baselineGens[i] = fgen;
+                    }
+                }
+
+                // Warm-up layout pass registers exact cell dimensions and posts pending events via SyncSurface.
+                keel::Array<keel::u32> warmupPx;
+                keel::discard(guikit::plot::FigureExporter::RenderPngPixels(sceneView, wPx, hPx, warmupPx));
+                const keel::u64 startNs = keel::monotonic_ns();
+                for (keel::u32 step = 0u; step < 240u; ++step) {
+                    activeProv->Tick();
+                    bool anyDispatched = false;
+                    for (keel::usize i = 0u; i < wire.ui_nodes.size(); ++i) {
+                        const ide::WireUiNodeData& wu = wire.ui_nodes[i];
+                        if (!wu.visible || wu.kind != 25u) continue;
+                        const keel::u64 sid =
+                            (keel::as<keel::u64>(keel::as<keel::u32>(wire.fig_node_id)) << 32u) |
+                            keel::as<keel::u32>(wu.node_id);
+                        keel::Array<guikit::HtmlIncomingEvent> incoming;
+                        activeProv->DrainIncomingEvents(sid, incoming);
+                        for (keel::usize k = 0u; k < incoming.size(); ++k) {
+                            m_ui::UiInteractionEvent ev;
+                            ev.figId = wire.fig_node_id;
+                            ev.nodeId = wu.node_id;
+                            if (incoming[k].kind == guikit::HtmlIncomingEventKind::DataChanged) {
+                                ev.kind = m_ui::UiInteractionKind::HtmlDataChanged;
+                                ev.jsonVal = incoming[k].dataJson.clone();
+                            } else {
+                                ev.kind = m_ui::UiInteractionKind::HtmlEvent;
+                                ev.textVal = incoming[k].name.clone();
+                                ev.jsonVal = incoming[k].dataJson.clone();
+                            }
+                            try {
+                                m_ui::dispatchUiInteraction(eng, ev);
+                                anyDispatched = true;
+                            } catch (...) {
+                            }
+                        }
+                    }
+                    if (anyDispatched) {
+                        wire = ide::buildFigureViewResponse(eng, req);
+                        baselineGens.resize(wire.ui_nodes.size(), 0u);
+                        for (keel::usize i = 0u; i < wire.ui_nodes.size(); ++i) {
+                            const ide::WireUiNodeData& wu = wire.ui_nodes[i];
+                            if (!wu.visible || wu.kind != 25u) continue;
+                            const keel::u64 sid =
+                                (keel::as<keel::u64>(keel::as<keel::u32>(wire.fig_node_id)) << 32u) |
+                                keel::as<keel::u32>(wu.node_id);
+                            if (!wu.html_data_json.empty()) {
+                                activeProv->SetDataJson(sid, wu.html_data_json.as_ref());
+                            }
+                            for (keel::usize k = 0u; k < wu.html_events.size(); ++k) {
+                                activeProv->PostEventToHtml(
+                                    sid,
+                                    wu.html_events[k].seq,
+                                    wu.html_events[k].name.as_ref(),
+                                    wu.html_events[k].data_json.as_ref()
+                                );
+                            }
+                        }
+                        activeProv->Tick();
+                    }
+
+                    bool allCaptured = true;
+                    for (keel::usize i = 0u; i < wire.ui_nodes.size(); ++i) {
+                        const ide::WireUiNodeData& wu = wire.ui_nodes[i];
+                        if (!wu.visible || wu.kind != 25u) continue;
+                        const keel::u64 sid =
+                            (keel::as<keel::u64>(keel::as<keel::u32>(wire.fig_node_id)) << 32u) |
+                            keel::as<keel::u32>(wu.node_id);
+                        guikit::PixelRef px{};
+                        keel::u64 fgen = 0u;
+                        const keel::u64 baseGen = (i < baselineGens.size()) ? baselineGens[i] : 0u;
+                        if (!activeProv->ReadPixelsAbgr(sid, px, fgen) ||
+                            px.Empty() ||
+                            fgen == 0u ||
+                            (baseGen > 0u && fgen <= baseGen)) {
+                            allCaptured = false;
+                            break;
+                        }
+                    }
+                    const keel::u64 elapsedMs = (keel::monotonic_ns() - startNs) / 1000000ULL;
+                    if (allCaptured && !activeProv->HasPendingFrames() && elapsedMs >= 160u) {
+                        break;
+                    }
+                    if (elapsedMs >= 2400u) {
+                        break;
+                    }
+                    keel::sleep_ms(10u);
+                }
+                arena.reset();
+                sceneView = ide::wire_projector::projectWireFigure(wire, arena);
+            }
+#endif
             return guikit::plot::FigureExporter::SavePngToFile(sceneView, filePath, wPx, hPx);
+        }
         return false;
     });
 #else
@@ -90,6 +230,7 @@ void installCliDomainModules(Engine &engine)
     dsp::install(engine);
     ode::install(engine);
     optim::install(engine);
+    os::install(engine);
     pkg::install(engine);
     configureExportAppExporter(engine);
 }
@@ -182,6 +323,7 @@ codegen::SdkHostProfile cliSdkHostProfile()
         "<numkit/dsp.hpp>",
         "<numkit/ode.hpp>",
         "<numkit/optim.hpp>",
+        "<numkit/os.hpp>",
         "<numkit/io.hpp>",
         "<numkit/hdf5.hpp>",
         "<numkit/pkg.hpp>",
@@ -197,6 +339,7 @@ codegen::SdkHostProfile cliSdkHostProfile()
         "numkit::dsp::install(eng);",
         "numkit::ode::install(eng);",
         "numkit::optim::install(eng);",
+        "numkit::os::install(eng);",
         "numkit::io::install(eng);",
         "numkit::hdf5::install(eng);",
         "numkit::pkg::install(eng);",
@@ -212,6 +355,7 @@ codegen::SdkHostProfile cliSdkHostProfile()
         "NUMKIT_DSP_STATIC=1",
         "NUMKIT_ODE_STATIC=1",
         "NUMKIT_OPTIM_STATIC=1",
+        "NUMKIT_OS_STATIC=1",
         "NUMKIT_IO_STATIC=1",
         "NUMKIT_HDF5_STATIC=1",
         "NUMKIT_PKG_STATIC=1",

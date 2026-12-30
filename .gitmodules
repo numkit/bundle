@@ -117,6 +117,10 @@
 [submodule "modules/nk_ui"]
 	path = modules/nk_ui
 	url = ../nk_ui.git
+[submodule "modules/m_ui"]
+	path = modules/m_ui
+	url = ../m_ui.git
+	branch = main
 [submodule "modules/m_codegen"]
 	path = modules/m_codegen
 	url = ../m_codegen.git

@@ -307,6 +307,14 @@ if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/modules/graphics/CMakeLists.txt")
     endif()
 endif()
 
+if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/modules/m_ui/CMakeLists.txt")
+    add_subdirectory(modules/m_ui)
+    if(TARGET numkit_cli AND TARGET numkit_m_ui)
+        target_link_libraries(numkit_cli PRIVATE numkit_m_ui)
+        target_compile_definitions(numkit_cli PRIVATE NUMKIT_CLI_WITH_M_UI=1)
+    endif()
+endif()
+
 if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/modules/ide_worker/CMakeLists.txt")
     set(NUMKIT_IDE_WORKER_BUILD_TESTS ${NUMKIT_BUILD_TESTS} CACHE BOOL "" FORCE)
     add_subdirectory(modules/ide_worker)
@@ -383,6 +391,9 @@ endif()
 if(COMMAND numkit_nk_ui_enable_tests)
     numkit_nk_ui_enable_tests()
 endif()
+if(COMMAND numkit_m_ui_enable_tests)
+    numkit_m_ui_enable_tests()
+endif()
 
 if(TARGET numkit_cli AND TARGET numkit::nk_ui_aot)
     target_link_libraries(numkit_cli PRIVATE numkit::nk_ui_aot)
@@ -392,6 +403,15 @@ endif()
 if(TARGET numkit_cli AND TARGET numkit::nk_ui AND TARGET guikit::native)
     target_link_libraries(numkit_cli PRIVATE numkit::nk_ui)
     target_compile_definitions(numkit_cli PRIVATE NUMKIT_CLI_WITH_GUIKIT=1 NUMKIT_GUIKIT_WITH_NATIVE=1)
+endif()
+
+if(TARGET numkit_cli AND TARGET guikit::plot AND TARGET numkit_ide_worker AND TARGET numkit_m_ui)
+    target_link_libraries(numkit_cli PRIVATE guikit::plot)
+    if(TARGET guikit::text)
+        target_link_libraries(numkit_cli PRIVATE guikit::text)
+    endif()
+    target_include_directories(numkit_cli PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/modules/ide/include")
+    target_compile_definitions(numkit_cli PRIVATE NUMKIT_CLI_WITH_PLOT_EXPORTER=1)
 endif()
 
 # ---------------------------------------------------------------------------
@@ -951,6 +971,7 @@ foreach(_st_target
     numkit_crypto
     numkit_pkg
     numkit_graphics
+    numkit_m_ui
     numkit_ide_worker
     numkit_codegen_core
     numkit_nk_ui_core

@@ -287,44 +287,47 @@ bool packDemoFolderPackage(keel::StringRef pkgDir, keel::StringRef outDir, Built
     return writeNkpkgArchive(outDir, vfiles, outArt);
 }
 
-bool packGraphicsResourceBundle(keel::StringRef repoRoot, keel::StringRef outDir, BuiltArtifact &outArt)
+bool packExampleResourceBundle(
+    keel::StringRef repoRoot,
+    keel::StringRef outDir,
+    keel::StringRef bundleName,
+    keel::StringRef description,
+    keel::ArrayRef<keel::StringRef> exampleFiles,
+    BuiltArtifact &outArt
+)
 {
-    outArt.name = keel::String::from("graphics");
+    outArt.name = keel::String::from(bundleName);
     outArt.version = keel::String::from("1.0.0");
-    outArt.description = keel::String::from("2D/3D Scientific Plotting & GPU Stress Showcases");
+    outArt.description = keel::String::from(description);
     outArt.author = keel::String::from("NumKit");
     outArt.license = keel::String::from("0BSD");
-    outArt.domain = keel::String::from("graphics");
+    outArt.domain = keel::String::from(bundleName);
     outArt.kind = keel::String::from("resource");
     outArt.platform = keel::String::from("any");
 
     keel::Array<VirtualFile> vfiles;
-    static constexpr keel::StringRef kGfxExamples[] = {
-        "graphics_showcase.m",
-        "graphics_stress_1m.m"
-    };
-    for (keel::usize i = 0u; i < 2u; ++i) {
-        const keel::String p = keel::path_join(repoRoot, "examples", kGfxExamples[i]);
+    for (keel::usize i = 0u; i < exampleFiles.size(); ++i) {
+        const keel::String p = keel::path_join(repoRoot, "examples", exampleFiles[i]);
         auto bytes = keel::fs_read_file(p.as_ref());
         if (bytes.is_err()) continue;
-        keel::String title = keel::String::from(kGfxExamples[i]);
+        keel::String title = keel::String::from(exampleFiles[i]);
         if (auto txt = keel::fs_read_text(p.as_ref()); txt.is_ok()) {
-            title = extractTitleFromScript(txt.value().as_ref(), kGfxExamples[i]);
+            title = extractTitleFromScript(txt.value().as_ref(), exampleFiles[i]);
         }
         outArt.examples.push_back(ExampleMeta{
-            keel::String::from(kGfxExamples[i]),
+            keel::String::from(exampleFiles[i]),
             keel::move(title),
-            keel::String::from("graphics")
+            keel::String::from(bundleName)
         });
         vfiles.push_back(VirtualFile{
-            keel::format("examples/{}", kGfxExamples[i]),
+            keel::format("examples/{}", exampleFiles[i]),
             keel::move(bytes.value())
         });
     }
 
     const keel::Array<keel::String> emptyStrs;
     const keel::String mfOut = buildManifestJson(
-        "graphics", "1.0.0", outArt.description.as_ref(), "NumKit", "0BSD",
+        bundleName, "1.0.0", outArt.description.as_ref(), "NumKit", "0BSD",
         "any", "resource", "", false, emptyStrs.as_ref(),
         outArt.examples.as_ref(), outArt.helpTopics.as_ref()
     );
@@ -575,14 +578,27 @@ int main(int argc, char **argv)
 
     keel::Array<BuiltArtifact> built;
 
-    // 1. Graphics resource bundle (`graphics-1.0.0-any.nkpkg`).
+    // 1. Graphics & App Designer UI resource bundles.
     {
+        static constexpr keel::StringRef kGfxExamples[] = {"graphics_showcase.m", "graphics_stress_1m.m"};
         BuiltArtifact gfx;
-        if (!packGraphicsResourceBundle(repoRoot, outDir, gfx)) {
+        if (!packExampleResourceBundle(repoRoot, outDir, "graphics", "2D/3D Scientific Plotting & GPU Stress Showcases", kGfxExamples, gfx)) {
             keel::eprint("numkit_pack: failed packing graphics resource bundle\n");
             return 1;
         }
         built.push_back(keel::move(gfx));
+
+        static constexpr keel::StringRef kUiExamples[] = {
+            "dsp_filter_workbench_ui.m",
+            "control_pid_simulator_ui.m",
+            "sensor_fleet_telemetry_ui.m"
+        };
+        BuiltArtifact uiArt;
+        if (!packExampleResourceBundle(repoRoot, outDir, "ui", "Interactive App Designer UI Workbenches (uifigure / uigridlayout)", kUiExamples, uiArt)) {
+            keel::eprint("numkit_pack: failed packing ui resource bundle\n");
+            return 1;
+        }
+        built.push_back(keel::move(uiArt));
     }
 
     // 2. Official domain toolboxes (`<tb>-<ver>-<platform>.nkpkg`).

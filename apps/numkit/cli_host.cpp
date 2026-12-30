@@ -25,6 +25,16 @@
 #ifdef NUMKIT_CLI_WITH_GRAPHICS
 #include <numkit/graphics/library.hpp>
 #endif
+#ifdef NUMKIT_CLI_WITH_M_UI
+#include <numkit/m_ui.hpp>
+#endif
+#ifdef NUMKIT_CLI_WITH_PLOT_EXPORTER
+#include <guikit/plot/figure_exporter.hpp>
+#include <keel/arena.h>
+#include <keel/math.h>
+#include <numkit/ide/ide_session.hpp>
+#include <numkit/ide/wire_figure_projector.hpp>
+#endif
 #ifdef NUMKIT_CLI_WITH_CODEGEN
 #include "cli_sdk_aot_paths.hpp"
 #endif
@@ -33,6 +43,41 @@
 #endif
 
 namespace numkit::cli_host {
+
+namespace {
+
+void configureExportAppExporter(Engine &engine)
+{
+#if defined(NUMKIT_CLI_WITH_M_UI) && defined(NUMKIT_CLI_WITH_PLOT_EXPORTER)
+    m_ui::setExportAppHook(engine, [](Engine &eng, gfx::NodeId figId, keel::StringRef filePath, keel::i32 dpi) -> bool {
+        ide::FigureViewRequest req;
+        req.fig_node_id = figId;
+        req.viewport_w_px = 1280u;
+        req.viewport_h_px = 800u;
+        const ide::FigureViewResponse wire = ide::buildFigureViewResponse(eng, req);
+        if (!wire.ok)
+            return false;
+
+        keel::Arena arena(512u * 1024u);
+        const guikit::plot::FigureSceneView sceneView = ide::wire_projector::projectWireFigure(wire, arena);
+        const keel::f64 scale = (dpi > 0) ? (keel::as<keel::f64>(dpi) / 96.0) : 1.0;
+        const keel::f64 baseW = (sceneView.figWidth > 32.0) ? sceneView.figWidth : 560.0;
+        const keel::f64 baseH = (sceneView.figHeight > 32.0) ? sceneView.figHeight : 420.0;
+        const keel::u32 wPx = keel::clamp<keel::u32>(keel::as<keel::u32>(keel::round_i64(baseW * scale)), 64u, 8192u);
+        const keel::u32 hPx = keel::clamp<keel::u32>(keel::as<keel::u32>(keel::round_i64(baseH * scale)), 64u, 8192u);
+
+        if (filePath.ends_with_ignore_ascii_case(".svg"))
+            return guikit::plot::FigureExporter::SaveSvgToFile(sceneView, filePath, wPx, hPx);
+        if (filePath.ends_with_ignore_ascii_case(".png"))
+            return guikit::plot::FigureExporter::SavePngToFile(sceneView, filePath, wPx, hPx);
+        return false;
+    });
+#else
+    keel::unused(engine);
+#endif
+}
+
+} // namespace
 
 void installCliDomainModules(Engine &engine)
 {
@@ -46,6 +91,7 @@ void installCliDomainModules(Engine &engine)
     ode::install(engine);
     optim::install(engine);
     pkg::install(engine);
+    configureExportAppExporter(engine);
 }
 
 void installCliModules(Engine &engine)
@@ -59,6 +105,11 @@ void installCliModules(Engine &engine)
     if (!engine.findExternal("figure"))
         GraphicsLibrary::install(engine);
 #endif
+#ifdef NUMKIT_CLI_WITH_M_UI
+    if (!engine.findExternal("uifigure"))
+        m_ui::install(engine);
+#endif
+    configureExportAppExporter(engine);
 }
 
 #ifdef NUMKIT_CLI_WITH_CODEGEN

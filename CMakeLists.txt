@@ -166,6 +166,7 @@ foreach(_gk_pair
     "GUIKIT:guikit"
     "GUIKIT_PLOT:plot"
     "GUIKIT_SIGNAL:signal"
+    "GUIKIT_INSPECTOR:inspector"
     "GUIKIT_TEXT:text"
     "GUIKIT_GL:gl"
     "GUIKIT_SW:sw"

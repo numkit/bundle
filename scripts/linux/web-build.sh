@@ -10,6 +10,7 @@ CLEAN=0
 RECONFIGURE=0
 SERVE=0
 PORT=8080
+WASM_LTO="OFF"
 TOOLBOXES="signal;control;stats;wavelet;audio;comm;image;cas"
 
 while [[ $# -gt 0 ]]; do
@@ -28,6 +29,10 @@ while [[ $# -gt 0 ]]; do
             ;;
         --reconfigure)
             RECONFIGURE=1
+            shift
+            ;;
+        --lto)
+            WASM_LTO="ON"
             shift
             ;;
         --serve)
@@ -103,14 +108,17 @@ activate_emsdk
 NEED_CONFIGURE="${RECONFIGURE}"
 if [[ ! -f "${BUILD_DIR}/CMakeCache.txt" ]]; then
     NEED_CONFIGURE=1
+elif ! grep -q "^NUMKIT_WASM_LTO:BOOL=${WASM_LTO}$" "${BUILD_DIR}/CMakeCache.txt"; then
+    NEED_CONFIGURE=1
 fi
 
 if [[ "${NEED_CONFIGURE}" -eq 1 ]]; then
-    echo "[WASM] Configuring CMake (${BUILD_TYPE}, SIMD=ON) ..."
+    echo "[WASM] Configuring CMake (${BUILD_TYPE}, SIMD=ON, LTO=${WASM_LTO}) ..."
     emcmake cmake -G Ninja -S "${REPO_ROOT}" -B "${BUILD_DIR}" \
         -DCMAKE_BUILD_TYPE="${BUILD_TYPE}" \
         -DCMAKE_CXX_SCAN_FOR_MODULES=OFF \
         -DNUMKIT_WITH_SIMD=ON \
+        -DNUMKIT_WASM_LTO="${WASM_LTO}" \
         -DNUMKIT_WITH_THREADS=OFF \
         -DNUMKIT_TOOLBOXES="${TOOLBOXES}" \
         -DNUMKIT_BUILD_CLI=OFF \

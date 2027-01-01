@@ -25,6 +25,9 @@
 
 .PARAMETER Port
     HTTP port for local preview server. Default: 8080.
+
+.PARAMETER Lto
+    Enable whole-program LTO and Binaryen wasm-opt -O3 (smaller production bundle, slow link). Default: off.
 #>
 param(
     [ValidateSet("Release", "Debug")]
@@ -35,6 +38,7 @@ param(
     [switch]$Serve,
     [switch]$OpenBrowser,
     [switch]$SkipBuildIfPresent,
+    [switch]$Lto,
     [int]$Port = 8080,
     [string]$Toolboxes = "signal;control;stats;wavelet;audio;comm;image;cas"
 )
@@ -122,6 +126,7 @@ $WorkerWasm = Join-Path $OutDir "numkit_worker.wasm"
 $NeedBuild  = $Reconfigure -or (-not $SkipBuildIfPresent) -or (-not (Test-Path $IndexHtml)) -or (-not (Test-Path $IdeWasm)) -or (-not (Test-Path $WorkerWasm))
 
 if ($NeedBuild) {
+    $WantLto = if ($Lto) { "ON" } else { "OFF" }
     $CacheFile = Join-Path $BuildDir "CMakeCache.txt"
     $RulesFile = Join-Path $BuildDir "CMakeFiles\rules.ninja"
     $NeedConfigure = $Reconfigure -or (-not (Test-Path $CacheFile)) -or (-not (Test-Path $RulesFile))
@@ -130,16 +135,19 @@ if ($NeedBuild) {
         $CachedType = ($CacheLines | Where-Object { $_ -like "CMAKE_BUILD_TYPE:STRING=*" } | Select-Object -First 1)
         $CachedTbx  = ($CacheLines | Where-Object { $_ -like "NUMKIT_TOOLBOXES:STRING=*" } | Select-Object -First 1)
         $CachedSimd = ($CacheLines | Where-Object { $_ -like "NUMKIT_WITH_SIMD:BOOL=*" } | Select-Object -First 1)
+        $CachedLto  = ($CacheLines | Where-Object { $_ -like "NUMKIT_WASM_LTO:BOOL=*" } | Select-Object -First 1)
         if ($CachedType -and $CachedType -ne "CMAKE_BUILD_TYPE:STRING=$BuildType") { $NeedConfigure = $true }
         if ($CachedTbx  -and $CachedTbx  -ne "NUMKIT_TOOLBOXES:STRING=$Toolboxes") { $NeedConfigure = $true }
         if ($CachedSimd -and $CachedSimd -ne "NUMKIT_WITH_SIMD:BOOL=ON") { $NeedConfigure = $true }
+        if ((-not $CachedLto) -or ($CachedLto -ne "NUMKIT_WASM_LTO:BOOL=$WantLto")) { $NeedConfigure = $true }
     }
     if ($NeedConfigure) {
-        Write-Host "[WASM] Configuring CMake ($BuildType, SIMD=ON, targets=numkit_ide numkit_worker) ..." -ForegroundColor Cyan
+        Write-Host "[WASM] Configuring CMake ($BuildType, SIMD=ON, LTO=$WantLto, targets=numkit_ide numkit_worker) ..." -ForegroundColor Cyan
         & emcmake cmake -G Ninja -S $RepoRoot -B $BuildDir `
             "-DCMAKE_BUILD_TYPE=$BuildType" `
             "-DCMAKE_CXX_SCAN_FOR_MODULES=OFF" `
             "-DNUMKIT_WITH_SIMD=ON" `
+            "-DNUMKIT_WASM_LTO=$WantLto" `
             "-DNUMKIT_WITH_THREADS=OFF" `
             "-DNUMKIT_TOOLBOXES=$Toolboxes" `
             "-DNUMKIT_BUILD_CLI=OFF" `

@@ -38,4 +38,13 @@
             }
         }
     });
+
+    if (typeof Module !== 'undefined') {
+        Module['preRun'] = Module['preRun'] || [];
+        Module['preRun'].push(function() {
+            if (typeof ENV !== 'undefined') {
+                ENV['HOME'] = '/home/user';
+            }
+        });
+    }
 })();

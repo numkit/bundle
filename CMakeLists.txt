@@ -3,12 +3,20 @@ project(numkit_bundle VERSION 1.0.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
+option(NUMKIT_WASM_LTO "Enable whole-program LTO and Binaryen wasm-opt -O3 for WebAssembly (slow link, compact release)" OFF)
 if(EMSCRIPTEN)
     set(CMAKE_POSITION_INDEPENDENT_CODE OFF)
     set(KEEL_AUDIODEVICE_ENABLE_WEBAUDIO OFF CACHE BOOL "" FORCE)
     set(NUMKIT_STATIC_PLUGINS ON CACHE BOOL "" FORCE)
-    add_compile_options(-fwasm-exceptions -msimd128 "$<$<CONFIG:Release>:-flto>")
-    add_link_options(-fwasm-exceptions -msimd128 "$<$<CONFIG:Release>:-flto>")
+    add_compile_options(-fwasm-exceptions -msimd128)
+    add_link_options(-fwasm-exceptions -msimd128)
+    if(NUMKIT_WASM_LTO)
+        add_compile_options("$<$<CONFIG:Release>:-flto>")
+        add_link_options("$<$<CONFIG:Release>:-flto>")
+    else()
+        add_compile_options(-ffunction-sections -fdata-sections)
+        add_link_options(-Wl,--gc-sections)
+    endif()
 else()
     set(CMAKE_POSITION_INDEPENDENT_CODE ON)
     if(UNIX)
@@ -442,9 +450,12 @@ if(EMSCRIPTEN)
         RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}"
         SUFFIX ".js"
     )
+    set(_NK_PACK_LINK_OPT "$<$<CONFIG:Release>:-O1>")
+    if(NUMKIT_WASM_LTO)
+        set(_NK_PACK_LINK_OPT "$<$<CONFIG:Release>:-O2>" "$<$<CONFIG:Release>:-flto>")
+    endif()
     target_link_options(numkit_pack PRIVATE
-        "-O2"
-        "$<$<CONFIG:Release>:-flto>"
+        ${_NK_PACK_LINK_OPT}
         "-Wl,-u,__get_tp"
         "-Wl,-u,emscripten_futex_wake"
         "-sENVIRONMENT=node"
@@ -455,12 +466,13 @@ endif()
 
 if(EMSCRIPTEN)
     set(_NK_WASM_STARTER_DIR "${CMAKE_CURRENT_BINARY_DIR}/wasm_starter")
-    file(REMOVE_RECURSE "${_NK_WASM_STARTER_DIR}")
     set(_NK_HAS_WASM_STARTER FALSE)
     if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/packaging/starter/welcome.m")
-        file(MAKE_DIRECTORY "${_NK_WASM_STARTER_DIR}")
-        file(COPY "${CMAKE_CURRENT_SOURCE_DIR}/packaging/starter/welcome.m"
-             DESTINATION "${_NK_WASM_STARTER_DIR}")
+        configure_file(
+            "${CMAKE_CURRENT_SOURCE_DIR}/packaging/starter/welcome.m"
+            "${_NK_WASM_STARTER_DIR}/welcome.m"
+            COPYONLY
+        )
         set(_NK_HAS_WASM_STARTER TRUE)
     endif()
     file(TO_CMAKE_PATH "${_NK_WASM_STARTER_DIR}" _NK_WASM_STARTER_DIR)
@@ -480,9 +492,12 @@ if(EMSCRIPTEN)
                 keel::ipc
                 keel::keel
         )
+        set(_NK_WORKER_LINK_OPT "$<$<CONFIG:Release>:-O1>")
+        if(NUMKIT_WASM_LTO)
+            set(_NK_WORKER_LINK_OPT "$<$<CONFIG:Release>:-O3>" "$<$<CONFIG:Release>:-flto>")
+        endif()
         target_link_options(numkit_worker PRIVATE
-            "-O3"
-            "$<$<CONFIG:Release>:-flto>"
+            ${_NK_WORKER_LINK_OPT}
             "$<$<CONFIG:Release>:-Wl,--strip-all>"
             "-sASSERTIONS=0"
             "-sFETCH=1"
@@ -505,7 +520,7 @@ if(EMSCRIPTEN)
 
     if(TARGET numkit_ide AND _NK_HAS_WASM_STARTER)
         target_link_options(numkit_ide PRIVATE
-            "--embed-file" "${_NK_WASM_STARTER_DIR}@/.builtin_workspace"
+            "--embed-file" "${_NK_WASM_STARTER_DIR}@/.builtin_starter"
         )
     endif()
 

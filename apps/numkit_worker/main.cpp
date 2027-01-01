@@ -2,6 +2,7 @@
 
 #include <emscripten/emscripten.h>
 #include <keel/core.h>
+#include <keel/env.h>
 #include <keel/exception.h>
 #include <keel/fs.h>
 #include <keel/ipc.h>
@@ -70,15 +71,17 @@ void onWorkerChannelWake(void* /*user_data*/) noexcept {
 } // namespace
 
 int main() {
+    keel::discard(keel::env_set("HOME", "/home/user"));
+    keel::discard(keel::fs_create_dirs("/home/user/projects"));
+    keel::discard(keel::fs_create_dirs("/home/user/.numkit/modules"));
+
     numkit::wasm::registerStaticToolboxes();
     static WasmWorkerRuntime runtime{};
     g_runtime = &runtime;
 
-    keel::discard(keel::fs_create_dirs("/packages"));
-    keel::discard(keel::fs_create_dirs("/workspace"));
-    if (keel::fs_is_dir("/workspace")) {
+    if (keel::fs_is_dir("/home/user/projects")) {
         try {
-            runtime.session.engine().setCwd("/workspace");
+            runtime.session.engine().setCwd("/home/user/projects");
         } catch (const keel::Exception&) {
         } catch (...) {
         }

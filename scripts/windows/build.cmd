@@ -272,6 +272,16 @@ if "%CLEAN_BUILD%"=="1" (
 )
 
 set "NEEDS_CONFIGURE=%FORCE_CONFIGURE%"
+if exist "%BUILD_DIR%\CMakeCache.txt" (
+    for /f "tokens=2 delims==" %%R in ('findstr /B /C:"CMAKE_ROOT:INTERNAL=" "%BUILD_DIR%\CMakeCache.txt" 2^>nul') do (
+        if not exist "%%~R" (
+            echo [numkit-build] Installed CMake version changed ^(stale CMAKE_ROOT: %%~R^). Resetting CMake cache...
+            del /F /Q "%BUILD_DIR%\CMakeCache.txt" >nul 2>&1
+            if exist "%BUILD_DIR%\CMakeFiles" rmdir /S /Q "%BUILD_DIR%\CMakeFiles"
+            set "NEEDS_CONFIGURE=1"
+        )
+    )
+)
 if not exist "%BUILD_DIR%\CMakeCache.txt" (
     set "NEEDS_CONFIGURE=1"
 ) else if "%NEEDS_CONFIGURE%"=="0" (

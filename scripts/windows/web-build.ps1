@@ -123,7 +123,8 @@ $NeedBuild  = $Reconfigure -or (-not $SkipBuildIfPresent) -or (-not (Test-Path $
 
 if ($NeedBuild) {
     $CacheFile = Join-Path $BuildDir "CMakeCache.txt"
-    $NeedConfigure = $Reconfigure -or (-not (Test-Path $CacheFile))
+    $RulesFile = Join-Path $BuildDir "CMakeFiles\rules.ninja"
+    $NeedConfigure = $Reconfigure -or (-not (Test-Path $CacheFile)) -or (-not (Test-Path $RulesFile))
     if (-not $NeedConfigure) {
         $CacheLines = Get-Content $CacheFile -ErrorAction SilentlyContinue
         $CachedType = ($CacheLines | Where-Object { $_ -like "CMAKE_BUILD_TYPE:STRING=*" } | Select-Object -First 1)
@@ -230,5 +231,28 @@ if ($Serve) {
     } else {
         "python"
     }
-    & $PythonCmd -m http.server $Port --directory $OutDir
+    $PyServer = @"
+import contextlib, http.server, socket, sys
+port, root = int(sys.argv[1]), sys.argv[2]
+class Handler(http.server.SimpleHTTPRequestHandler):
+    extensions_map = {**http.server.SimpleHTTPRequestHandler.extensions_map, '.wasm': 'application/wasm'}
+    def end_headers(self):
+        self.send_header('Cross-Origin-Opener-Policy', 'same-origin')
+        self.send_header('Cross-Origin-Embedder-Policy', 'require-corp')
+        self.send_header('Cross-Origin-Resource-Policy', 'same-origin')
+        super().end_headers()
+class Server(http.server.ThreadingHTTPServer):
+    def server_bind(self):
+        with contextlib.suppress(Exception):
+            self.socket.setsockopt(socket.IPPROTO_IPV6, socket.IPV6_V6ONLY, 0)
+        return super().server_bind()
+    def finish_request(self, request, client_address):
+        self.RequestHandlerClass(request, client_address, self, directory=root)
+    def handle_error(self, request, client_address):
+        if isinstance(sys.exc_info()[1], (ConnectionAbortedError, ConnectionResetError, BrokenPipeError)):
+            return
+        super().handle_error(request, client_address)
+http.server.test(HandlerClass=Handler, ServerClass=Server, port=port)
+"@
+    & $PythonCmd -c $PyServer $Port $OutDir
 }

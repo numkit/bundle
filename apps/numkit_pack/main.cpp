@@ -6,8 +6,8 @@
 #include "doxygen_extractor.hpp"
 
 #include <keel/algo.h>
+#include <keel/archive/zip.h>
 #include <keel/array.h>
-#include <keel/compress/zip.h>
 #include <keel/core.h>
 #include <keel/crypto/digest.h>
 #include <keel/format.h>
@@ -184,9 +184,9 @@ bool writeNkpkgArchive(
         return a.archivePath < b.archivePath;
     });
 
-    keel::compress::ZipWriter zw;
+    keel::archive::ZipWriter zw;
     for (keel::usize i = 0u; i < files.size(); ++i) {
-        if (!keel::compress::is_safe_zip_path(files[i].archivePath.as_ref())) {
+        if (!keel::archive::is_safe_zip_path(files[i].archivePath.as_ref())) {
             keel::eprint("numkit_pack: unsafe archive path '{}'\n", files[i].archivePath);
             return false;
         }

@@ -92,10 +92,12 @@ foreach(_keel_pair
     "KEEL:keel"
     "KEEL_AUDIODEVICE:audiodevice"
     "KEEL_AUDIOFILE:audiofile"
+    "KEEL_ARCHIVE:archive"
     "KEEL_BIGNUM:bignum"
     "KEEL_COMPRESS:compress"
     "KEEL_DICOM:dicom"
     "KEEL_FFT:fft"
+    "KEEL_FIGFILE:figfile"
     "KEEL_FONT:font"
     "KEEL_FTP:ftp"
     "KEEL_HDF5:hdf5"
@@ -115,6 +117,7 @@ foreach(_keel_pair
     "KEEL_CSV:csv"
     "KEEL_SPARSE:sparse"
     "KEEL_XLS:xls"
+    "KEEL_XML:xml"
 )
     string(REPLACE ":" ";" _keel_parts "${_keel_pair}")
     list(GET _keel_parts 0 _keel_var)
@@ -430,6 +433,7 @@ add_executable(numkit_pack apps/numkit_pack/main.cpp)
 target_link_libraries(numkit_pack PRIVATE
     keel::keel
     keel::compress
+    keel::archive
     keel::crypto
     keel::json
 )
@@ -902,6 +906,9 @@ if(NUMKIT_BUILD_TESTS)
     endif()
     if(TARGET keel::compress)
         target_link_libraries(numkit_bundle_test PRIVATE keel::compress)
+    endif()
+    if(TARGET keel::archive)
+        target_link_libraries(numkit_bundle_test PRIVATE keel::archive)
     endif()
     if(TARGET numkit_stage_plugins)
         add_dependencies(numkit_bundle_test numkit_stage_plugins)

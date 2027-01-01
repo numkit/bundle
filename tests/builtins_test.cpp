@@ -1,6 +1,7 @@
 // tests/test_builtins.cpp — Built-in functions (math, array creation, strings)
 // Parameterized: runs on both TreeWalker and VM backends
 
+#include <keel/archive/zip.h>
 #include <keel/compress.h>
 #include <keel/core.h>
 #include <keel/fs.h>
@@ -3635,7 +3636,7 @@ TEST_P(DisplayTest, ArchiveZipGzipAndXlsx)
     EXPECT_EQ(evalScalar("numel(plainFiles)"), 1.0);
     EXPECT_EQ(eval("s3").toString(), "Hello ZIP from NumKit! Hello ZIP!");
 
-    // 3. XLSX reading backed by keel::compress::ZipReader (synthetic minimal OOXML via zip())
+    // 3. XLSX reading backed by keel::archive::ZipReader (synthetic minimal OOXML via zip())
     eval("xdir = fullfile(d, 'xlsx_src'); mkdir(fullfile(xdir, 'xl', 'worksheets')); "
          "sstXml = ['<?xml version=\"1.0\"?><sst><si><t>ColA</t></si><si><t>ColB</t></si></sst>']; "
          "shXml = ['<?xml version=\"1.0\"?><worksheet><sheetData>' "
@@ -3668,7 +3669,7 @@ TEST_P(DisplayTest, ArchiveZipGzipAndXlsx)
 
     {
         // Craft a ZIP containing an unsafe '../evil.txt' entry and verify unzip rejects it
-        keel::compress::ZipWriter evilZw;
+        keel::archive::ZipWriter evilZw;
         const keel::u8 dummy[] = {'x'};
         (void)evilZw.add_file("../evil.txt", keel::ArrayRef<keel::u8>(dummy, 1u), 0);
         keel::Array<keel::u8> evilBytes = evilZw.finish();
